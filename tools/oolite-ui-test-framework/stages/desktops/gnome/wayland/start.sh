@@ -37,6 +37,10 @@ shell_js 'Main.overview.hide(); Main.messageTray._bannerBin.hide(); String("ok")
 # the game's focus and stopped the pointer at x=0, so later keys and clicks went nowhere (#45). The game never uses that corner.
 gsettings set org.gnome.desktop.interface enable-hot-corners false ||
     die "cannot turn off GNOME's hot corner (gsettings failed): the injected pointer would open the overview and take the game's focus"
+# No key repeat: the game repeats a held key at the rate GNOME advertises, and at the 2 frames a second GNOME manages in software
+# rendering the repeats reached the game in one bunch with the release, so the menu never moved and the keys test failed (#45)
+gsettings set org.gnome.desktop.peripherals.keyboard repeat false ||
+    die "cannot turn off GNOME's key repeat (gsettings failed): a held key would reach the game as a bunch of presses"
 
 # XWayland: mutter makes the X socket and its auth file at start (the X server itself starts when the first X11 client connects)
 wait_for 30 compgen -G "$rt/.mutter-Xwaylandauth.*" || die "no XWayland auth file in $rt: XWayland did not start (is the xwayland package installed?). Run \`stage.sh tidyup --all\`, then \`stage.sh start\`"

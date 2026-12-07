@@ -60,6 +60,24 @@ def test_key_repeat_off_on_native_wayland_reads_the_advertised_rate():
     assert pre.key_repeat_off(native(keys="xtest"), run=info(on)) is None                          # keys cannot reach the game anyway
 
 
+def test_key_repeat_off_on_gnome_reads_gnomes_own_setting():
+    """GNOME stages (keys = shell): the gsettings key, native and XWayland alike; a setting that cannot be read fails (#45)."""
+    gnome = lambda backend=None: types.SimpleNamespace(backend=backend, env=env(name="mutter-native", session="Wayland native", keys="shell"))
+    calls = []
+    def gs(out, code=0, err=""):
+        def run(cmd, **kw): calls.append(cmd); return types.SimpleNamespace(returncode=code, stdout=out, stderr=err)
+        return run
+    assert pre.key_repeat_off(gnome(), run=gs("false\n")) is None
+    assert calls[-1] == ["gsettings", "get", "org.gnome.desktop.peripherals.keyboard", "repeat"]
+    assert "GNOME's key repeat is on" in pre.key_repeat_off(gnome(), run=gs("true\n"))
+    assert "cannot read" in pre.key_repeat_off(gnome(), run=gs("", 1, "Cannot autolaunch D-Bus"))
+    assert "Cannot autolaunch D-Bus" in pre.key_repeat_off(gnome(), run=gs("", 1, "Cannot autolaunch D-Bus"))
+    def missing(cmd, **kw): raise FileNotFoundError("gsettings")
+    assert "is gsettings installed" in pre.key_repeat_off(gnome(), run=missing)
+    # gnome-wayland-x11 has an X backend, but the repeat that reaches the game is still GNOME's
+    assert "GNOME's key repeat is on" in pre.key_repeat_off(gnome(types.SimpleNamespace(autorepeat_on=lambda: False)), run=gs("true"))
+
+
 def test_screenshot_support_only_where_an_x_session_should_grab():
     assert pre.screenshot_support(session()) is None
     assert "python-xlib missing" in pre.screenshot_support(session(grab=False))

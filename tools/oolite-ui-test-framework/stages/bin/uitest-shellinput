@@ -32,6 +32,9 @@ SEAT = "global.stage.context.get_backend().get_default_seat()"
 DEVICES = ("if (!global._uitestKbd) { const seat = %s; global._uitestKbd = seat.create_virtual_device(%d); "
            "global._uitestPtr = seat.create_virtual_device(%d); } " % (SEAT, KEYBOARD_DEVICE, POINTER_DEVICE))
 # time 0 = CLUTTER_CURRENT_TIME: mutter stamps the event with the monotonic clock itself
+# A new virtual pointer starts at the screen's top left (0, 0) on GNOME Shell 51.2, where the hot corner opens the overview and
+# takes the game's focus. Move it to the middle of the screen as soon as it exists, so nothing depends on the hot-corner setting.
+CENTRE = "global._uitestPtr.notify_absolute_motion(0, global.stage.width / 2, global.stage.height / 2); "
 
 
 def js_for(line):
@@ -78,7 +81,7 @@ def main(argv=(), stdin=sys.stdin, stdout=sys.stdout, run=subprocess.run, sleep=
         if len(argv) == 2 and argv[0] == "sleep" and argv[1].isdigit(): return check(run=run)
         sys.stderr.write("usage: uitest-shellinput (commands on stdin) | uitest-shellinput sleep MS\n"); return 2
     try:
-        try: shell_eval(DEVICES, run=run); sleep(SETTLE)
+        try: shell_eval(DEVICES + CENTRE, run=run); sleep(SETTLE)
         except (RuntimeError, OSError, subprocess.TimeoutExpired): pass   # each command reports the problem itself
         for line in stdin:
             try:

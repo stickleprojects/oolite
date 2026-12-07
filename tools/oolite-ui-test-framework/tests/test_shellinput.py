@@ -59,6 +59,14 @@ def test_main_answers_ok_or_error_per_line_and_drops_the_devices():
     assert len(calls) == 4 and calls[0][-1].startswith(si.DEVICES) and slept == [si.SETTLE] and si.DROP in calls[-1][-1]
 
 
+def test_the_new_pointer_is_moved_to_the_middle_of_the_screen_first():
+    """It starts at (0, 0), GNOME's hot corner, which opened the overview and took the game's focus (LESSONS.md)."""
+    run, calls = fake_gdbus()
+    si.main(stdin=io.StringIO(""), stdout=io.StringIO(), run=run, sleep=lambda s: None)
+    assert calls[0][-1].startswith(si.DEVICES + si.CENTRE)
+    assert "notify_absolute_motion(0, global.stage.width / 2, global.stage.height / 2)" in si.CENTRE
+
+
 def test_a_javascript_error_is_reported_not_ok():
     run, _ = fake_gdbus(reply="(false, 'TypeError: x is undefined')")
     out = io.StringIO()
