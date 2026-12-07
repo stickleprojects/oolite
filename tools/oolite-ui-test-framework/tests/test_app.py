@@ -137,6 +137,35 @@ def test_a_tap_the_game_did_not_see_is_held_longer_and_remembered():
     assert holds[3:] == [0.32] and page.selected_item == "View Ship Library"                  # started at the tap that worked
 
 
+def test_taps_go_on_lengthening_when_one_look_takes_longer_than_slow_cap():
+    """GNOME (#45): one look took longer than slow_cap (8 s), so only the first 0.08 s tap was tried, and at 2 frames a second the game
+    never saw it. The taps go on doubling up to LONGEST_TAP whatever the time."""
+    a = make([with_bar(1280, 720, 1)])
+    grab = a.session.backend.grab
+    a.session.backend.grab = lambda w: (setattr(a.clock, "t", a.clock.t + 9), grab(w))[1]        # every look: 9 s
+    holds = []; t = {}; frame = 0.6
+    a.session.key_down = lambda k: t.update(d=a.clock.t)
+    def up(k):
+        holds.append(round(a.clock.t - t["d"], 2))
+        if holds[-1] >= frame: a.session.backend.frames = [with_bar(1280, 720, 2)]
+    a.session.key_up = up
+    page = a.title_menu.wait_until_displayed()
+    page.menu.move_down()
+    assert holds == [0.08, 0.16, 0.32, 0.64] and page.selected_item == "Load Commander"
+
+
+def test_taps_stop_after_the_longest_tap():
+    a = make([with_bar(1280, 720, 1)])
+    grab = a.session.backend.grab
+    a.session.backend.grab = lambda w: (setattr(a.clock, "t", a.clock.t + 9), grab(w))[1]
+    holds = []; t = {}
+    a.session.key_down = lambda k: t.update(d=a.clock.t)
+    a.session.key_up = lambda k: holds.append(round(a.clock.t - t["d"], 2))
+    with pytest.raises(appmod.ScenarioFailed, match="highlight did not leave row 1"):
+        a.title_menu.wait_until_displayed().menu.move_down()
+    assert holds == [0.08, 0.16, 0.32, 0.64, 1.28]
+
+
 def test_no_key_reached_the_game_says_so(tmp_path):
     a = make([with_bar(1280, 720, 1)]); a.game.dir = str(tmp_path)
     (tmp_path / "GameData").mkdir(); (tmp_path / "GameData" / "Latest.log").write_text("Opening log for Oolite\n")

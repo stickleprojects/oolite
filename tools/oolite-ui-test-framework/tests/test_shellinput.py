@@ -92,3 +92,21 @@ def test_fakeinput_picks_it_for_keys_shell():
     assert fakeinput.BINARIES["shell"] == "uitest-shellinput"
     assert {n for n, e in envs.items() if e.keys == "shell"} == {"gnome-wayland-native", "gnome-wayland-x11", "mutter-native"}
     assert not any(envs[n].keys_na for n in ("gnome-wayland-native", "gnome-wayland-x11", "mutter-native"))
+
+
+def test_with_a_log_each_command_is_logged_with_what_the_shell_sees(tmp_path):
+    """UITEST_SHELLINPUT_LOG: focus, pointer and the stage's key-event count after each command, so lost keys show where they were lost."""
+    run, calls = fake_gdbus(reply="(true, '{\"focus\":\"Oolite | oolite\"}')")
+    log = tmp_path / "si.log"
+    si.main(stdin=io.StringIO("press 88\nrelease 88\n"), stdout=io.StringIO(), run=run, sleep=lambda s: None, log=str(log))
+    lines = log.read_text().splitlines()
+    assert [l.split(" ", 1)[1].split(" -> ")[0] for l in lines] == ["start", "press 88", "release 88"]
+    assert all("Oolite | oolite" in l for l in lines) and lines[1].split(" -> ")[1].startswith("ok |")
+    assert any(si.HOOK in c[-1] and c[-1].endswith(si.STATE) for c in calls)
+
+
+def test_without_a_log_nothing_extra_is_asked(monkeypatch):
+    monkeypatch.delenv("UITEST_SHELLINPUT_LOG", raising=False)
+    run, calls = fake_gdbus()
+    si.main(stdin=io.StringIO("press 88\n"), stdout=io.StringIO(), run=run, sleep=lambda s: None)
+    assert len(calls) == 3

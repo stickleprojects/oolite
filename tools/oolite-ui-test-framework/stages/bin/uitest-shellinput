@@ -12,8 +12,13 @@ GNOME Shell has no input-injection protocol for clients, and XTEST events from a
 input devices: the way GNOME Shell's own tests drive it. The devices are kept on `global`, so a held key stays held between
 commands, and are dropped when stdin closes (the shell then releases anything still pressed).
 
-Needs DBUS_SESSION_BUS_ADDRESS of the GNOME session (the stages state file) and gdbus."""
+Needs DBUS_SESSION_BUS_ADDRESS of the GNOME session (the stages state file) and gdbus.
+
+With UITEST_SHELLINPUT_LOG set (the framework sets it in the stages cells), each command is also logged to that file with what GNOME
+Shell saw then: the focused window, the pointer, and how many key events reached its stage. Keys that never reached the game were
+otherwise invisible (#45)."""
 import json
+import os
 import subprocess
 import sys
 import time
@@ -55,17 +60,34 @@ def js_for(line):
 
 
 DROP = "delete global._uitestKbd; delete global._uitestPtr;"
+# for the log: count the key events the stage sees (hooked once per shell), and report focus and pointer
+HOOK = ("if (global._uitestSeen === undefined) { global._uitestSeen = 0; global.stage.connect('captured-event', (a, e) => { "
+        "const t = e.type(); if (t === 1 || t === 2) global._uitestSeen++; return false; }); } ")
+STATE = ("JSON.stringify({focus: (w => w ? w.get_title() + ' | ' + w.get_wm_class() + (w.is_fullscreen() ? ' | fullscreen' : '') : null)"
+         "(global.display.focus_window), pointer: global.get_pointer().slice(0, 2), stage_key_events: global._uitestSeen})")
 
 
-def shell_eval(js, run=subprocess.run):
-    """Run js in GNOME Shell; raise RuntimeError if the shell is not reachable or the JavaScript threw."""
+def shell_eval(js, run=subprocess.run, result='String("ok")'):
+    """Run js in GNOME Shell, then the expression `result`; return gdbus's reply. Raise RuntimeError if the shell is not reachable or
+    the JavaScript threw."""
     r = run(["gdbus", "call", "--session", "-d", "org.gnome.Shell", "-o", "/org/gnome/Shell", "-m", "org.gnome.Shell.Eval",
-             js + ' String("ok")'], capture_output=True, text=True, timeout=10)
+             js + " " + result], capture_output=True, text=True, timeout=10)
     if r.returncode != 0:
         raise RuntimeError("GNOME Shell Eval failed: %s (is the shell up, with --unsafe-mode, and DBUS_SESSION_BUS_ADDRESS set?)"
                            % (r.stderr.strip() or "exit %d" % r.returncode))
     if not r.stdout.strip().startswith("(true,"):
         raise RuntimeError("the JavaScript threw: %s" % r.stdout.strip())
+    return r.stdout.strip()
+
+
+def log_line(path, command, reply, run=subprocess.run, now=time.time):
+    """Append `time command -> reply | what GNOME Shell sees now` to path; never fails the command."""
+    try: seen = shell_eval(HOOK, run=run, result=STATE)
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as e: seen = "state unknown: %s" % e
+    try:
+        with open(path, "a") as f:
+            f.write("%s %s -> %s | %s\n" % (time.strftime("%H:%M:%S", time.gmtime(now())) + ("%.3f" % (now() % 1))[1:], command, reply, seen))
+    except OSError: pass
 
 
 def check(stderr=sys.stderr, run=subprocess.run):
@@ -76,19 +98,22 @@ def check(stderr=sys.stderr, run=subprocess.run):
         stderr.write("uitest-shellinput: GNOME Shell cannot make virtual input devices: %s\n" % e); return 3
 
 
-def main(argv=(), stdin=sys.stdin, stdout=sys.stdout, run=subprocess.run, sleep=time.sleep):
+def main(argv=(), stdin=sys.stdin, stdout=sys.stdout, run=subprocess.run, sleep=time.sleep, log=None):
     if argv:
         if len(argv) == 2 and argv[0] == "sleep" and argv[1].isdigit(): return check(run=run)
         sys.stderr.write("usage: uitest-shellinput (commands on stdin) | uitest-shellinput sleep MS\n"); return 2
+    log = log if log is not None else os.environ.get("UITEST_SHELLINPUT_LOG")
     try:
         try: shell_eval(DEVICES + CENTRE, run=run); sleep(SETTLE)
         except (RuntimeError, OSError, subprocess.TimeoutExpired): pass   # each command reports the problem itself
+        if log: log_line(log, "start", "devices made", run=run)
         for line in stdin:
             try:
                 shell_eval(js_for(line), run=run); reply = "ok"
             except (ValueError, RuntimeError, subprocess.TimeoutExpired) as e:
                 reply = "error: %s" % json.dumps(str(e))
             stdout.write(reply + "\n"); stdout.flush()
+            if log: log_line(log, line.strip(), reply, run=run)
     finally:
         try: shell_eval(DROP, run=run)
         except (RuntimeError, OSError, subprocess.TimeoutExpired): pass

@@ -162,6 +162,8 @@ def test_docker_command_runs_pytest_as_player_and_copies_the_output(tmp_path):
     script = cmd[i + 3]
     assert cmd[i + 1:i + 3] == ["bash", "-c"] and "mkdir -p /tmp/out/n1.parts" in script and "sudo cp -r --no-preserve=all /tmp/out/. /out/" in script
     assert "/tmp/out/n1.parts/p.raw" in cmd and "--ui-env" in cmd
+    # every GNOME key and click is logged with the focus and the key events GNOME Shell saw, beside the test logs (#45)
+    assert "UITEST_SHELLINPUT_LOG=/tmp/out/n1.logs/shellinput-gnome-wayland-x11.log" in cmd[:i] and "/tmp/out/n1.logs" in script
 
 
 def test_result_lines_name_the_cell():
