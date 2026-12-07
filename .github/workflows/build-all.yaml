@@ -23,6 +23,10 @@ jobs:
           clang-format-version: '22'
           check-path: 'src'
 
+      # Scripts committed as 100644 fail with PermissionError when run (#91, #100): reads the modes git recorded, not the disk's.
+      - name: Check UI-test framework scripts are committed executable
+        run: PYTHONPATH=tools/oolite-ui-test-framework/src python3 -m oolite_ui_test_framework.git_modes
+
   build-github-pages:
     runs-on: ubuntu-latest
     permissions:

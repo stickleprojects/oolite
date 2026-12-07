@@ -237,6 +237,12 @@ The plugin writes the raw file (RESULT, TEST, WMVER, HARD lines) and a pass-rate
 - Tests run one at a time on purpose: one display and one window manager per container, and focus and timing are global. pytest-xdist
   with more than one worker is refused.
 
+### New scripts must be committed executable
+
+A file that starts with `#!` is run directly, so git must record it as `100755`. On a checkout with `core.fileMode=false` (any NTFS
+checkout) `chmod +x` does not reach git: use `git update-index --chmod=+x FILE` before committing. CI checks git's recorded modes
+(`python3 -m oolite_ui_test_framework.git_modes`, #100) and `tests/test_script_modes.py` checks the disk.
+
 ## How it works
 
 - `uitest` calls `hostrun.py`, which builds the images and starts one container per (environment, screen size). The framework is
