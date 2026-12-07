@@ -485,8 +485,9 @@ def test_summary_is_pass_or_fail_per_check_out_of_the_expected_runs():
     lines = [result(run=i).format() for i in (1, 2)]
     s = stages.summary(lines, ["native", "x11"], 2)
     assert "2 of 4 runs reported" in s
-    assert "native  game window has a title bar  PASS  passed 2/2" in s
-    assert "x11     game window found            FAIL  passed 0/2" in s      # missing runs count as not passed
+    assert "native  game window has a title bar  2/2 (PASS)" in s
+    assert "x11     game window found            0/2 (FAIL)" in s      # missing runs count as not passed
+    assert "Windows measured: splash (title bar), game window (found, title bar, focus)" in s
     assert stages.failed_checks(lines, ["native"], 2) == []
 
 
@@ -692,5 +693,5 @@ def test_a_run_without_a_game_window_keeps_the_splash_it_saw():
 def test_failed_checks_name_the_mode_check_and_count():
     lines = [result(run=1).format(), result(run=2, splash_titlebar=36).format(), result(run=3, splash_titlebar=None).format(),
              result(run=4, titlebar=0).format()]
-    assert stages.failed_checks(lines, ["native"], 4) == ["native: game window has a title bar: passed 3/4",
-                                                          "native: splash has no title bar: passed 2/4"]
+    assert stages.failed_checks(lines, ["native"], 4) == ["native: game window has a title bar: 3/4 (FAIL)",
+                                                          "native: splash has no title bar: 2/4 (FAIL)"]

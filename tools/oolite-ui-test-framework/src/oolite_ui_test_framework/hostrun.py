@@ -3,6 +3,7 @@
   run        `uitest run LABEL:APPIMAGE`: the coordinator. Builds images, runs the tests in each environment x screen, collects one result
              set (<name>.raw with a SET header, .md, -env.txt, .shots/, .logs/). It never compares;
   compare    `uitest compare --control SET --candidate SET`: verdicts (FIXED / REGRESSED ...) from result sets made by separate runs.
+  coverage   `uitest coverage RAW...`: writes what was tested where (the desktop matrix) into docs/coverage.md (#99).
 `uitest A:path B:path` (several builds) still works: it runs each build, then compares them. Host mode (--host) runs the same pytest tests
 ON THE HOST (the game uses the host's libraries and drivers), with pytest from a venv of its own (.venv-host/, made on first use); X is
 measured by a helper container sharing the live X display. Without that venv only the startup checks run, and the report says so."""
@@ -582,6 +583,9 @@ def main(argv=None):
     if argv[:1] == ["stages"]:
         from . import stages
         try: return stages.main(argv[1:])
+        except SystemExit as e: return e.code if isinstance(e.code, int) else EXIT_ERROR
+    if argv[:1] == ["coverage"]:
+        try: return report.coverage_main(argv[1:])
         except SystemExit as e: return e.code if isinstance(e.code, int) else EXIT_ERROR
     if argv[:1] == ["compare"]:
         try: return compare_main(argv[1:])

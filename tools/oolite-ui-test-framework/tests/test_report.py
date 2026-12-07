@@ -38,7 +38,7 @@ def test_wayland_spike_na_is_not_a_failure(tmp_path):
 
 def test_rows_sorted_family_then_session_host_last(tmp_path):
     _, md = render(tmp_path, "matrix3-debian.raw")
-    sec = md.split("## Failure counts per cell")[1].split("## Results per cell")[0]
+    sec = md.split("## Results per cell")[1].split("\n## ")[0]
     fams = [l.split("|")[1].split()[0] for l in sec.splitlines() if l.startswith("| kwin") or l.startswith("| mutter")]
     assert fams and fams == sorted(fams)
 
@@ -104,7 +104,7 @@ def test_what_ran_where_grid_and_skip_reasons(tmp_path):
     report.load(str(raw))
     g = "\n".join(report.test_grid(report.TESTS, ["b"]))
     assert "| environment | has_frame | title_menu_is_displayed |" in g
-    assert "| 1/2 ✗ |  |" in g and "| – | – |" in g
+    assert "| 1/2 (FAIL) |  |" in g and "| – | – |" in g
     assert "- NOT MEASURABLE: no probe: has_frame (weston-native); title_menu_is_displayed (weston-native)" in g
 
 
@@ -134,7 +134,7 @@ def test_limits_table_lists_what_an_environment_cannot_measure_and_drops_fixed_o
     rows = [l for l in t.splitlines() if l.startswith("| ") and not l.startswith("| test |")]
     assert "## What cannot be tested where" in t and not [l for l in rows if "f12_toggle" in l]   # NOT TESTED is a run choice
     row = [l for l in t.splitlines() if l.startswith("| gets_focus |")][0]
-    assert row.count("L") == 2 and row.endswith("| 1 of 4 |")             # weston-xwayland and weston-native; measured on marco
+    assert row.count("L") == 2 and row.endswith("| 1 of 4 environments |")             # weston-xwayland and weston-native; measured on marco
     assert "- **L1** NOT MEASURABLE: keyboard focus cannot be observed" in t
     header = [l for l in t.splitlines() if l.startswith("| test |")][0]
     assert report.wm_info("kwin")[1] not in header and report.wm_info("weston-native")[1] in header   # kwin measured has_frame in run 2
@@ -151,7 +151,7 @@ def test_every_report_states_what_a_pass_covers(tmp_path, capsys):
     for never in ("gameplay beyond the title menu", "HTTPS", "sound", "GPU rendering", "real desktops"):
         assert never in sec
     out = capsys.readouterr().out
-    assert re.search(r"^Scope: \d+ test\(s\) in \d+ environment\(s\).*not covered: gameplay, HTTPS, sound, GPU", out, re.M)
+    assert re.search(r"^Scope: \d+ test\(s\) on (the [a-z ]+|no window) in \d+ environment\(s\).*not covered: gameplay, HTTPS, sound, GPU", out, re.M)
 
 
 def test_scope_lists_only_measured_tests_and_environments(tmp_path):
@@ -167,7 +167,11 @@ def test_scope_lists_only_measured_tests_and_environments(tmp_path):
     assert "- **Tests measured:** has_frame, gets_focus" in sec
     assert "1 environment(s): " + report.wm_info("openbox")[1] in sec and report.wm_info("weston-native")[1] not in sec   # skipped: not covered
     assert "Docker images arch, software rendering" in sec
-    assert line.startswith("Scope: 2 test(s) in 1 environment(s) (containers, software rendering)")
+    report.REG["gnome-x"] = dict(report.REG["openbox"], image="")      # a stages environment names no image
+    sec2 = "\n".join(report.scope_section([("openbox", "b", "test_has_frame", "passed", ""), ("gnome-x", "b", "test_has_frame", "passed", "")], ["b"])[0])
+    assert "Docker images stages/arch, software rendering" in sec2
+    assert line.startswith("Scope: 2 test(s) on the game window in 1 environment(s) (containers, software rendering)")
+    assert "- **Windows measured:** game window (title bar, focus)" in sec
 
 
 def test_a_clean_control_fails_on_nothing_not_nothing_measured(tmp_path, capsys):

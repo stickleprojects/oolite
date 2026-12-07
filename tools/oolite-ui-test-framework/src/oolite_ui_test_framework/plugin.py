@@ -451,7 +451,8 @@ def pytest_sessionfinish(session, exitstatus):
 
 
 def pytest_terminal_summary(terminalreporter):
-    """k6-style checks: pass rate per environment x build x test."""
+    """k6-style checks: per environment x build x test, runs passed / runs measured, then PASS or FAIL (#102), and how many skipped."""
+    from .report import count
     rates = collections.defaultdict(lambda: [0, 0, 0])
     for (env, build, run), d in STATE.outcomes.items():
         for test, (o, _) in d.items():
@@ -463,6 +464,6 @@ def pytest_terminal_summary(terminalreporter):
         if o: c = clean[(env, build)]; c[1] += 1; c[0] += all(x == "passed" for x in o)
     terminalreporter.section("uitest checks")
     for (env, build), (p, n) in sorted(clean.items()):
-        terminalreporter.write_line("%-34s %-12s %-26s %d/%d%s" % (env, build, "RUNS WITH ALL TESTS PASSING", p, n, "   OK" if p == n else ""))
+        terminalreporter.write_line("%-34s %-12s %-28s %s" % (env, build, "runs with every test passing", count(p, n)))
     for (env, build, test), (p, f, s) in sorted(rates.items()):
-        terminalreporter.write_line("%-34s %-12s %-26s %s passed, %d failed, %d skipped%s" % (env, build, test, p, f, s, "" if f or not p or s else "   OK"))
+        terminalreporter.write_line("%-34s %-12s %-28s %s%s" % (env, build, test, count(p, p + f) if p + f else "not measured", ", %d skipped" % s if s else ""))

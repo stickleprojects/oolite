@@ -1,184 +1,172 @@
-# EXAMPLE – simulated: Window-manager matrix
+# EXAMPLE – a real run: Window-manager matrix
+
+The report of a real single-build run on 2026-12-07 (PR #103), rendered again from its raw file by the current report code, kept
+here as an example of every section. The machine's Environment section is left out.
 
 ## Purpose
 
-opt1c: the game window is created bordered and resizable instead of borderless, so the window manager adopts it at once. Checks that the window has a frame, gets keyboard focus after the splash screen, and is centred (also after the F12 fullscreen round trip).
+#45 final (PR #103): every test (F12 included) on every Docker environment with the 1.93.1-264 release AppImage, 3 runs each, on the branch's final code.
 
 ### Builds
 
 | label | AppImage | sha256 (short) | note |
 |---|---|---|---|
-| base (control) | Oolite-1.93.1-229-x86_64.AppImage | 3f9a1c0be274 | unmodified 1.93.1-229 |
-| stock | Oolite-1.93.1-229-x86_64.AppImage | 3f9a1c0be274 | same file as base (equivalence check) |
-| opt1 | Oolite-opt1c-x86_64.AppImage | b81d07e5a9c2 | opt1 + bordered/resizable window from creation |
+| rel264 (control) | Oolite-1.93.1-264-deployment-x86_64.AppImage | c423f330c2e1 |  |
 
 ## Headline
 
-- **opt1**: **NEEDS MORE RUNS** (1 SUSPECT, 2 FIXED, 2 NEEDS MORE RUNS, 3 WORKS, 1 NOT MEASURABLE, 7 NOT TESTED)
-  - FIXED: marco ? (X11) (frame control fails 5/5, candidate 0/5 (p=0.00397); focus control fails 5/5, candidate 0/5 (p=0.00397)); mutter 43.8 (X11) (focus control fails 5/5, candidate 0/5 (p=0.00397))
-  - SUSPECT: mutter 51.1 (XWayland) (focus fails 3/3, control 0/3: rerun with more runs)
-  - NOT TESTED: 7 environments (not requested)
-- base (control) fails on: marco ? (X11) frame+focus; mutter 43.8 (X11) focus
+- rel264 fails on: gnome 50.1 (Wayland native, Ubuntu 26.04) splash_bare; weston 15.0.1 (Wayland native) splash_bare
+- Failed measured criteria: rel264 6
+- Runs with every measured criterion passing: rel264 45/51 (FAIL)
 
-> **EXAMPLE – simulated.** Docker rows are real recorded data (Debian kwin/mutter, Arch marco, headless Wayland spike), re-rendered offline; the purpose text, build hashes and live-desktop rows (where = host, KDE Plasma 6 Wayland, 2560x1440) are SIMULATED. "NOT TESTED / not requested" rows come from the registry: environments nobody asked to run.
+## What a pass covers
 
-## Coverage: `opt1` v control `base`
+PASS (or a passing count) means only that these tests passed, in these environments, for the builds named above. It is not a statement that the build works.
 
-| WM / compositor | where | session | screen | runs/build (stock/base/opt1) | frame | focus | centred | toggle | note |
-|---|---|---|---|---|---|---|---|---|---|
-| kwin 5.27.5 (X11) | docker | X11 | 3840x1080 | 5/5/5 | WORKS | WORKS | WORKS | WORKS |  |
-| kwin 6.8.1 (XWayland) | docker | XWayland | 3840x1080 | 3/3/3 | NEEDS MORE RUNS | NEEDS MORE RUNS | NEEDS MORE RUNS | NOT TESTED | toggle: toggle not run in this data (no --toggle) |
-| kwin 6.8.1 (Wayland native) | docker | Wayland native | 3840x1080 | 3/3/3 | NEEDS MORE RUNS | NEEDS MORE RUNS | NEEDS MORE RUNS | NOT TESTED | toggle: no X11 probe for F12 in this environment |
-| marco ? (X11) | docker | X11 | 3840x1080 | 5/5/5 | FIXED | FIXED | WORKS | NOT TESTED | toggle: toggle not run in this data (no --toggle) |
-| muffin ? (X11) | docker | X11 | - | 0/0/0 | NOT TESTED | NOT TESTED | NOT TESTED | NOT TESTED | not requested |
-| mutter 43.8 (X11) | docker | X11 | 3840x1080 | 5/5/5 | WORKS | FIXED | WORKS | WORKS |  |
-| mutter 51.1 (XWayland) | docker | XWayland | 3840x1080 | 3/3/3 | NEEDS MORE RUNS | SUSPECT | NEEDS MORE RUNS | NOT TESTED | focus fails 3/3, control 0/3: rerun with more runs; toggle: toggle not run in this data (no --toggle) |
-| mutter 51.1 (Wayland native) | docker | Wayland native | 3840x1080 | 3/3/3 | NOT MEASURABLE | NOT MEASURABLE | NOT MEASURABLE | NOT TESTED | toggle: no X11 probe for F12 in this environment |
-| openbox ? (X11) | docker | X11 | - | 0/0/0 | NOT TESTED | NOT TESTED | NOT TESTED | NOT TESTED | not requested |
-| sway ? (XWayland) | docker | XWayland | - | 0/0/0 | NOT TESTED | NOT TESTED | NOT TESTED | NOT TESTED | not requested |
-| sway ? (Wayland native) | docker | Wayland native | - | 0/0/0 | NOT TESTED | NOT TESTED | NOT TESTED | NOT TESTED | not requested |
-| weston ? (XWayland) | docker | XWayland | - | 0/0/0 | NOT TESTED | NOT TESTED | NOT TESTED | NOT TESTED | not requested |
-| weston ? (Wayland native) | docker | Wayland native | - | 0/0/0 | NOT TESTED | NOT TESTED | NOT TESTED | NOT TESTED | not requested |
-| xfwm4 ? (X11) | docker | X11 | - | 0/0/0 | NOT TESTED | NOT TESTED | NOT TESTED | NOT TESTED | not requested |
-| kwin wayland 6.x (XWayland) | host | XWayland | 2560x1440 | 5/5/5 | WORKS | WORKS | WORKS | WORKS |  |
-| kwin wayland 6.x (Wayland native) | host | Wayland native | 2560x1440 | 5/5/5 | WORKS | WORKS | WORKS | NOT TESTED | toggle: no X11 probe for F12 in this environment |
+- **Tests measured:** appimage_is_executable_file, environment_started, f12_toggle, f12_toggle_with_saved_window_larger_than_screen, fake_input_offered, game_launches, game_window_centred, gets_focus, has_frame, input_tool_present, key_repeat_off, render_device, saved_window_size_restored, screenshot_support, splash_centred, splash_has_no_title_bar, title_menu_is_displayed, title_menu_item_can_be_clicked, title_menu_responds_to_keys, window_fits_screen, window_size_as_requested
+- **Windows measured:** splash (splash no title bar, splash centred); game window (title bar, focus, game centred, keys, click, F12, saved size, renders)
+- **Where:** 17 environment(s): gnome 50.1 (XWayland, Ubuntu 26.04), gnome 50.1 (Wayland native, Ubuntu 26.04), kwin 5.27.5 (X11), kwin 6.8.4 (XWayland), kwin 6.8.4 (Wayland native), marco 1.29.0 (X11), muffin 6.6.3 (X11), mutter 43.8 (X11), mutter 51.2 (XWayland), openbox 3.6.1 (X11), openbox 3.6.1 (X11, Fedora 44), openbox 3.6.1 (X11, Ubuntu 26.04), sway 1.12 (XWayland), sway 1.12 (Wayland native), weston 15.0.1 (XWayland), weston 15.0.1 (Wayland native), xfwm4 4.20.0 (X11)
+- **Hosts:** Docker images stages/debian/wayland/arch/fedora/ubuntu, software rendering
 
-## Environment
+**Never covered by these tests, whatever the result:**
 
-```
-EXAMPLE - simulated header (not a real machine)
-distro           Kubuntu 26.04 (simulated)
-desktop          KDE
-session_type     wayland
-sdl_video_driver x11 (XWayland rows) / wayland (native rows)
-```
+- gameplay beyond the title menu: flying, docking, trading, saving and loading (#49)
+- networking and HTTPS, e.g. the Expansions Manager's downloads
+- sound (the containers have no sound device)
+- GPU rendering: containers render in software, llvmpipe (#48)
+- real desktops and hardware, unless a host-* environment is listed above (#13)
+- host distributions other than the test images the environments run in
 
-Generated by uitest + verdict (python3 stdlib, deterministic). Centring tolerance 40 px, MINRUNS 5 (live desktop: 5). Rows: WM / compositor family A-Z, then version, then session; live desktop last.
+## Desktop matrix
 
-## Outcomes (control `base` v candidate, per cell)
+**Key:** ✅ every run passed · ❌ at least one run failed · ➖ not applicable (not a feature there) · ❓ not measurable (a gap in the test tools) · not run: the environment or the test did not run · `3/3` = runs passed / runs measured · ¹ ² … = see the notes under the table
+
+| OS | Window manager | Session | splash no title bar | title bar | focus | splash centred | game centred | keys | click | F12 | saved size | renders |
+|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Arch | KWin 6.8.4 | XWayland | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Arch | KWin 6.8.4 | Wayland | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Arch | Marco 1.29.0 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Arch | Muffin 6.6.3 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Arch | Mutter 51.2 | XWayland | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Arch | Openbox 3.6.1 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Arch | Sway 1.12 | XWayland | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Arch | Sway 1.12 | Wayland | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Arch | Weston 15.0.1 | XWayland | 3/3 ✅ | 3/3 ✅ | ❓ ¹ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Arch | Weston 15.0.1 | Wayland | 0/3 ❌ ² | 3/3 ✅ | ❓ ¹ | ➖ ³ | ➖ ³ | ❓ ⁴ | ❓ ⁵ | ❓ ⁶ | 3/3 ✅ | ❓ ⁷ |
+| Arch | Xfwm4 4.20.0 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Debian 12 | KWin 5.27.5 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 2/3 ❌ ⁸ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Debian 12 | Mutter 43.8 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Fedora 44 | Openbox 3.6.1 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Ubuntu 26.04 | GNOME 50.1 | XWayland | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Ubuntu 26.04 | GNOME 50.1 | Wayland | 0/3 ❌ ⁹ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 0/3 ❌ ¹⁰ | 3/3 ✅ | 3/3 ✅ |
+| Ubuntu 26.04 | Openbox 3.6.1 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+
+**Notes**
+
+¹ NOT MEASURABLE: keyboard focus cannot be observed in this environment  
+² Splash has a title bar on Weston Wayland, as on GNOME Wayland. Swapping in the C libdecor fixes it here too. ([OoliteProject/oolite#793](https://github.com/OoliteProject/oolite/issues/793))  
+³ Weston places each new native Wayland window at random and the game cannot choose its position, so centring is not a feature there (see docs/weston.md).  
+⁴ NOT MEASURABLE: injected keys do not reach the game in weston-native  
+⁵ NOT MEASURABLE: injected mouse clicks do not reach the game in weston-native  
+⁶ F12 does not return to a window on Weston Wayland, as on GNOME Wayland. Swapping in the C libdecor fixes it (3/3). ([OoliteProject/oolite#793](https://github.com/OoliteProject/oolite/issues/793))  
+⁷ NOT MEASURABLE: no screenshot support in this environment  
+⁸ A click on KWin X11 sometimes leaves the highlight where it was (1 run in 3). ([#106](https://github.com/stickleprojects/oolite/issues/106))  
+⁹ Splash has a title bar on GNOME Wayland: the bundled libdecor-rs ignores the request to hide the splash window's frame. Proven: with only libdecor swapped for the C libdecor 0.2.5 it passes 3/3. Workaround: SDL_VIDEODRIVER=x11 (the XWayland row). ([OoliteProject/oolite#793](https://github.com/OoliteProject/oolite/issues/793))  
+¹⁰ F12 does not return to a window on GNOME Wayland: on the second F12 mutter keeps the window full screen. The cause is libdecor-rs, proven by the same swap (3/3 with the C libdecor). Workaround: SDL_VIDEODRIVER=x11. ([OoliteProject/oolite#793](https://github.com/OoliteProject/oolite/issues/793))  
+
+Generated by uitest + verdict (python3 stdlib, deterministic). Centring tolerance 40 px, MINRUNS 3 (live desktop: 3). Rows: WM / compositor family A-Z, then version, then session; live desktop last.
+
+## Runs with every measured criterion passing
+
+A run counts only if all its measured criteria passed; unmeasured or skipped tests do not count as failures. Each cell is runs passed / runs measured, then PASS or FAIL.
+
+| WM / compositor | screen | rel264 |
+|---|---|---|
+| gnome-wayland-native | 1920x1080 | 0/3 (FAIL) |
+| gnome-wayland-x11 | 1920x1080 | 3/3 (PASS) |
+| kwin | 1920x1080 | 3/3 (PASS) |
+| kwin-native | 1920x1080 | 3/3 (PASS) |
+| kwin-xwayland | 1920x1080 | 3/3 (PASS) |
+| marco | 1920x1080 | 3/3 (PASS) |
+| muffin | 1920x1080 | 3/3 (PASS) |
+| mutter | 1920x1080 | 3/3 (PASS) |
+| mutter-xwayland | 1920x1080 | 3/3 (PASS) |
+| openbox | 1920x1080 | 3/3 (PASS) |
+| openbox-fedora | 1920x1080 | 3/3 (PASS) |
+| openbox-ubuntu | 1920x1080 | 3/3 (PASS) |
+| sway-native | 1920x1080 | 3/3 (PASS) |
+| sway-xwayland | 1920x1080 | 3/3 (PASS) |
+| weston-native | 1920x1080 | 0/3 (FAIL) |
+| weston-xwayland | 1920x1080 | 3/3 (PASS) |
+| xfwm4 | 1920x1080 | 3/3 (PASS) |
+
+## What ran where
+
+Each cell is runs passed / runs measured, then PASS or FAIL; – = not run, see the reasons below.
+
+| environment | appimage_is_executable_file | environment_started | f12_toggle | f12_toggle_with_saved_window_larger_than_screen | fake_input_offered | game_launches | game_window_centred | gets_focus | has_frame | input_tool_present | key_repeat_off | render_device | saved_window_size_restored | screenshot_support | splash_centred | splash_has_no_title_bar | title_menu_is_displayed | title_menu_item_can_be_clicked | title_menu_responds_to_keys | window_fits_screen | window_size_as_requested |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| gnome 50.1 (XWayland, Ubuntu 26.04) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) |
+| gnome 50.1 (Wayland native, Ubuntu 26.04) | 1/1 (PASS) | 1/1 (PASS) | 0/3 (FAIL) | 0/3 (FAIL) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 0/3 (FAIL) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) |
+| kwin 5.27.5 (X11) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 2/3 (FAIL) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) |
+| kwin 6.8.4 (XWayland) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) |
+| kwin 6.8.4 (Wayland native) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) |
+| marco 1.29.0 (X11) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) |
+| muffin 6.6.3 (X11) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) |
+| mutter 43.8 (X11) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) |
+| mutter 51.2 (XWayland) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) |
+| openbox 3.6.1 (X11) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) |
+| openbox 3.6.1 (X11, Fedora 44) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) |
+| openbox 3.6.1 (X11, Ubuntu 26.04) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) |
+| sway 1.12 (XWayland) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) |
+| sway 1.12 (Wayland native) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) |
+| weston 15.0.1 (XWayland) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | – | 3/3 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) |
+| weston 15.0.1 (Wayland native) | 1/1 (PASS) | 1/1 (PASS) | – | – | 1/1 (PASS) | 3/3 (PASS) | – | – | 3/3 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 1/1 (PASS) | – | 0/3 (FAIL) | – | – | – | 3/3 (PASS) | 3/3 (PASS) |
+| xfwm4 4.20.0 (X11) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) |
+
+**Not run, and why:**
+
+- NOT APPLICABLE: window position is not a supported feature here. On native Wayland a client cannot position its own window, and weston-native places every new window at random; Oolite saves only its window size, never its position: game_window_centred (weston-native); splash_centred (weston-native)
+- NOT MEASURABLE: injected keys do not reach the game in weston-native: f12_toggle (weston-native); f12_toggle_with_saved_window_larger_than_screen (weston-native); title_menu_responds_to_keys (weston-native)
+- NOT MEASURABLE: injected mouse clicks do not reach the game in weston-native: title_menu_item_can_be_clicked (weston-native)
+- NOT MEASURABLE: keyboard focus cannot be observed in this environment: gets_focus (weston-native, weston-xwayland)
+- NOT MEASURABLE: no screenshot support in this environment: title_menu_is_displayed (weston-native)
+
+## What cannot be tested where
+
+Tests an environment cannot measure, from this run's skip reasons (NOT TESTED, a choice of the run, is not listed). A limit that is fixed drops off this table by itself. See LESSONS.md and the issues for each.
+
+| test | weston 15.0.1 (XWayland) | weston 15.0.1 (Wayland native) | measured in |
+|---|---|---|---|
+| f12_toggle |  | L2 | 16 of 17 environments |
+| f12_toggle_with_saved_window_larger_than_screen |  | L2 | 16 of 17 environments |
+| game_window_centred |  | L1 | 16 of 17 environments |
+| gets_focus | L4 | L4 | 15 of 17 environments |
+| splash_centred |  | L1 | 16 of 17 environments |
+| title_menu_is_displayed |  | L5 | 16 of 17 environments |
+| title_menu_item_can_be_clicked |  | L3 | 16 of 17 environments |
+| title_menu_responds_to_keys |  | L2 | 16 of 17 environments |
+
+- **L1** NOT APPLICABLE: window position is not a supported feature here. On native Wayland a client cannot position its own window, and this environment places every new window at random; Oolite saves only its window size, never its position
+- **L2** NOT MEASURABLE: injected keys do not reach the game in this environment
+- **L3** NOT MEASURABLE: injected mouse clicks do not reach the game in this environment
+- **L4** NOT MEASURABLE: keyboard focus cannot be observed in this environment
+- **L5** NOT MEASURABLE: no screenshot support in this environment
+
+## Outcomes (control `rel264` v candidate, per cell)
 - **WORKS** tested, both pass every criterion. **FIXED** control fails, candidate passes (significant). **STILL BROKEN** both fail the same criterion. **REGRESSED** control passes, candidate fails (significant).
 - **SUSPECT** candidate fails where control passes, too few runs to be sure. **NEEDS MORE RUNS** nothing failed but fewer than MINRUNS runs (or too few to be significant). **NOT MEASURABLE** this criterion cannot be observed here (NA). **NOT TESTED** the environment was not run (reason given).
-- NA / not tested is never a failure. One-sided exact Fisher test, alpha 0.05. Exit code 1 only if a candidate (opt1) is REGRESSED.
+- NA / not tested is never a failure. One-sided exact Fisher test, alpha 0.05. Exit code 1 only if a candidate () is REGRESSED.
 
-## Failure counts per cell (failures / measured runs)
-
-| WM / compositor | where | session | screen | build | frame | focus | centred | exited | median dx/dy | flaky |
-|---|---|---|---|---|---|---|---|---|---|---|
-| kwin 5.27.5 (X11) | docker | X11 | 3840x1080 | stock | 0/5 | 0/5 | 0/5 | 0 | 0/0 |  |
-| kwin 5.27.5 (X11) | docker | X11 | 3840x1080 | base | 0/5 | 0/5 | 0/5 | 0 | 0/0 |  |
-| kwin 5.27.5 (X11) | docker | X11 | 3840x1080 | opt1 | 0/5 | 0/5 | 0/5 | 0 | 0/0 |  |
-| kwin 6.8.1 (XWayland) | docker | XWayland | 3840x1080 | stock | 0/3 | 0/3 | 0/3 | 0 | 0/36 |  |
-| kwin 6.8.1 (XWayland) | docker | XWayland | 3840x1080 | base | 0/3 | 0/3 | 0/3 | 0 | 0/36 |  |
-| kwin 6.8.1 (XWayland) | docker | XWayland | 3840x1080 | opt1 | 0/3 | 0/3 | 0/3 | 0 | 0/36 |  |
-| kwin 6.8.1 (Wayland native) | docker | Wayland native | 3840x1080 | stock | 0/3 | 0/3 | 0/3 | 0 | 0/0 |  |
-| kwin 6.8.1 (Wayland native) | docker | Wayland native | 3840x1080 | base | 0/3 | 0/3 | 0/3 | 0 | 0/0 |  |
-| kwin 6.8.1 (Wayland native) | docker | Wayland native | 3840x1080 | opt1 | 0/3 | 0/3 | 0/3 | 0 | 0/0 |  |
-| marco ? (X11) | docker | X11 | 3840x1080 | stock | 5/5 | 5/5 | 0/5 | 0 | 0/0 |  |
-| marco ? (X11) | docker | X11 | 3840x1080 | base | 5/5 | 5/5 | 0/5 | 0 | 0/0 |  |
-| marco ? (X11) | docker | X11 | 3840x1080 | opt1 | 0/5 | 0/5 | 0/5 | 0 | 3/13 |  |
-| mutter 43.8 (X11) | docker | X11 | 3840x1080 | stock | 0/5 | 5/5 | 0/5 | 0 | 0/19 |  |
-| mutter 43.8 (X11) | docker | X11 | 3840x1080 | base | 0/5 | 5/5 | 0/5 | 0 | 0/19 |  |
-| mutter 43.8 (X11) | docker | X11 | 3840x1080 | opt1 | 0/5 | 0/5 | 0/5 | 0 | 0/19 |  |
-| mutter 51.1 (XWayland) | docker | XWayland | 3840x1080 | stock | 0/3 | 0/3 | 0/3 | 0 | 0/22 |  |
-| mutter 51.1 (XWayland) | docker | XWayland | 3840x1080 | base | 0/3 | 0/3 | 0/3 | 0 | 0/22 |  |
-| mutter 51.1 (XWayland) | docker | XWayland | 3840x1080 | opt1 | 0/3 | 3/3 | 0/3 | 0 | 0/22 |  |
-| mutter 51.1 (Wayland native) | docker | Wayland native | 3840x1080 | stock | NA | NA | NA | 0 | NA/NA |  |
-| mutter 51.1 (Wayland native) | docker | Wayland native | 3840x1080 | base | NA | NA | NA | 0 | NA/NA |  |
-| mutter 51.1 (Wayland native) | docker | Wayland native | 3840x1080 | opt1 | NA | NA | NA | 0 | NA/NA |  |
-| kwin wayland 6.x (XWayland) | host | XWayland | 2560x1440 | stock | 0/5 | 0/5 | 0/5 | 0 | 3/12 |  |
-| kwin wayland 6.x (XWayland) | host | XWayland | 2560x1440 | base | 0/5 | 0/5 | 0/5 | 0 | 3/12 |  |
-| kwin wayland 6.x (XWayland) | host | XWayland | 2560x1440 | opt1 | 0/5 | 0/5 | 0/5 | 0 | 3/12 |  |
-| kwin wayland 6.x (Wayland native) | host | Wayland native | 2560x1440 | stock | 0/5 | 0/5 | 0/5 | 0 | NA/NA |  |
-| kwin wayland 6.x (Wayland native) | host | Wayland native | 2560x1440 | base | 0/5 | 0/5 | 0/5 | 0 | NA/NA |  |
-| kwin wayland 6.x (Wayland native) | host | Wayland native | 2560x1440 | opt1 | 0/5 | 0/5 | 0/5 | 0 | NA/NA |  |
 
 ## Results per cell and criterion
 
 | WM / compositor | where | session | screen | build | outcome | detail |
 |---|---|---|---|---|---|---|
-| kwin 5.27.5 (X11) | docker | X11 | 3840x1080 | opt1 | WORKS | frame passed in all 5 and 5 runs; focus passed in all 5 and 5 runs; centred passed in all 5 and 5 runs; toggle frame passed in all 5 and 5 runs; toggle focus passed in all 5 and 5 runs; toggle centred passed in all 5 and 5 runs |
-| kwin 5.27.5 (X11) | docker | X11 | 3840x1080 | stock | WORKS | frame passed in all 5 and 5 runs; focus passed in all 5 and 5 runs; centred passed in all 5 and 5 runs; toggle frame passed in all 5 and 5 runs; toggle focus passed in all 5 and 5 runs; toggle centred passed in all 5 and 5 runs |
-| kwin 6.8.1 (XWayland) | docker | XWayland | 3840x1080 | opt1 | NEEDS MORE RUNS | frame tested 3 runs, all passed, below 5 needed; focus tested 3 runs, all passed, below 5 needed; centred tested 3 runs, all passed, below 5 needed |
-| kwin 6.8.1 (XWayland) | docker | XWayland | 3840x1080 | stock | NEEDS MORE RUNS | frame tested 3 runs, all passed, below 5 needed; focus tested 3 runs, all passed, below 5 needed; centred tested 3 runs, all passed, below 5 needed |
-| kwin 6.8.1 (Wayland native) | docker | Wayland native | 3840x1080 | opt1 | NEEDS MORE RUNS | frame tested 3 runs, all passed, below 5 needed; focus tested 3 runs, all passed, below 5 needed; centred tested 3 runs, all passed, below 5 needed |
-| kwin 6.8.1 (Wayland native) | docker | Wayland native | 3840x1080 | stock | NEEDS MORE RUNS | frame tested 3 runs, all passed, below 5 needed; focus tested 3 runs, all passed, below 5 needed; centred tested 3 runs, all passed, below 5 needed |
-| marco ? (X11) | docker | X11 | 3840x1080 | opt1 | FIXED | frame control fails 5/5, candidate 0/5 (p=0.00397); focus control fails 5/5, candidate 0/5 (p=0.00397) |
-| marco ? (X11) | docker | X11 | 3840x1080 | stock | STILL BROKEN | frame fails in both (5/5 v 5/5); focus fails in both (5/5 v 5/5) |
-| muffin ? (X11) | docker | X11 | - | opt1 | NOT TESTED | not requested |
-| muffin ? (X11) | docker | X11 | - | stock | NOT TESTED | not requested |
-| mutter 43.8 (X11) | docker | X11 | 3840x1080 | opt1 | FIXED | focus control fails 5/5, candidate 0/5 (p=0.00397) |
-| mutter 43.8 (X11) | docker | X11 | 3840x1080 | stock | STILL BROKEN | focus fails in both (5/5 v 5/5) |
-| mutter 51.1 (XWayland) | docker | XWayland | 3840x1080 | opt1 | SUSPECT | focus fails 3/3, control 0/3: rerun with more runs |
-| mutter 51.1 (XWayland) | docker | XWayland | 3840x1080 | stock | NEEDS MORE RUNS | frame tested 3 runs, all passed, below 5 needed; focus tested 3 runs, all passed, below 5 needed; centred tested 3 runs, all passed, below 5 needed |
-| mutter 51.1 (Wayland native) | docker | Wayland native | 3840x1080 | opt1 | NOT MEASURABLE | frame: cannot be observed here; focus: cannot be observed here; centred: cannot be observed here |
-| mutter 51.1 (Wayland native) | docker | Wayland native | 3840x1080 | stock | NOT MEASURABLE | frame: cannot be observed here; focus: cannot be observed here; centred: cannot be observed here |
-| openbox ? (X11) | docker | X11 | - | opt1 | NOT TESTED | not requested |
-| openbox ? (X11) | docker | X11 | - | stock | NOT TESTED | not requested |
-| sway ? (XWayland) | docker | XWayland | - | opt1 | NOT TESTED | not requested |
-| sway ? (XWayland) | docker | XWayland | - | stock | NOT TESTED | not requested |
-| sway ? (Wayland native) | docker | Wayland native | - | opt1 | NOT TESTED | not requested |
-| sway ? (Wayland native) | docker | Wayland native | - | stock | NOT TESTED | not requested |
-| weston ? (XWayland) | docker | XWayland | - | opt1 | NOT TESTED | not requested |
-| weston ? (XWayland) | docker | XWayland | - | stock | NOT TESTED | not requested |
-| weston ? (Wayland native) | docker | Wayland native | - | opt1 | NOT TESTED | not requested |
-| weston ? (Wayland native) | docker | Wayland native | - | stock | NOT TESTED | not requested |
-| xfwm4 ? (X11) | docker | X11 | - | opt1 | NOT TESTED | not requested |
-| xfwm4 ? (X11) | docker | X11 | - | stock | NOT TESTED | not requested |
-| kwin wayland 6.x (XWayland) | host | XWayland | 2560x1440 | opt1 | WORKS | frame passed in all 5 and 5 runs; focus passed in all 5 and 5 runs; centred passed in all 5 and 5 runs; toggle frame passed in all 5 and 5 runs; toggle focus passed in all 5 and 5 runs; toggle centred passed in all 5 and 5 runs |
-| kwin wayland 6.x (XWayland) | host | XWayland | 2560x1440 | stock | WORKS | frame passed in all 5 and 5 runs; focus passed in all 5 and 5 runs; centred passed in all 5 and 5 runs; toggle frame passed in all 5 and 5 runs; toggle focus passed in all 5 and 5 runs; toggle centred passed in all 5 and 5 runs |
-| kwin wayland 6.x (Wayland native) | host | Wayland native | 2560x1440 | opt1 | WORKS | frame passed in all 5 and 5 runs; focus passed in all 5 and 5 runs; centred passed in all 5 and 5 runs |
-| kwin wayland 6.x (Wayland native) | host | Wayland native | 2560x1440 | stock | WORKS | frame passed in all 5 and 5 runs; focus passed in all 5 and 5 runs; centred passed in all 5 and 5 runs |
-
-## Live desktop (--host): everything it would test
-
-Detected: **KDE / kwin wayland 6.x / wayland session**. SDL driver is forced per row. Counts are failures/measured runs per build.
-
-| where | session | SDL driver | check | status | detail |
-|---|---|---|---|---|---|
-| host | XWayland | x11 | frame | measured | stock 0/5, base 0/5, opt1 0/5 failed; cross-checked with KWin D-Bus |
-| host | XWayland | x11 | focus | measured | stock 0/5, base 0/5, opt1 0/5 failed; cross-checked with KWin D-Bus |
-| host | XWayland | x11 | centred | measured | stock 0/5, base 0/5, opt1 0/5 failed; cross-checked with KWin D-Bus |
-| host | XWayland | x11 | toggle | measured | stock 5/5 ok, base 5/5 ok, opt1 5/5 ok |
-| host | Wayland native | wayland | frame | measured | stock 0/5, base 0/5, opt1 0/5 failed; compositor probe |
-| host | Wayland native | wayland | focus | measured | stock 0/5, base 0/5, opt1 0/5 failed; compositor probe |
-| host | Wayland native | wayland | centred | asked: yes | user answered y in 15 of 15 runs, n in 0 (stock 0/5, base 0/5, opt1 0/5 failed) |
-| host | Wayland native | wayland | toggle | not tested | toggle (F12) not requested: add --toggle |
 
 ## Machine-readable outcomes
 
 ```
-kwin 5.27.5 (X11) | docker | X11 | 3840x1080 | opt1 = WORKS
-kwin 5.27.5 (X11) | docker | X11 | 3840x1080 | stock = WORKS
-kwin 6.8.1 (XWayland) | docker | XWayland | 3840x1080 | opt1 = NEEDS MORE RUNS
-kwin 6.8.1 (XWayland) | docker | XWayland | 3840x1080 | stock = NEEDS MORE RUNS
-kwin 6.8.1 (Wayland native) | docker | Wayland native | 3840x1080 | opt1 = NEEDS MORE RUNS
-kwin 6.8.1 (Wayland native) | docker | Wayland native | 3840x1080 | stock = NEEDS MORE RUNS
-marco ? (X11) | docker | X11 | 3840x1080 | opt1 = FIXED
-marco ? (X11) | docker | X11 | 3840x1080 | stock = STILL BROKEN
-muffin ? (X11) | docker | X11 | - | opt1 = NOT TESTED
-muffin ? (X11) | docker | X11 | - | stock = NOT TESTED
-mutter 43.8 (X11) | docker | X11 | 3840x1080 | opt1 = FIXED
-mutter 43.8 (X11) | docker | X11 | 3840x1080 | stock = STILL BROKEN
-mutter 51.1 (XWayland) | docker | XWayland | 3840x1080 | opt1 = SUSPECT
-mutter 51.1 (XWayland) | docker | XWayland | 3840x1080 | stock = NEEDS MORE RUNS
-mutter 51.1 (Wayland native) | docker | Wayland native | 3840x1080 | opt1 = NOT MEASURABLE
-mutter 51.1 (Wayland native) | docker | Wayland native | 3840x1080 | stock = NOT MEASURABLE
-openbox ? (X11) | docker | X11 | - | opt1 = NOT TESTED
-openbox ? (X11) | docker | X11 | - | stock = NOT TESTED
-sway ? (XWayland) | docker | XWayland | - | opt1 = NOT TESTED
-sway ? (XWayland) | docker | XWayland | - | stock = NOT TESTED
-sway ? (Wayland native) | docker | Wayland native | - | opt1 = NOT TESTED
-sway ? (Wayland native) | docker | Wayland native | - | stock = NOT TESTED
-weston ? (XWayland) | docker | XWayland | - | opt1 = NOT TESTED
-weston ? (XWayland) | docker | XWayland | - | stock = NOT TESTED
-weston ? (Wayland native) | docker | Wayland native | - | opt1 = NOT TESTED
-weston ? (Wayland native) | docker | Wayland native | - | stock = NOT TESTED
-xfwm4 ? (X11) | docker | X11 | - | opt1 = NOT TESTED
-xfwm4 ? (X11) | docker | X11 | - | stock = NOT TESTED
-kwin wayland 6.x (XWayland) | host | XWayland | 2560x1440 | opt1 = WORKS
-kwin wayland 6.x (XWayland) | host | XWayland | 2560x1440 | stock = WORKS
-kwin wayland 6.x (Wayland native) | host | Wayland native | 2560x1440 | opt1 = WORKS
-kwin wayland 6.x (Wayland native) | host | Wayland native | 2560x1440 | stock = WORKS
 ```
 
 Candidates REGRESSED: 0

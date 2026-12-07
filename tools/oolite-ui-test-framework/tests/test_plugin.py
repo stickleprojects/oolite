@@ -264,4 +264,4 @@ def test_precondition_exception_keeps_its_message_and_counts_as_a_test_failure(p
                "reason=PRECONDITION window_size_as_requested: expected 1280x720, got 1920x1080" in l
                for l in tests), out
     assert not any(l.startswith("HARD") for l in raw.splitlines()), raw
-    assert "test_click" in out and "0 passed, 2 failed, 0 skipped" in out
+    assert "test_click" in out and "test_click                   0/2 (FAIL)" in out

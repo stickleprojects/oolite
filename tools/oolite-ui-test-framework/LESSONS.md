@@ -119,6 +119,14 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
 
 ## Coverage write-ups
 
+- [docs/coverage.md](docs/coverage.md): **what the tests cover**, the desktop matrix of what was tested where (generated with
+  `uitest coverage RAW...`), the windows, builds and OSes, and the issue for each gap. Update it in the same PR as any coverage change (#99).
+- **Name the windows a pass covers.** The #829 result "6/6, titlebar 40/37" was for the game window only, and the splash bug shipped
+  (#94). Reports now list "Windows measured" and the `Scope:` line says "on the splash and the game window" (#99).
+- **Write every count one way: runs passed / runs, then the verdict.** "FAIL 0/3" was read as "failed 0 times" when it meant
+  "passed 0 times", because some outputs counted failures and others passes. Every pass count now reads `3/3 (PASS)` or `0/3 (FAIL)`;
+  a failure count, where a comparison needs one, is said in words ("failed in 3 of 5 runs"). The desktop matrix replaces the
+  "Failure counts per cell" table (#102).
 - [docs/weston.md](docs/weston.md): what is tested on weston and how: the VNC backend's seat for keys, clicks, focus and screenshots,
   and the dead ends on the way (#53).
 - Every report has a **"What cannot be tested where"** table, built from the run's own skip reasons: a limit that is fixed drops off

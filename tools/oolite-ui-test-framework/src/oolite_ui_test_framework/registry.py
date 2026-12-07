@@ -42,6 +42,7 @@ class Environment:
     distro: str = ""               # the host distribution, when an image exists to test one (Fedora, Ubuntu): shown in report rows (#74)
     cell: list = field(default_factory=list)   # kind stages: [distro folder, desktop, session] in stages/, e.g. ["ubuntu-26.04", "gnome", "wayland"]
     game: str = ""                 # kind stages: native (SDL picks the video driver) | x11 (SDL_VIDEODRIVER=x11)
+    os_name: str = field(default="", init=False)   # set by parse(): distro if given, else the image's os ("Debian 12"); the desktop matrix's OS column
 
     @property
     def probe_specs(self):
@@ -66,6 +67,9 @@ class Environment:
 def parse(data):
     """dict from tomllib -> ({name: Environment}, {image name: {dockerfile, tag}}). Validates every entry."""
     images = data.get("images", {})
+    for iname, img in images.items():
+        if not isinstance(img.get("os"), str) or not img.get("os"):
+            raise RegistryError("images.%s: missing 'os', the distribution the image is built FROM, e.g. os = \"Debian 12\" (the desktop matrix's OS column)" % iname)
     envs = {}
     for name, e in data.get("env", {}).items():
         for req in ("family", "session", "kind") + (() if e.get("kind") == "stages" else ("image",)):
@@ -82,10 +86,11 @@ def parse(data):
             e = dict(e, image="")
         elif e["image"] not in images: raise RegistryError("env.%s: unknown image '%s'" % (name, e["image"]))
         if e["kind"] not in ("host", "stages") and not e.get("start"): raise RegistryError("env.%s: needs a start command" % name)
-        known = {f for f in Environment.__dataclass_fields__}
+        known = {n for n, f in Environment.__dataclass_fields__.items() if f.init}
         extra = set(e) - known
         if extra: raise RegistryError("env.%s: unknown key(s) %s" % (name, ", ".join(sorted(extra))))
         env = Environment(name=name, **e)
+        env.os_name = env.distro or images.get(env.image, {}).get("os", "")
         for n, _ in env.probe_specs:
             if n not in PROBES: raise RegistryError("env.%s: unknown probe '%s'" % (name, n))
         envs[name] = env
@@ -99,4 +104,4 @@ def load(path=None):
 
 def display_info(envs):
     """{name: {family, session, where}} for the report (report.py)."""
-    return {n: {"family": e.family, "session": e.session, "where": e.where, "distro": e.distro} for n, e in envs.items()}
+    return {n: {"family": e.family, "session": e.session, "where": e.where, "distro": e.distro, "os": e.os_name} for n, e in envs.items()}

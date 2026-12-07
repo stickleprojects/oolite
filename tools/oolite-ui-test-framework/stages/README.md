@@ -163,13 +163,15 @@ RESULT wm=gnome-wayland-native distro=ubuntu-26.04 desktop=gnome session=wayland
 | `splash_titlebar` | the title bar on the borderless splash window (observe's `title_bar` for it); it must be 0 (#94). `NA`: no splash seen. anything but 0, `NA` included, fails the check *splash has no title bar* |
 | `why` | only when `found=0`: the reason, e.g. `no_game_window`, `observe_printed_nothing_exit_1`, `observe_output_not_json`, `observe_json_missing_windows` |
 
-After the RESULT lines, `uitest stages run` prints a summary: PASS or FAIL per game mode and check, with the runs that passed out of
-the runs asked for (a run with no RESULT line counts as not passed). The checks are *game window found*, *game window has a title bar*,
-*game window has focus* and *splash has no title bar* (#94). It exits 1 if any check fails, with one `FAIL` line each:
+After the RESULT lines, `uitest stages run` prints a summary that names the windows measured, then per game mode and check the
+runs that passed out of the runs asked for, and the verdict, `3/3 (PASS)` or `0/3 (FAIL)` (a run with no RESULT line counts as not
+passed; #102). The checks are *game window found*, *game window has a title bar*, *game window has focus* and *splash has no title
+bar* (#94). It exits 1 if any check fails, with one `FAIL` line each:
 
 ```
-  native  splash has no title bar      FAIL  passed 0/3
-FAIL native: splash has no title bar: passed 0/3
+Summary (3 of 3 runs reported). Windows measured: splash (title bar), game window (found, title bar, focus). Each count is runs passed / runs:
+  native  splash has no title bar      0/3 (FAIL)
+FAIL native: splash has no title bar: 0/3 (FAIL)
 ```
 
 observe output that is empty, not JSON or lacks keys gives `found=0` and a `why=`, never an exception. `stages-run.py` builds and reads the line with its `Result` class (`Result.parse` rejects malformed lines).
