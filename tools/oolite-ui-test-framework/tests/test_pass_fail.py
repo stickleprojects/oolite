@@ -30,3 +30,17 @@ def test_splash_has_no_title_bar():
     assert check_splash_has_no_title_bar({"splash_frame": "NA", "exited": "1"}) == (FAILED, "the game window was gone (game exited)")
     o, why = check_splash_has_no_title_bar({"splash_frame": None})
     assert o == SKIPPED and why.startswith("NOT MEASURABLE")
+
+
+def test_apply_outcomes_turns_a_not_applicable_skip_into_na():
+    """A centring test skipped as NOT APPLICABLE (weston places windows at random) must not count as off centre in the report."""
+    rec = {"centred": 0, "splash_centred": 0, "frame": 1}
+    out = pass_fail.apply_outcomes(rec, {"test_game_window_centred": (pass_fail.SKIPPED, "NOT APPLICABLE"),
+                                         "test_splash_centred": (pass_fail.SKIPPED, "NOT APPLICABLE"), "test_has_frame": (pass_fail.PASSED, "")})
+    assert out["centred"] is None and out["splash_centred"] is None and out["frame"] == 1
+
+
+def test_weston_native_places_windows_at_random():
+    from oolite_ui_test_framework import registry
+    envs, _ = registry.load()
+    assert envs["weston-native"].random_placement and not envs["weston-xwayland"].random_placement and not envs["marco"].random_placement

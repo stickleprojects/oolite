@@ -9,6 +9,11 @@ from oolite_ui_test_framework.pytest_helpers import enforce
 pytestmark = pytest.mark.game
 
 
+def _skip_if_random_placement(env_session):
+    if env_session.env.random_placement:
+        pytest.skip("NOT APPLICABLE: %s places every new window at a random position, whatever the client asks for" % env_session.env.name)
+
+
 @pytest.mark.once_per_build
 def test_environment_started(env_session):
     """The display server and the WM / compositor came up (a failure to start is already a hard error in env_session)."""
@@ -23,7 +28,8 @@ def test_gets_focus(launched_game):
     enforce(pass_fail.check_focus(launched_game))
 
 
-def test_splash_centred(launched_game):
+def test_splash_centred(launched_game, env_session):
+    _skip_if_random_placement(env_session)
     enforce(pass_fail.check_splash_centred(launched_game))
 
 
@@ -32,7 +38,8 @@ def test_splash_has_no_title_bar(launched_game):
     enforce(pass_fail.check_splash_has_no_title_bar(launched_game))
 
 
-def test_game_window_centred(launched_game):
+def test_game_window_centred(launched_game, env_session):
+    _skip_if_random_placement(env_session)
     enforce(pass_fail.check_window_centred(launched_game))
 
 

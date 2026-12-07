@@ -16,6 +16,7 @@
 #           keys_follow_pointer (true = no window gets keyboard focus, the X focus is PointerRoot, so keys go to the window under the pointer:
 #           keys are still tested, with the pointer put on the game window before each key; headless weston),
 #           tiling (true = a tiling compositor that sizes every window itself, so the saved-size test does not apply),
+#           random_placement (true = the compositor puts each new window at a random position, so the centring tests do not apply: weston),
 #           headed (true = the compositor is a window on the host X display, with the GPU passed in; screenshots then show its decorations)
 #           devices (host devices passed into the container, e.g. ["/dev/udmabuf"]: KWin needs a render device, and udmabuf is one without a
 #           GPU (KDE 527906). A device the host lacks is not passed and the render_device precondition test fails)
@@ -233,6 +234,7 @@ start = ["weston --backend=headless --idle-time=0 --width={w} --height={h} --soc
 version_cmd = "weston --version"
 version_re = "[0-9][0-9.]+"
 probes = ["weston"]   # weston-debug scene-graph: window, title bar, position; no focus (#45)
+random_placement = true   # desktop-shell/shell.c weston_view_set_initial_position: random() % range, for every client (#45)
 
 # ---------------------------------------------------------------- the live desktop (host mode; see README)
 keys_na = true   # native Wayland: no X server to inject into (XTEST) and no fake-input protocol, so keys and clicks cannot reach the game (#44, #53)
