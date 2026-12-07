@@ -13,5 +13,7 @@ RUN pacman -S --noconfirm --needed gcc pkgconf wayland-protocols plasma-wayland-
  && wayland-scanner private-code /usr/share/wlr-protocols/unstable/wlr-virtual-pointer-unstable-v1.xml virtual-pointer-protocol.c \
  && gcc -O2 -o /usr/local/bin/uitest-wlrinput wlrinput.c virtual-keyboard-protocol.c virtual-pointer-protocol.c -I. \
     $(pkg-config --cflags --libs wayland-client xkbcommon) \
- && pacman -Rns --noconfirm gcc >/dev/null; rm -f /tmp/fake* /tmp/wlr* /tmp/virtual*
+ && pacman -Rns --noconfirm gcc >/dev/null && rm -f /tmp/fake* /tmp/wlr* /tmp/virtual*
+# the key and mouse injectors must exist: a failed compile above once still gave an image without them (#45)
+RUN test -x /usr/local/bin/uitest-fakeinput && test -x /usr/local/bin/uitest-wlrinput
 RUN setcap -r /usr/bin/kwin_wayland; setcap -r /usr/bin/sway; getcap -r /usr/bin
