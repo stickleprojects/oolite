@@ -16,7 +16,8 @@
 #           keys_follow_pointer (true = no window gets keyboard focus, the X focus is PointerRoot, so keys go to the window under the pointer:
 #           keys are still tested, with the pointer put on the game window before each key; headless weston),
 #           tiling (true = a tiling compositor that sizes every window itself, so the saved-size test does not apply),
-#           random_placement (true = the compositor puts each new window at a random position, so the centring tests do not apply: weston),
+#           random_placement (true = the compositor puts each new window at a random position and the game cannot move it (native Wayland):
+#           window position is not a supported feature there, so the centring tests are NOT APPLICABLE, not broken: weston-native),
 #           headed (true = the compositor is a window on the host X display, with the GPU passed in; screenshots then show its decorations)
 #           devices (host devices passed into the container, e.g. ["/dev/udmabuf"]: KWin needs a render device, and udmabuf is one without a
 #           GPU (KDE 527906). A device the host lacks is not passed and the render_device precondition test fails)

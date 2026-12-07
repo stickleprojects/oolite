@@ -11,7 +11,8 @@ pytestmark = pytest.mark.game
 
 def _skip_if_random_placement(env_session):
     if env_session.env.random_placement:
-        pytest.skip("NOT APPLICABLE: %s places every new window at a random position, whatever the client asks for" % env_session.env.name)
+        pytest.skip("NOT APPLICABLE: window position is not a supported feature here. On native Wayland a client cannot position its own "
+                    "window, and %s places every new window at random; Oolite saves only its window size, never its position" % env_session.env.name)
 
 
 @pytest.mark.once_per_build
