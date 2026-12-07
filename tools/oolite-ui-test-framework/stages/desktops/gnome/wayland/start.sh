@@ -33,6 +33,10 @@ state_set WAYLAND_DISPLAY uitest-wl
 wait_for 90 shell_js 'String("up")' || die "GNOME Shell did not come up in 90 s (log $UITEST_LOGS/gnome-shell.log: $(tail -5 "$UITEST_LOGS/gnome-shell.log" | tr '\n' ' ')): run \`stage.sh tidyup --all\`, then \`stage.sh start\` again"
 # a new session opens the overview (and may show a welcome banner) over the windows
 shell_js 'Main.overview.hide(); Main.messageTray._bannerBin.hide(); String("ok")' >/dev/null
+# No hot corner: the injected pointer (uitest-shellinput) crossed the top-left corner on GNOME 51, which opened the overview, took
+# the game's focus and stopped the pointer at x=0, so later keys and clicks went nowhere (#45). The game never uses that corner.
+gsettings set org.gnome.desktop.interface enable-hot-corners false ||
+    die "cannot turn off GNOME's hot corner (gsettings failed): the injected pointer would open the overview and take the game's focus"
 
 # XWayland: mutter makes the X socket and its auth file at start (the X server itself starts when the first X11 client connects)
 wait_for 30 compgen -G "$rt/.mutter-Xwaylandauth.*" || die "no XWayland auth file in $rt: XWayland did not start (is the xwayland package installed?). Run \`stage.sh tidyup --all\`, then \`stage.sh start\`"
