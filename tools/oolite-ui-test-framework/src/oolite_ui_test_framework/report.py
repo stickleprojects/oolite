@@ -412,6 +412,10 @@ def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="",
     anyc = lambda word: sum(1 for k in tc if any(outs[k][c][0] == word for c in MAIN_CRITS + ("toggle",)))
     LAST.clear(); LAST.update(tested=len(tc), regressed=len(bad), suspect=anyc("SUSPECT"), still_broken=anyc("STILL BROKEN"),
                               measured=sum(1 for k in tc if outs[k]["cell"][0] not in ("NOT MEASURABLE", "NOT TESTED")))
+    # environments that never ran (a HARD line: setup error, timeout, unusable pytest run). They count as neither a pass nor a fail in the
+    # numbers above, so they are named in the summary and fail the run (#105): an environment that was not tested must never read as PASS.
+    LAST["not_tested"] = uniq("%s (%s)" % (cell_name(w_, sc_, multi), why[len("hard failure: "):][:80]) for w_, sc_, b_, why in SKIPS
+                              if why.startswith("hard failure: ") and b_ in builds)
     single = len(builds) == 1
     if single:
         rs_all = [r for k, v in cells.items() if k[2] == control for r in v]
@@ -446,6 +450,7 @@ def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="",
             if bad_c: bro.append("%s %s" % (cell_name(wm, sc, multi), "+".join(bad_c)))
     ctl_measured = sum(clean_runs(v)[1] for kk, v in cells.items() if kk[2] == control)
     HL.append("- %s%s fails on: %s" % (control, "" if single else " (control)", "; ".join(bro) or ("nothing" if ctl_measured else "nothing measured")))
+    if LAST["not_tested"]: HL.append("- NOT TESTED (never ran, so neither passed nor failed): " + "; ".join(LAST["not_tested"]))
     test_failures = {}
     for b in builds:
         test_failures[b] = sum(fails(rs)[c][0] for (wm, sc, build), rs in cells.items() if build == b for c in CRIT)
@@ -515,7 +520,9 @@ def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="",
     print("\n".join(HL))
     if single:
         n, bad_runs = LAST["measured"], LAST["regressed"]
-        print("Result: %d passed" % (n - bad_runs) + (", %d failed" % bad_runs if bad_runs else ""))   # pytest style: counts, no "X of Y"
+        nt = len(LAST["not_tested"])
+        print("Result: %d passed" % (n - bad_runs) + (", %d failed" % bad_runs if bad_runs else "")   # pytest style: counts, no "X of Y"
+              + (", %d environment(s) not tested" % nt if nt else ""))
     else: print("FINAL: %d candidate cell(s) REGRESSED" % len(bad))
     print(scope_line)
     return 1 if bad else 0

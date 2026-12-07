@@ -115,6 +115,7 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
   locally pytest was installed and it never showed. pytest is now imported inside `require()`, and `test_driver_imports_without_pytest_or_pillow` imports `hostrun`
   with pytest and Pillow blocked. The job had never run before: `workflow_run` listed only `master`, and this fork builds on
   `stickleprojects` (#78).
+- **An environment that never ran is not a pass.** On 2026-12-07 (#45) gnome-wayland-native hit a hard failure before any test (copying the AppImage's folder: `Permission denied`). It counted as neither a pass nor a fail, so the summary said "fails on: nothing", "Result: 3 passed" and PASS. A HARD line now puts the environment under "NOT TESTED (never ran ...)" in the summary, adds "N environment(s) not tested" to `Result:`, and makes the run FAIL (#105).
 
 ## Coverage write-ups
 

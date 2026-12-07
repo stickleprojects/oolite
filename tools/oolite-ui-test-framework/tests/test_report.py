@@ -196,3 +196,22 @@ def test_distro_is_shown_in_the_environment_name():
     report.set_registry(registry.load(registry.DEFAULT_PATH)[0])
     assert report.wm_info("openbox-fedora")[1].endswith("(X11, Fedora 44)")
     assert report.wm_info("openbox")[1].endswith("(X11)")
+
+
+def test_an_environment_that_never_ran_is_named_and_fails_the_run(tmp_path, capsys):
+    """#105: one environment passed, the other hit a hard failure before any test ran. The summary said "fails on: nothing",
+    "Result: 3 passed" and PASS; now it names the environment that never ran, and the run fails."""
+    from oolite_ui_test_framework import hostrun
+    raw = tmp_path / "h.raw"
+    ok = ("RESULT wm=openbox build=b screen=1920x1080 run=%d frame=1 focus=1 dx=0 dy=0 centred=1 exited=0 tol=40 crashed=0 gl_errors=0 "
+          "renders=1 splash_centred=1\n")
+    raw.write_text("".join(ok % n for n in (1, 2, 3)) + "HARD wm=marco screen=1920x1080 build=b reason=shutil.py:608: Error\n")
+    report.main([str(raw), str(tmp_path / "h.md"), "--control", "b", "--minruns", "1", "--registry", registry.DEFAULT_PATH])
+    out = capsys.readouterr().out
+    assert "NOT TESTED (never ran, so neither passed nor failed): " + report.wm_info("marco")[1] + " (shutil.py:608: Error)" in out
+    assert "Result: 3 passed, 1 environment(s) not tested" in out
+    assert hostrun.exit_code(report.LAST, "h.md") == hostrun.EXIT_FAIL
+    assert "NOT TESTED: " in capsys.readouterr().out
+    raw.write_text("".join(ok % n for n in (1, 2, 3)))   # the same run without the hard failure still passes
+    report.main([str(raw), str(tmp_path / "h.md"), "--control", "b", "--minruns", "1", "--registry", registry.DEFAULT_PATH])
+    assert report.LAST["not_tested"] == [] and hostrun.exit_code(report.LAST, "h.md") == hostrun.EXIT_PASS

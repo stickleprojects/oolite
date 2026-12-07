@@ -535,6 +535,9 @@ def exit_code(L, md, quiet=False, strict=False, failed=None):
     """EXIT_* from report.LAST; `failed` (single-build runs) = failed tests, which fail the run even without a verdict."""
     if not L.get("measured"):
         print("uitest: error: nothing was measured (see %s)" % md, file=sys.stderr); return EXIT_ERROR
+    if L.get("not_tested"):   # an environment that never ran is not a pass (#105)
+        if not quiet: print("NOT TESTED: " + "; ".join(L["not_tested"]))
+        return EXIT_FAIL
     if L["regressed"] or (strict and (L["suspect"] or L["still_broken"])): return EXIT_FAIL
     if failed:
         if not quiet: print("FAILED TESTS: " + "; ".join(failed))
