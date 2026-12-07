@@ -289,21 +289,38 @@ def run(a: argparse.Namespace, label: str, app: str) -> int:
             if line.startswith("RESULT "): lines.append(line.strip()); rf.write(line)
     rc = p.wait()
     print(summary(lines, [m.value for m in a.game], a.runs))
+    bad = failed_checks(lines, [m.value for m in a.game], a.runs)
+    for why in bad: print("FAIL %s" % why)
     print("Results: %s" % outdir)
-    return 0 if rc == 0 and len(lines) == a.runs * len(a.game) else 1
+    return 0 if rc == 0 and len(lines) == a.runs * len(a.game) and not bad else 1
 
 
 def parse_result(line: str) -> dict[str, str]:
     return dict(f.split("=", 1) for f in line.split()[1:] if "=" in f)
 
 
-def summary(lines: Sequence[str], modes: Sequence[str], runs: int) -> str:
-    """One line per game mode: runs seen, window found, client, title-bar heights."""
-    out = ["Summary (%d RESULT lines, %d expected):" % (len(lines), len(modes) * runs)]
+# The checks of a stages run, as (name, test on a RESULT record). Phrased as what should hold; a run passes a check when it holds.
+CHECKS = (("game window found", lambda r: r.get("found") == "1"),
+          ("game window has a title bar", lambda r: r.get("titlebar", "0").isdigit() and int(r["titlebar"]) > 0),
+          ("game window has focus", lambda r: r.get("focus") == "1"),
+          ("splash has no title bar", lambda r: r.get("splash_titlebar") == "0"))
+
+
+def check_counts(lines: Sequence[str], modes: Sequence[str], runs: int) -> list[tuple[str, str, int, int]]:
+    """(mode, check, runs passed, runs expected) for every mode and check. A run that printed no RESULT line counts as not passed,
+    so every row is out of the same number of runs."""
     recs = [parse_result(l) for l in lines]
-    for m in modes:
-        rs = [r for r in recs if r.get("game") == m]
-        out.append("  %-6s runs=%d found=%d client=%s titlebar=%s" % (
-            m, len(rs), sum(r.get("found") == "1" for r in rs), "/".join(sorted({r.get("client", "?") for r in rs})) or "-",
-            ",".join(r.get("titlebar", "?") for r in rs) or "-"))
+    return [(m, name, sum(1 for r in recs if r.get("game") == m and ok(r)), runs) for m in modes for name, ok in CHECKS]
+
+
+def summary(lines: Sequence[str], modes: Sequence[str], runs: int) -> str:
+    """PASS or FAIL per game mode and check, with runs passed out of runs expected (details are in the RESULT lines above)."""
+    out = ["Summary (%d of %d runs reported):" % (len(lines), len(modes) * runs)]
+    for m, name, n, of in check_counts(lines, modes, runs):
+        out.append("  %-6s  %-28s %s  passed %d/%d" % (m, name, "PASS" if n == of else "FAIL", n, of))
     return "\n".join(out)
+
+
+def failed_checks(lines: Sequence[str], modes: Sequence[str], runs: int) -> list[str]:
+    """One line per (mode, check) that did not pass in every run."""
+    return ["%s: %s: passed %d/%d" % (m, name, n, of) for m, name, n, of in check_counts(lines, modes, runs) if n != of]

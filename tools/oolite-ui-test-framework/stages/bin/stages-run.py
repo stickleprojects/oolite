@@ -50,7 +50,9 @@ class ResultError(ValueError):
 class Result:
     """One RESULT line. format() writes it, parse() reads it back and rejects anything malformed.
     wm is not a field: it is always <desktop>-<session>-<game>, so it cannot disagree with them. titlebar is the frame height minus the
-    window height asked for: 0 means nothing drew a title bar. why says what went wrong when found is False."""
+    window height asked for: 0 means nothing drew a title bar. why says what went wrong when found is False.
+    splash_titlebar is the title bar GNOME saw on the borderless splash window (observe's title_bar; it must be 0, #94), or None
+    (NA in the line) when no splash was seen."""
     distro: str
     desktop: str
     session: Session
@@ -62,6 +64,7 @@ class Result:
     titlebar: int
     focus: bool
     found: bool
+    splash_titlebar: Optional[int] = None
     why: Optional[str] = None
 
     def __post_init__(self) -> None:
@@ -70,6 +73,8 @@ class Result:
                 raise ResultError("%s '%s' must be letters, digits and _ . + - only" % (name, getattr(self, name)))
         if self.run < 1:
             raise ResultError("run must be at least 1, not %d" % self.run)
+        if self.splash_titlebar is not None and self.splash_titlebar < 0:
+            raise ResultError("splash_titlebar must be at least 0, not %d" % self.splash_titlebar)
         if self.why is not None and not TOKEN.match(self.why):
             raise ResultError("why '%s' must have no spaces" % self.why)
 
@@ -79,8 +84,10 @@ class Result:
 
     def format(self) -> str:
         line = ("RESULT wm=%s distro=%s desktop=%s session=%s game=%s build=%s run=%d client=%s frame=%dx%d titlebar=%d focus=%d found=%d"
+                " splash_titlebar=%s"
                 % (self.wm, self.distro, self.desktop, self.session.value, self.game.value, self.build, self.run, self.client.value,
-                   self.frame[0], self.frame[1], self.titlebar, int(self.focus), int(self.found)))
+                   self.frame[0], self.frame[1], self.titlebar, int(self.focus), int(self.found),
+                   "NA" if self.splash_titlebar is None else str(self.splash_titlebar)))
         return line + (" why=" + self.why if self.why else "")
 
     @classmethod
@@ -96,7 +103,7 @@ class Result:
             if k in kv:
                 raise ResultError("field '%s' is given twice" % k)
             kv[k] = v
-        want = ["wm", "distro", "desktop", "session", "game", "build", "run", "client", "frame", "titlebar", "focus", "found"]
+        want = ["wm", "distro", "desktop", "session", "game", "build", "run", "client", "frame", "titlebar", "focus", "found", "splash_titlebar"]
         missing = [k for k in want if k not in kv]
         extra = [k for k in kv if k not in want + ["why"]]
         if missing: raise ResultError("missing field(s): %s" % ", ".join(missing))
@@ -105,10 +112,13 @@ class Result:
         if not m: raise ResultError("frame '%s' is not WxH" % kv["frame"])
         for k in ("focus", "found"):
             if kv[k] not in ("0", "1"): raise ResultError("%s must be 0 or 1, not '%s'" % (k, kv[k]))
+        st = kv["splash_titlebar"]
+        if st != "NA" and not st.isdigit(): raise ResultError("splash_titlebar must be a whole number or NA, not '%s'" % st)
         try:
             res = cls(distro=kv["distro"], desktop=kv["desktop"], session=Session(kv["session"]), game=GameMode(kv["game"]),
                       build=kv["build"], run=int(kv["run"]), client=Client(kv["client"]), frame=(int(m[1]), int(m[2])),
-                      titlebar=int(kv["titlebar"]), focus=kv["focus"] == "1", found=kv["found"] == "1", why=kv.get("why"))
+                      titlebar=int(kv["titlebar"]), focus=kv["focus"] == "1", found=kv["found"] == "1",
+                      splash_titlebar=None if st == "NA" else int(st), why=kv.get("why"))
         except ValueError as e:                    # a bad enum value or integer; ResultError is a ValueError too
             raise ResultError(str(e)) from e
         if res.wm != kv["wm"]:
@@ -119,9 +129,11 @@ class Result:
     def from_observation(cls, text: str, *, returncode: int, distro: str, desktop: str, session: Session, game: GameMode,
                          build: str, run: int, window: str = DEFAULT_WINDOW) -> "Result":
         """The result of one run from what `stage.sh observe` printed (last line = JSON) and its exit code. Nothing raises:
-        output that is missing, empty, not JSON or lacks keys gives found=0 and a why=, so the run still counts."""
+        output that is missing, empty, not JSON or lacks keys gives found=0 and a why=, so the run still counts. A "splash" that is
+        missing, null or malformed gives splash_titlebar None (NA): a splash not seen."""
         def none(why: str) -> "Result":
-            return cls(distro, desktop, session, game, build, run, Client.NONE, (0, 0), 0, False, False, why)
+            return cls(distro, desktop, session, game, build, run, Client.NONE, (0, 0), 0, False, False, splash, why)
+        splash: Optional[int] = None
         lines = [l for l in text.strip().splitlines() if l.strip()]
         if not lines:
             return none("observe_printed_nothing_exit_%d" % returncode)
@@ -131,6 +143,7 @@ class Result:
             return none("observe_output_not_json")
         if not isinstance(obs, dict):
             return none("observe_json_not_an_object")
+        splash = splash_titlebar(obs.get("splash"))
         for key in ("game", "windows"):
             if key not in obs: return none("observe_json_missing_%s" % key)
         wins = obs["windows"]
@@ -147,7 +160,14 @@ class Result:
             return none("observe_window_bad_client_or_frame")
         m = SIZE.match(window) or SIZE.match(DEFAULT_WINDOW)
         assert m is not None
-        return cls(distro, desktop, session, game, build, run, client, (fw, fh), fh - int(m[2]), bool(w["focus"]), True)
+        return cls(distro, desktop, session, game, build, run, client, (fw, fh), fh - int(m[2]), bool(w["focus"]), True, splash)
+
+
+def splash_titlebar(splash: Any) -> Optional[int]:
+    """observe's "splash" window -> its title_bar, or None when it is null, missing or not a window with a whole title_bar >= 0."""
+    if not isinstance(splash, dict): return None
+    tb = splash.get("title_bar")
+    return tb if isinstance(tb, int) and not isinstance(tb, bool) and tb >= 0 else None
 
 
 def enum_names(cls: type[Enum]) -> str:
@@ -250,7 +270,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     stage("tidyup")
                     continue
                 window = state_value(state, "GAME_WINDOW") or DEFAULT_WINDOW
-                r = stage("observe", "--screenshot", stem + ".png", stdout=subprocess.PIPE, text=True)
+                r = stage("observe", "--splash", "--screenshot", stem + ".png", stdout=subprocess.PIPE, text=True)
                 with open(stem + ".json", "w") as f: f.write(r.stdout)
                 print(Result.from_observation(r.stdout, returncode=r.returncode, distro=distro, desktop=desktop, session=session, game=mode,
                                               build=a.label, run=run, window=window).format(), flush=True)

@@ -13,7 +13,7 @@ The framework's own tests (`tests/ui`) run on it too, through the environments `
 |---|---|
 | `start` | Starts the desktop and saves its environment variables (`WAYLAND_DISPLAY`, `DISPLAY`, the D-Bus address ...). |
 | `launch-linux [--game native\|x11] [--window WxH] [APPIMAGE]` | Starts the game in the background. `x11` sets `SDL_VIDEODRIVER=x11`, so the game goes through XWayland. |
-| `observe [--wait S] [--settle S] [--screenshot PNG] [--window-shot PNG]` | Prints one JSON line with the game's windows as the desktop sees them (see [observe.sh output](#observesh-output)). `--wait 0` looks once. `--window-shot` saves the game window's content as a PNG. Exit 1 if no game window appears. |
+| `observe [--wait S] [--settle S] [--splash] [--screenshot PNG] [--window-shot PNG]` | Prints one JSON line with the game's windows as the desktop sees them (see [observe.sh output](#observesh-output)). `--wait 0` looks once. `--splash` samples from launch until the game window replaces the splash, and adds `"splash"`. `--window-shot` saves the game window's content as a PNG. Exit 1 if no game window appears. |
 | `collect [DEST]` | Copies whatever exists of the stage logs, the game's output, `Latest.log` and the state file to DEST. Prints one `missing:` line per item that is not there, with the stage that creates it. Exit 0 if it collected anything, 1 if nothing. |
 | `tidyup [--all]` | Stops the game and deletes its folder. `--all` also stops the desktop and clears the state file. With nothing running it says so and exits 0. |
 
@@ -90,7 +90,7 @@ One JSON line on stdout, the last line of the output. Every desktop's `observe.s
 
 ```
 {"screen": [1920, 1080], "game": true,
- "windows": [{"title": "Oolite v1.93 ...", "client": "wayland", "decorated": false,
+ "windows": [{"id": 12, "title": "Oolite v1.93 ...", "client": "wayland", "decorated": false,
               "frame": [316, 176, 1288, 760], "buffer": [320, 212, 1280, 720], "content": [320, 212, 1280, 720],
               "title_bar": 36, "focus": true, "fullscreen": false, "maximized": false}]}
 ```
@@ -100,6 +100,7 @@ One JSON line on stdout, the last line of the output. Every desktop's `observe.s
 | `screen` | `[w, h]` | the screen size |
 | `game` | true / false | whether a game window was found (a title containing "oolite", any case) |
 | `windows` | list | the game's windows; when `game` is false, every window, for the error message |
+| `id` | whole number | the desktop's id for the window: the splash and the game window have different ids |
 | `title` | string | the window title |
 | `client` | `"wayland"` / `"x11"` | what the game really runs as |
 | `decorated` | true / false | the desktop draws the frame itself (GNOME: only for X11 clients) |
@@ -108,6 +109,7 @@ One JSON line on stdout, the last line of the output. Every desktop's `observe.s
 | `content` | `[x, y, w, h]` | the game's own drawing area, without title bar or border |
 | `title_bar` | whole number >= 0 | how far `content` starts below the top of `frame`: 0 when nothing is drawn above the game |
 | `focus`, `fullscreen`, `maximized` | true / false | the window's state |
+| `splash` | a window, or null | only with `--splash`: the first game window, as last seen with a size before a second game window replaced it (`splash_pick.py`). null: none seen, or no second window came |
 
 Rectangles are whole pixels in screen coordinates. A window GNOME has not placed yet shows as `[0, 0, 0, 0]`; the framework treats
 it as not there yet. Real samples from GNOME 50 are in `tests/test_gnome_stages.py`: title bar 0 (pre-#81 build, native), 36
@@ -144,7 +146,7 @@ and the AppImage (both read-only) and that output folder. No X socket is shared.
 One line per run, with separate fields:
 
 ```
-RESULT wm=gnome-wayland-native distro=ubuntu-26.04 desktop=gnome session=wayland game=native build=pr81 run=1 client=wayland frame=1280x757 titlebar=37 focus=1 found=1
+RESULT wm=gnome-wayland-native distro=ubuntu-26.04 desktop=gnome session=wayland game=native build=pr81 run=1 client=wayland frame=1280x757 titlebar=37 focus=1 found=1 splash_titlebar=0
 ```
 
 | Field | Meaning |
@@ -157,7 +159,17 @@ RESULT wm=gnome-wayland-native distro=ubuntu-26.04 desktop=gnome session=wayland
 | `titlebar` | frame height minus the window height asked for (`--window`, default 1280x720). 0 means no title bar |
 | `focus` | 1 if the window has focus |
 | `found` | 0 if no game window appeared. That is a result, not a skip |
+| `splash_titlebar` | the title bar on the borderless splash window (observe's `title_bar` for it); it must be 0 (#94). `NA`: no splash seen. anything but 0, `NA` included, fails the check *splash has no title bar* |
 | `why` | only when `found=0`: the reason, e.g. `no_game_window`, `observe_printed_nothing_exit_1`, `observe_output_not_json`, `observe_json_missing_windows` |
+
+After the RESULT lines, `uitest stages run` prints a summary: PASS or FAIL per game mode and check, with the runs that passed out of
+the runs asked for (a run with no RESULT line counts as not passed). The checks are *game window found*, *game window has a title bar*,
+*game window has focus* and *splash has no title bar* (#94). It exits 1 if any check fails, with one `FAIL` line each:
+
+```
+  native  splash has no title bar      FAIL  passed 0/3
+FAIL native: splash has no title bar: passed 0/3
+```
 
 observe output that is empty, not JSON or lacks keys gives `found=0` and a `why=`, never an exception. `stages-run.py` builds and reads the line with its `Result` class (`Result.parse` rejects malformed lines).
 

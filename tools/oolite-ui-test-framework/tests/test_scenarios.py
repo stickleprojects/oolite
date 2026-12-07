@@ -182,3 +182,47 @@ def test_f12_presses_counts_scancode_69_in_the_game_log(tmp_path):
     (tmp_path / "Logs" / "Latest.log").write_text("x [input.keyMapping.keyPress.keyDown]: Keydown scancode = 69, unicode = 327\n"
                                                   "x [input.keyMapping.keyPress.keyDown]: Keydown scancode = 81, unicode = 269\n")
     assert scenarios.f12_presses(type("G", (), {"dir": str(tmp_path)})()) == 1 and scenarios.f12_presses(object()) is None
+
+
+# ---- the splash frame (#94)
+def x11obs(outer, client=None, framed=1):
+    return window_probes.Obs(framed=framed, focused=0, outer=outer, client=client or outer, source="x11")
+
+
+def test_decorated_by_geometry_for_x11_and_by_the_probe_for_compositors():
+    assert scenarios.decorated(x11obs((10, 10, 768, 768))) == 0                          # reparented into a frame of the same size
+    assert scenarios.decorated(x11obs((10, 0, 768, 794), (10, 22, 768, 768))) == 1      # a title bar above the client, 4 px border below
+    assert scenarios.decorated(window_probes.Obs(framed=1, outer=(0, 0, 1, 1), source="x11")) is None   # no client area: cannot tell
+    assert scenarios.decorated(window_probes.Obs(framed=1, source="compositor")) == 1               # no client area: the probe's flag
+    # KWin's noBorder / sway's border said framed, but the frame was exactly the client area: no decorations
+    assert scenarios.decorated(window_probes.Obs(framed=1, outer=(576, 156, 768, 768), client=(576, 156, 768, 768), source="compositor")) == 0
+    assert scenarios.decorated(window_probes.Obs(framed=1, outer=(572, 152, 776, 808), client=(576, 188, 768, 768), source="compositor")) == 1
+    # weston-xwayland: a borderless window in a frame 32 px larger all round (a drop shadow only), as measured on rel264
+    assert scenarios.decorated(x11obs((544, 124, 832, 832), (576, 156, 768, 768))) == 0
+    assert scenarios.decorated(window_probes.Obs(framed=None, source="compositor")) is None
+    assert scenarios.decorated(None) is None
+
+
+def startup(script, present=True):
+    clk = FakeClock()
+    return scenarios.run_startup(FakeSession(clk, script, present=present), game(), scenarios.Opts(), clk)
+
+
+FINAL = window_probes.Obs(framed=1, focused=1, outer=(1280, 180, 1280, 720), source="compositor")
+
+
+def test_splash_frame_is_any_decorated_sample_before_the_size_change():
+    framed_late = window_probes.Obs(framed=1, focused=0, outer=(1536, 156, 768, 768), source="compositor")
+    assert startup([(1.0, splash()), (4.0, FINAL)])["splash_frame"] == 0
+    assert startup([(1.0, splash()), (2.0, framed_late), (4.0, FINAL)])["splash_frame"] == 1
+
+
+def test_splash_frame_is_na_without_a_size_change_or_any_frame_information():
+    assert startup([(1.0, FINAL)])["splash_frame"] is None                      # only one size seen: maybe no splash at all
+    unknown = window_probes.Obs(focused=0, outer=(1536, 156, 768, 768), source="compositor")
+    assert startup([(1.0, unknown), (4.0, FINAL)])["splash_frame"] is None
+
+
+def test_splash_frame_is_kept_when_the_game_exits():
+    rec = startup([(1.0, splash()), (4.0, FINAL)], present=False)
+    assert rec["exited"] == 1 and rec["splash_frame"] == 0

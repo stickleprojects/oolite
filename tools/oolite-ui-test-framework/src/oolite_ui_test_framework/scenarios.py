@@ -1,6 +1,8 @@
 """Scenarios, written once and run in every environment. They only RECORD raw observations (a dict per run, RESULT fields);
 geometry.apply() turns geometry into dx/dy/centred later. Startup samples every 0.5 s: splash = first sighting, post = first sample 2 s
-after the window size first changes, end = the state once it has not changed for `settle` s after post (at most 14 s, as trial.sh)."""
+after the window size first changes, end = the state once it has not changed for `settle` s after post (at most 14 s, as trial.sh).
+splash_frame = whether any sample before that size change showed a title bar on the borderless splash (#94); NA when no size change
+was seen, because then the first sighting may have been the game window."""
 import os
 import re
 import shutil
@@ -168,10 +170,25 @@ def f12_presses(game):
     return game_log.keydowns(game, "F12")
 
 
+def decorated(o):
+    """1 if the window has a title bar, 0 if not, None if this observation cannot tell (#94). Where the probe knows both rectangles:
+    a title bar = the client area starts further below the top of the outer window than it ends above its bottom. Equal margins all
+    round are not a title bar: weston's X window manager puts a borderless window in a frame 32 px larger on every side and paints only
+    a drop shadow there (xwayland/window-manager.c, the "shadow" case; theme margin 32 in shared/cairo-util.c). The probes' own
+    `framed` flags are not used then: the X11 probe's only says the window was reparented (openbox and xfwm4 reparent a borderless
+    window too), and KWin's noBorder and sway's border width said "framed" for a splash whose frame was exactly its 768x768 content
+    (rel264 run, 2026-12-07). A compositor probe without a client rectangle falls back to its flag."""
+    if o is None: return None
+    if o.outer is not None and o.client is not None:
+        top = o.client[1] - o.outer[1]; bottom = (o.outer[1] + o.outer[3]) - (o.client[1] + o.client[3])
+        return int(top > bottom)
+    return None if o.source == "x11" else o.framed
+
+
 def run_startup(session, game, opts=Opts(), clock=Clock):
     """Sample until the window has settled (at most opts.wait seconds), then take the final observation. Returns the raw record
     (geometry strings; no dx/dy yet)."""
-    t0 = clock.monotonic(); fsize = None; chg = None; spl = None; post = None; last = None; since = 0
+    t0 = clock.monotonic(); fsize = None; chg = None; spl = None; spl_dec = None; post = None; last = None; since = 0
     while True:
         el = (clock.monotonic() - t0) * 1000
         if el >= opts.wait * 1000: break
@@ -182,16 +199,18 @@ def run_startup(session, game, opts=Opts(), clock=Clock):
         if o is not None and o.outer is not None:
             if spl is None: spl = o.outer; fsize = _size(o)
             if chg is None and _size(o) != fsize: chg = el
+            if chg is None and decorated(o) is not None: spl_dec = max(spl_dec or 0, decorated(o))
             if chg is not None and post is None and el >= chg + opts.post_delay * 1000: post = o.outer
         clock.sleep(opts.sample)
     rec = {"tol": opts.tol}
     if not session.window_present(game):
-        rec.update(frame=0, focus=0, centred=0, exited=1, dx=None, dy=None)
+        rec.update(frame=0, focus=0, centred=0, exited=1, dx=None, dy=None, splash_frame=spl_dec if chg is not None else None)
         return rec
     o = session.observe() or Obs()
     mon = o.mon or session.primary
     rec.update(frame=o.framed, focus=o.focused, exited=0, outer=geometry.fmt_geom(o.outer), mon=geometry.fmt_geom(mon),
-               splash_outer=geometry.fmt_geom(spl), post_outer=geometry.fmt_geom(post), centred=o.centred, source=o.source or None)
+               splash_outer=geometry.fmt_geom(spl), post_outer=geometry.fmt_geom(post), centred=o.centred, source=o.source or None,
+               splash_frame=spl_dec if chg is not None else None)
     rec["client"] = geometry.fmt_geom(o.client) if o.client else None
     if o.asked: rec["asked"] = ",".join("%s:%s" % (k, v) for k, v in o.asked.items())
     return rec

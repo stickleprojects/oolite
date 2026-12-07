@@ -52,6 +52,24 @@ def test_selector(names):
     return " or ".join(ids)
 
 
+def known_tests(folder=None):
+    """The game's test names (test_*) defined in tests/ui, for checking --tests."""
+    out = set()
+    for root, _, files in os.walk(folder or GAME_TESTS):
+        for f in files:
+            if f.startswith("test_") and f.endswith(".py"):
+                with open(os.path.join(root, f)) as fh:
+                    out.update(re.findall(r"^def (test_\w+)\(", fh.read(), re.M))
+    return out
+
+
+def unknown_tests(names, folder=None):
+    """The names in a --tests list that are not tests in tests/ui (with test_ added where it was left out). A name that matches nothing
+    would otherwise be dropped without a word by pytest -k, and the run would pass on the tests that remain (#94)."""
+    known = known_tests(folder)
+    return [n for n in test_selector(names).split(" or ") if n and n not in known]
+
+
 EXIT_PASS, EXIT_FAIL, EXIT_ERROR = 0, 1, 2   # stable, documented in the README
 _QUIET = False
 
@@ -566,6 +584,10 @@ def main(argv=None):
         a.runs, a.host_runs, a.minruns = 1, 1, 1
         a.screens = a.screens.split(",")[0]
         a.tests = a.tests or QUICK_TESTS
+    if a.tests and unknown_tests(a.tests):
+        print("uitest: --tests names no test called %s. Tests in %s: %s" % (", ".join(unknown_tests(a.tests)), GAME_TESTS,
+              ", ".join(sorted(n[5:] for n in known_tests()))), file=sys.stderr)
+        return EXIT_ERROR
     if a.selftest: return report.main(["--selftest"])
     if a.report_only:
         return report.main([a.report_only, a.report or a.report_only[:-4] + ".md" if a.report_only.endswith(".raw") else a.report or "report.md",

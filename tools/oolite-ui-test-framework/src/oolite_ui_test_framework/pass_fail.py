@@ -43,6 +43,16 @@ def check_splash_centred(rec):
     return FAILED, "splash off centre by dx=%s dy=%s (tolerance %s px)" % (_v(rec, "splash_dx"), _v(rec, "splash_dy"), rec.get("tol", geometry.DEFAULT_TOL))
 
 
+def check_splash_has_no_title_bar(rec):
+    """The splash window is created borderless (SDL_WINDOW_BORDERLESS), so it must have no title bar (#94, OoliteProject/oolite#793:
+    libdecor-rs drew one on it under GNOME Wayland). A drop shadow with equal margins all round (weston) is not a title bar."""
+    f = _v(rec, "splash_frame")
+    if f is None:
+        if _v(rec, "exited") == "1": return FAILED, "the game window was gone (game exited)"
+        return SKIPPED, "NOT MEASURABLE: the splash window was not told apart from the game window (no size change seen), or no probe here sees its title bar"
+    return (PASSED, "") if f == "0" else (FAILED, "the borderless splash window has a title bar")
+
+
 def check_f12_toggle(rec):
     """windowed -> fullscreen -> windowed with F12: the window went to full screen (by the window manager's full-screen state where it is
     known, else by size) and came back windowed, framed, focused and centred."""
@@ -74,6 +84,7 @@ def check_saved_size(rec, want, frame=(16, 64), tol=2):
 
 
 TESTS = {"test_has_frame": check_frame, "test_gets_focus": check_focus, "test_splash_centred": check_splash_centred,
+         "test_splash_has_no_title_bar": check_splash_has_no_title_bar,
          "test_game_window_centred": check_window_centred, "test_f12_toggle": check_f12_toggle}
 
 
@@ -87,7 +98,8 @@ def case_id(env, run, session=""):
 def apply_outcomes(rec, outcomes):
     """RESULT-compatible record from a launch record and the pytest outcomes {test: (outcome, reason)}: skipped = NA, failed = 0, passed = 1."""
     out = dict(rec)
-    for test, key in (("test_has_frame", "frame"), ("test_gets_focus", "focus"), ("test_game_window_centred", "centred"), ("test_title_menu_is_displayed", "renders")):
+    for test, key in (("test_has_frame", "frame"), ("test_gets_focus", "focus"), ("test_game_window_centred", "centred"), ("test_title_menu_is_displayed", "renders"),
+                      ("test_splash_has_no_title_bar", "splash_bare")):
         if test in outcomes:
             o = outcomes[test][0]; out[key] = 1 if o == PASSED else 0 if o == FAILED else None
     return out
