@@ -179,6 +179,18 @@ def test_a_clean_control_fails_on_nothing_not_nothing_measured(tmp_path, capsys)
     assert "- b fails on: nothing\n" in capsys.readouterr().out
 
 
+def test_centring_counts_nowhere_where_placement_is_random(tmp_path, capsys):
+    """weston-native places every window at random (random_placement), so its tests skip centring as NOT APPLICABLE. The summary judged
+    the RESULT line's centring anyway and said "fails on ... splash_centred+centred" for a run whose tests all passed (#53)."""
+    raw = tmp_path / "w.raw"
+    raw.write_text("RESULT wm=weston-native build=b screen=1920x1080 run=1 frame=1 focus=1 dx=300 dy=-200 centred=0 exited=0 tol=40 "
+                   "crashed=0 gl_errors=0 renders=1 splash_centred=0 splash_dx=500 splash_dy=100 splash_frame=0 t_ok=1 t_frame=1 t_focus=1 "
+                   "t_dx=400 t_dy=90 t_centred=0\n")
+    report.main([str(raw), str(tmp_path / "w.md"), "--control", "b", "--minruns", "1", "--registry", registry.DEFAULT_PATH])
+    out = capsys.readouterr().out
+    assert "- b fails on: nothing\n" in out and "centred" not in out.split("fails on:")[1].splitlines()[0]
+
+
 def test_distro_is_shown_in_the_environment_name():
     """#74: openbox on the Fedora host must not read as the Arch openbox row."""
     report.set_registry(registry.load(registry.DEFAULT_PATH)[0])

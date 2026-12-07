@@ -60,10 +60,11 @@ def test_mouse_is_not_available_where_keys_need_fake_input():
 
 
 def test_f12_runs_where_a_probe_sees_the_full_screen_state_and_keys_reach_the_game():
-    """F12 is judged by full-screen state, which the X11, KWin and sway probes all report, so it is no longer X11-only (#43). Native
+    """F12 is judged by full-screen state, which the X11, KWin, sway, GNOME and weston probes all report, so it is no longer X11-only (#43). Native
     sessions with no way to inject keys say so (keys_na), rather than failing F12."""
     envs = registry.load()[0]
     runs_f12 = {n for n, e in envs.items() if e.sees_window_state and not e.keys_na and e.kind != "host"}
     assert {"kwin-native", "kwin-xwayland", "sway-xwayland", "sway-native", "marco"} <= runs_f12   # sway-native: virtual keys (#44)
     assert {"gnome-wayland-native", "gnome-wayland-x11", "mutter-native"} <= runs_f12   # GNOME Shell: keys through uitest-shellinput (#45)
-    assert "weston-native" not in runs_f12
+    assert {"weston-native", "weston-xwayland"} <= runs_f12   # weston: the VNC seat's keys, full screen from the scene graph's layer (#53)
+    assert {n for n, e in envs.items() if e.family == "weston"} == {n for n, e in envs.items() if e.keys == "vnc"}

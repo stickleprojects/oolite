@@ -79,7 +79,10 @@ REG = {}   # raw wm id -> {family, session, where} from environments.toml (set b
 
 def set_registry(envs):
     REG.clear()
-    for n, e in envs.items(): REG[n] = {"family": e.family, "session": e.session, "where": e.where, "probes": list(e.probes), "image": e.image, "distro": e.distro}
+    for n, e in envs.items(): REG[n] = {"family": e.family, "session": e.session, "where": e.where, "probes": list(e.probes), "image": e.image, "distro": e.distro,
+                                        "random_placement": e.random_placement}
+
+POSITION_CRITS = ("centred", "splash_centred", "t_centred")   # window position: not a feature where the compositor places windows at random
 
 def load(raw, tol=geometry.DEFAULT_TOL):
     cells, order = {}, []
@@ -117,6 +120,8 @@ def load(raw, tol=geometry.DEFAULT_TOL):
             SKIPS.append((d.get("wm", "-"), d.get("screen", "-"), d.get("build", "-"), why.strip()))
         if line.startswith("RESULT"):
             d = geometry.apply(dict(kv.split("=", 1) for kv in line.split()[1:]), tol)   # re-judge centring from recorded geometry
+            if REG.get(d.get("wm"), {}).get("random_placement"):   # as the tests: centring is NOT APPLICABLE there, so it counts nowhere (#53)
+                d.update({c: "NA" for c in POSITION_CRITS})
             if "t_frame" in d:
                 global CRIT
                 CRIT = ("frame", "focus", "splash_centred", "splash_bare", "centred", "renders", "t_frame", "t_focus", "t_centred")

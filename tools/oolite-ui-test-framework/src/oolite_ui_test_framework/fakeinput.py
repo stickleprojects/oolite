@@ -3,12 +3,14 @@ because the compositor releases whatever a client still holds when it disconnect
 same commands (`keys` in environments.toml picks one):
   fakeinput  uitest-fakeinput, KWin's fake-input protocol (docker/fakeinput.c): headless KWin
   virtual    uitest-wlrinput, the standard virtual-keyboard and virtual-pointer protocols (docker/wlrinput.c): sway (native Wayland)
-  shell      uitest-shellinput, Clutter virtual devices made through GNOME Shell's Eval (stages/bin): the GNOME stages (#45)"""
+  shell      uitest-shellinput, Clutter virtual devices made through GNOME Shell's Eval (stages/bin): the GNOME stages (#45)
+  vnc        uitest-vncinput, a client of weston's VNC backend, whose seat has a real keyboard and pointer (docker/vncinput.py): headless
+             weston (#53). It also takes `shot PATH`, the only screenshot path on weston-native."""
 import subprocess
 import time
 
 BINARY = "uitest-fakeinput"
-BINARIES = {"fakeinput": BINARY, "virtual": "uitest-wlrinput", "shell": "uitest-shellinput"}   # keys mode -> injector
+BINARIES = {"fakeinput": BINARY, "virtual": "uitest-wlrinput", "shell": "uitest-shellinput", "vnc": "uitest-vncinput"}   # keys mode -> injector
 BTN_LEFT = 0x110
 
 # xdotool key names -> Linux evdev codes
