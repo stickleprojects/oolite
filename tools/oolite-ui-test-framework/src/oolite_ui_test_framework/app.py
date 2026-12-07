@@ -75,6 +75,7 @@ class App:
             self.session.send_key(k); self.clock.sleep(gap)
 
     GAME_KEY_REPEAT = 0.2   # the game moves a menu again after a key has been down this long
+    LONGEST_TAP = 1.3       # taps are tried up to this long even past slow_cap: one look can take longer than slow_cap (GNOME, #45)
 
     def press_until(self, key, cond, cap=3.0, poll=0.02, tap=0.08, slow_cap=8.0):
         """Hold `key` down until cond() is true, looking while it is down, then release it at once; at most `cap` seconds. The game moves a
@@ -85,12 +86,14 @@ class App:
         is never seen (down and up arrive in the same frame: a 3836x1053 window under sway, #42), so each tap the game ignored is held
         twice as long as the one before, starting at `tap` seconds. The tap that worked is remembered for the next press: how long it has
         to be depends on the frame time (window size, software rendering, machine load), not on the window manager, so it is measured
-        rather than configured. Returns whether cond() became true."""
+        rather than configured. Taps go on doubling up to LONGEST_TAP even when `slow_cap` has run out: under GNOME one look took
+        longer than slow_cap, so only the first 0.08 s tap was ever tried, and at GNOME's 2 frames a second the game never saw it (#45).
+        Returns whether cond() became true."""
         t0 = self.clock.monotonic()
         if cond(): return True
         if self.clock.monotonic() - t0 > self.GAME_KEY_REPEAT / 2:
             tap = max(tap, getattr(self, "_tap", 0))
-            while self.clock.monotonic() - t0 < slow_cap:
+            while self.clock.monotonic() - t0 < slow_cap or tap <= self.LONGEST_TAP:
                 self.session.key_down(key)
                 try: self.clock.sleep(tap)
                 finally: self.session.key_up(key)

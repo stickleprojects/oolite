@@ -505,15 +505,15 @@ def tree(tmp_path, monkeypatch):
 
 
 def test_the_shipped_distro_passes():
-    stages.check_distro("ubuntu-26.04")
-    assert stages.distros() == ["ubuntu-26.04"]
+    for d in ("arch", "ubuntu-26.04"): stages.check_distro(d)
+    assert stages.distros() == ["arch", "ubuntu-26.04"]
 
 
 def test_empty_distro_folder_is_rejected_with_the_fix(tree):
     (tree / "distros" / "ubuntu-23").mkdir()
     with pytest.raises(stages.StagesError) as e: stages.check_distro("ubuntu-23")
-    assert str(e.value) == ("stages/distros/ubuntu-23 has no Dockerfile: add one (see stages/README.md, Add a distro) or use one of: ubuntu-26.04")
-    assert stages.distros() == ["ubuntu-26.04"]
+    assert str(e.value) == ("stages/distros/ubuntu-23 has no Dockerfile: add one (see stages/README.md, Add a distro) or use one of: arch, ubuntu-26.04")
+    assert stages.distros() == ["arch", "ubuntu-26.04"]
 
 
 def test_empty_dockerfile_and_one_without_from_are_rejected(tree):

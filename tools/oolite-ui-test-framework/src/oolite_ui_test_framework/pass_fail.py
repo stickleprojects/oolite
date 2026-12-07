@@ -99,7 +99,7 @@ def apply_outcomes(rec, outcomes):
     """RESULT-compatible record from a launch record and the pytest outcomes {test: (outcome, reason)}: skipped = NA, failed = 0, passed = 1."""
     out = dict(rec)
     for test, key in (("test_has_frame", "frame"), ("test_gets_focus", "focus"), ("test_game_window_centred", "centred"), ("test_title_menu_is_displayed", "renders"),
-                      ("test_splash_has_no_title_bar", "splash_bare")):
+                      ("test_splash_has_no_title_bar", "splash_bare"), ("test_splash_centred", "splash_centred")):
         if test in outcomes:
             o = outcomes[test][0]; out[key] = 1 if o == PASSED else 0 if o == FAILED else None
     return out

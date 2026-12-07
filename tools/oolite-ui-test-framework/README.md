@@ -140,7 +140,13 @@ one result set per build (`<OUT>/<label>.raw` and `.md`) and the comparison (`<O
 | `<name>.shots/` | screenshots |
 
 The console ends with `Result: N passed, M failed` (one build) or the number of REGRESSED cells (comparison), then `PASS` or `FAIL`.
-NOT TESTED and NOT MEASURABLE are never failures.
+A skipped test always says which of three kinds of skip it is. None of them is a failure, and they mean different things:
+
+| Verdict | Meaning | Example |
+|---|---|---|
+| NOT APPLICABLE | The behaviour is not a feature of the game in this environment, so there is nothing to test | Centring on weston-native: on native Wayland the game cannot position its window, and weston places new windows at random |
+| NOT MEASURABLE | The behaviour applies, but this environment gives us no way to observe it yet. This is a coverage gap: it has an issue | Key focus on headless weston, which has no keyboard |
+| NOT TESTED | This run chose not to run the test | F12 without `--toggle` |
 
 **Exit codes (stable):**
 - `0` PASS: one build: every test passed; comparison: nothing REGRESSED (SUSPECT, STILL BROKEN and NEEDS MORE RUNS show in the report but do not fail).

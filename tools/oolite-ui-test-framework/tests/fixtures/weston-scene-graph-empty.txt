@@ -1,0 +1,73 @@
+Weston scene graph at 269384.067039857:
+
+Output 0 (headless):
+	position: (0, 0) -> (1920, 1080)
+	mode: 1920x1080@60.000Hz
+	scale: 1
+	repaint status: repaint scheduled
+	next repaint scheduled for: 269384.071340541
+	to be presented at: 269384.078340541
+	Head 0 (headless): connected
+
+Layer 0 (pos 0xffffffff):
+	View 0 (role (null), PID 0, surface ID 0, desktop shell fade surface, 0x5c774b6ad410):
+		position: (0, 0) -> (1920, 1080)
+		[not opaque]
+		alpha: 0.124522
+		paint nodes:
+			paint node 0x5c774b6baa90:
+				output: 0 (headless) (primary)
+				Buffer to output transform: normal
+
+		solid-colour buffer
+			[R 0.000000, G 0.000000, B 0.000000, A 1.000000]
+			[1 references may use buffer content]
+			format: 0x34325258 XRGB8888
+			modifier: LINEAR (0x0)
+			width: 1, height: 1
+		Commit frame rate: 0.00, Painted frame rate: 0.00 (sampled interval: 1sec)
+
+Layer 1 (pos 0xfffffffe):
+	[no views]
+
+Layer 2 (pos 0xdfffffff):
+	[no views]
+
+Layer 3 (pos 0xb0000000):
+	[no views]
+
+Layer 4 (pos 0x80000000):
+	View 0 (role (null), PID 9, surface ID 16, panel for output headless, 0x5c774b6ba210):
+		position: (0, 0) -> (1920, 32)
+		[not opaque]
+		paint nodes:
+			paint node 0x5c774b6bac30:
+				output: 0 (headless) (primary)
+				Buffer to output transform: normal
+
+		SHM buffer
+			[buffer has been released to client]
+			format: 0x34325241 ARGB8888
+			modifier: LINEAR (0x0)
+			width: 1920, height: 32
+		Commit frame rate: 0.00, Painted frame rate: 0.00 (sampled interval: 1sec)
+
+Layer 5 (pos 0x50000000):
+	[no views]
+
+Layer 6 (pos 0x2):
+	View 0 (role (null), PID 9, surface ID 17, background for output headless, 0x5c774b6ba7c0):
+		position: (0, 0) -> (1920, 1080)
+		[fully opaque]
+		paint nodes:
+			paint node 0x5c774b6badd0:
+				output: 0 (headless) (primary)
+				Buffer to output transform: normal
+
+		SHM buffer
+			[buffer has been released to client]
+			format: 0x34325241 ARGB8888
+			modifier: LINEAR (0x0)
+			width: 1920, height: 1080
+		Commit frame rate: 0.00, Painted frame rate: 0.00 (sampled interval: 1sec)
+

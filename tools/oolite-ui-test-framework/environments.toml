@@ -12,10 +12,12 @@
 #           (e.g. "kwin:framed,focused" = take frame and focus from KWin, geometry from the next probe). Probes: x11 kwin sway gnome ask none
 # optional  version_cmd/version_re (shown in the report), settle (s before readiness polling, default 4), settle_after (default 3),
 #           ready_timeout (default 20), ready_socket (wayland socket to wait for, default wl0), files {path = text} (~ expands, folders are made), env {VAR = value},
-#           post_start (commands run once the socket is up), focus_na (true if no keyboard focus can exist, e.g. headless weston), keys (how keys and the mouse are injected: xtest, fakeinput = KWin fake-input protocol, needed on headless kwin, or virtual = the virtual-keyboard and virtual-pointer protocols, sway native), keys_na (true if no way to inject keys exists),
+#           post_start (commands run once the socket is up), focus_na (true if no keyboard focus can exist, e.g. headless weston), keys (how keys and the mouse are injected: xtest, fakeinput = KWin fake-input protocol, needed on headless kwin, virtual = the virtual-keyboard and virtual-pointer protocols, sway native, or shell = Clutter virtual devices through GNOME Shell's Eval, the GNOME stages), keys_na (true if no way to inject keys exists),
 #           keys_follow_pointer (true = no window gets keyboard focus, the X focus is PointerRoot, so keys go to the window under the pointer:
 #           keys are still tested, with the pointer put on the game window before each key; headless weston),
 #           tiling (true = a tiling compositor that sizes every window itself, so the saved-size test does not apply),
+#           random_placement (true = the compositor puts each new window at a random position and the game cannot move it (native Wayland):
+#           window position is not a supported feature there, so the centring tests are NOT APPLICABLE, not broken: weston-native),
 #           headed (true = the compositor is a window on the host X display, with the GPU passed in; screenshots then show its decorations)
 #           devices (host devices passed into the container, e.g. ["/dev/udmabuf"]: KWin needs a render device, and udmabuf is one without a
 #           GPU (KDE 527906). A device the host lacks is not passed and the render_device precondition test fails)
@@ -199,15 +201,19 @@ version_cmd = "mutter --version"
 version_re = "[0-9][0-9.]+"
 probes = ["x11"]
 [env.mutter-native]
+# GNOME Shell on Arch (stages/distros/arch), not bare mutter: bare mutter has no way to list windows, so nothing could be observed here.
+# GNOME Shell runs on the same mutter and adds org.gnome.Shell.Eval, which the gnome probe reads (#45). The game is a native Wayland
+# client. Keys and clicks go through GNOME Shell (uitest-shellinput). mutter-xwayland stays on bare mutter: there the X11 tools observe the game and
+# XTEST sends its keys.
 family = "mutter"
 session = "Wayland native"
-image = "wayland"
-kind = "wayland"
-start = ["mutter --headless --wayland --virtual-monitor {w}x{h} --wayland-display wl0"]
-version_cmd = "mutter --version"
-version_re = "[0-9][0-9.]+"
-probes = ["none"]
-keys_na = true   # native Wayland: no X server to inject into (XTEST) and no fake-input protocol, so keys and clicks cannot reach the game (#44, #53)
+kind = "stages"
+cell = ["arch", "gnome", "wayland"]
+game = "native"
+probes = ["gnome"]
+version_cmd = "gnome-shell --version"
+distro = "Arch"
+keys = "shell"   # uitest-shellinput (stages/bin): Clutter virtual devices made through GNOME Shell's Eval (#45)
 
 [env.weston-xwayland]
 family = "weston"
@@ -225,10 +231,11 @@ family = "weston"
 session = "Wayland native"
 image = "wayland"
 kind = "wayland"
-start = ["weston --backend=headless --idle-time=0 --width={w} --height={h} --socket=wl0"]   # no idle timeout: injected input goes to XWayland, not weston, so after 300 s weston idled and new windows opened at (0,0) (#47)
+start = ["weston --backend=headless --idle-time=0 --width={w} --height={h} --socket=wl0 --debug"]   # --debug: the scene-graph scope the weston probe reads (#45). No idle timeout: injected input goes to XWayland, not weston, so after 300 s weston idled and new windows opened at (0,0) (#47)
 version_cmd = "weston --version"
 version_re = "[0-9][0-9.]+"
-probes = ["none"]
+probes = ["weston"]   # weston-debug scene-graph: window, title bar, position; no focus (#45)
+random_placement = true   # desktop-shell/shell.c weston_view_set_initial_position: random() % range, for every client (#45)
 
 # ---------------------------------------------------------------- the live desktop (host mode; see README)
 keys_na = true   # native Wayland: no X server to inject into (XTEST) and no fake-input protocol, so keys and clicks cannot reach the game (#44, #53)
@@ -257,7 +264,7 @@ probes = ["kwin", "sway", "ask"]
 # ---------------------------------------------------------------- stages (#80): the desktop from stages/, observed through observe.sh
 # kind stages: `stage.sh start` starts the desktop in the image built from stages/distros/<distro>/Dockerfile; the game is started by
 # the framework as for every other environment. cell = [distro, desktop, session] (folders in stages/), game = native | x11.
-# RESULT lines add distro= desktop= session= game=. keys_na until GNOME Wayland input is proven (#80 step 2b).
+# RESULT lines add distro= desktop= session= game=. Keys and clicks: uitest-shellinput, through GNOME Shell (#45).
 [env.gnome-wayland-native]
 family = "gnome"
 session = "Wayland native"
@@ -267,7 +274,7 @@ game = "native"
 probes = ["gnome"]
 version_cmd = "gnome-shell --version"
 distro = "Ubuntu 26.04"
-keys_na = true
+keys = "shell"
 
 [env.gnome-wayland-x11]
 family = "gnome"
@@ -278,4 +285,4 @@ game = "x11"
 probes = ["gnome"]
 version_cmd = "gnome-shell --version"
 distro = "Ubuntu 26.04"
-keys_na = true
+keys = "shell"

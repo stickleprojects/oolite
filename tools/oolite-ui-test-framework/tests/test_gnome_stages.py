@@ -129,7 +129,7 @@ def test_shipped_gnome_entries():
     n, x = envs["gnome-wayland-native"], envs["gnome-wayland-x11"]
     assert n.kind == x.kind == "stages" and n.cell == x.cell == ["ubuntu-26.04", "gnome", "wayland"]
     assert (n.game, n.session, x.game, x.session) == ("native", "Wayland native", "x11", "XWayland")
-    assert n.sees_window_state and n.keys_na    # input comes in step 2b
+    assert n.sees_window_state and not n.keys_na and n.keys == x.keys == "shell"   # keys and clicks through GNOME Shell (#45)
 
 
 def stages_env(**kw):
@@ -155,9 +155,15 @@ def test_docker_command_runs_pytest_as_player_and_copies_the_output(tmp_path):
     i = cmd.index("oolite-stages-ubuntu-26.04")
     assert cmd[:6] == ["docker", "run", "--rm", "--init", "--name", "c1"] and "--user" not in cmd
     assert {"UITEST_STAGES=/uitest/stages", "UITEST_DISTRO=ubuntu-26.04", "UITEST_DESKTOP=gnome", "UITEST_SESSION=wayland"} <= set(cmd[:i])
+    # the stages' own tools (uitest-shellinput) are run by name: their bin must be on PATH where uitest run mounts them (#45: the
+    # images put /stages/bin there, so every key test failed "uitest-shellinput is not installed")
+    path = [x for x in cmd[:i] if x.startswith("PATH=")]
+    assert len(path) == 1 and path[0].split("=", 1)[1].split(":")[0] == "/uitest/stages/bin"
     script = cmd[i + 3]
     assert cmd[i + 1:i + 3] == ["bash", "-c"] and "mkdir -p /tmp/out/n1.parts" in script and "sudo cp -r --no-preserve=all /tmp/out/. /out/" in script
     assert "/tmp/out/n1.parts/p.raw" in cmd and "--ui-env" in cmd
+    # every GNOME key and click is logged with the focus and the key events GNOME Shell saw, beside the test logs (#45)
+    assert "UITEST_SHELLINPUT_LOG=/tmp/out/n1.logs/shellinput-gnome-wayland-x11.log" in cmd[:i] and "/tmp/out/n1.logs" in script
 
 
 def test_result_lines_name_the_cell():

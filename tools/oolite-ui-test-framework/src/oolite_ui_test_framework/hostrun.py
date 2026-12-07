@@ -204,8 +204,13 @@ class Runner:
         and once more at the end, giving the files to the host user."""
         from . import stages
         sync = "sudo cp -r --no-preserve=all /tmp/out/. /out/ 2>/dev/null; sudo chown -R %d:%d /out/%s.* 2>/dev/null" % (os.getuid(), os.getgid(), shlex.quote(self.name))
-        script = ('mkdir -p /tmp/out/%s.parts; ( while sleep 2; do %s; done ) & loop=$!; "$@"; rc=$?; kill $loop 2>/dev/null; %s; exit $rc' % (shlex.quote(self.name), sync, sync))
-        cell = ["-e", "UITEST_STAGES=/uitest/stages", "-e", "UITEST_DISTRO=" + e.cell[0], "-e", "UITEST_DESKTOP=" + e.cell[1], "-e", "UITEST_SESSION=" + e.cell[2]]
+        script = ('mkdir -p /tmp/out/%s.parts /tmp/out/%s.logs; ( while sleep 2; do %s; done ) & loop=$!; "$@"; rc=$?; kill $loop 2>/dev/null; %s; exit $rc'
+                  % (shlex.quote(self.name), shlex.quote(self.name), sync, sync))
+        # PATH: the images put /stages/bin first (where `uitest stages` mounts them); here the stages are under /uitest, and their
+        # bin holds tools the tests run by name (uitest-shellinput, #45)
+        cell = ["-e", "UITEST_STAGES=/uitest/stages", "-e", "PATH=/uitest/stages/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "-e", "UITEST_DISTRO=" + e.cell[0], "-e", "UITEST_DESKTOP=" + e.cell[1], "-e", "UITEST_SESSION=" + e.cell[2],
+                # each GNOME key and click, with the focus and the key events GNOME Shell saw (uitest-shellinput, #45), next to the test logs
+                "-e", "UITEST_SHELLINPUT_LOG=/tmp/out/%s.logs/shellinput-%s.log" % (self.name, e.name)]
         return (["docker", "run", "--rm", "--init", "--name", cname] + mounts + cell + list(extra) + [stages.image_tag(e.cell[0])]
                 + ["bash", "-c", script, "stages"] + pytest_cmd)
 

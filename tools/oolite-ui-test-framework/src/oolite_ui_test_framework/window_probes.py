@@ -573,6 +573,70 @@ class SwayProbe(Probe):
         return (parse_sway_tree(tree, self._msg("get_outputs")) if tree else None) or Obs()
 
 
+WESTON_VIEW = re.compile(r"^\s*View \d+ \(role (\S+), PID (\d+), surface ID (\d+), (.*), 0x[0-9a-f]+\):\s*$")
+WESTON_POS = re.compile(r"^\s*position: \((-?\d+), (-?\d+)\) -> \((-?\d+), (-?\d+)\)")
+
+
+def _wrect(m):
+    x0, y0, x1, y1 = (int(v) for v in m.groups())
+    return (x0, y0, x1 - x0, y1 - y0)
+
+
+def _encloses(a, b):
+    return a[0] <= b[0] and a[1] <= b[1] and a[0] + a[2] >= b[0] + b[2] and a[1] + a[3] >= b[1] + b[3]
+
+
+def parse_weston_scene(text):
+    """`weston-debug scene-graph` -> Obs of the newest game window, or None (#45). The game window is an xdg_toplevel view whose
+    label names oolite ("top-level window '<title>' of <app id>"); its client area is that view. The wl_subsurface views of the same
+    PID listed after it are what libdecor draws: title bar and borders, plus one invisible surface around everything (resize grips),
+    which is left out of the frame. framed = it has decoration subsurfaces. The dump has no keyboard focus or full-screen state, so
+    those stay None; win is the surface ID (the splash and the game window differ)."""
+    mon = None; wins = []; cur = None; want_pos = None
+    for line in text.splitlines():
+        m = WESTON_VIEW.match(line)
+        if m:
+            role, pid, sid, label = m.group(1), int(m.group(2)), int(m.group(3)), m.group(4)
+            if role == "xdg_toplevel":
+                cur = {"pid": pid, "sid": sid, "client": None, "subs": []} if re.search("oolite", label, re.I) else None
+                if cur: wins.append(cur)
+                want_pos = "client" if cur else None
+            elif role == "wl_subsurface" and cur is not None and pid == cur["pid"]:
+                want_pos = "sub"
+            else:
+                cur = None; want_pos = None
+            continue
+        pm = WESTON_POS.match(line)
+        if pm:
+            if mon is None and not line.startswith("\t\t"): mon = _wrect(pm)
+            elif want_pos == "client": cur["client"] = _wrect(pm)
+            elif want_pos == "sub": cur["subs"].append(_wrect(pm))
+            want_pos = None
+    wins = [w for w in wins if w["client"] and w["client"][2] > 0 and w["client"][3] > 0]
+    if not wins: return None
+    w = wins[-1]; c = w["client"]
+    deco = [r for r in w["subs"] if not _encloses(r, c)]
+    xs = [c[0]] + [r[0] for r in deco]; ys = [c[1]] + [r[1] for r in deco]
+    xe = [c[0] + c[2]] + [r[0] + r[2] for r in deco]; ye = [c[1] + c[3]] + [r[1] + r[3] for r in deco]
+    outer = (min(xs), min(ys), max(xe) - min(xs), max(ye) - min(ys))
+    return Obs(framed=int(bool(deco)), outer=outer, client=c, win=w["sid"], mon=mon, source="compositor")
+
+
+class WestonProbe(Probe):
+    """weston's scene graph through `weston-debug scene-graph` (weston started with --debug, #45): window, title bar and position for
+    a native Wayland client, which nothing else can see on weston. No focus or full-screen state."""
+    name = "weston"; cheap = True
+
+    def __init__(self, env=None, run=None):
+        self.env = dict(env or os.environ); self.run = run
+
+    def observe(self, missing=None):
+        if self.run: text = self.run(["weston-debug", "scene-graph"])
+        elif shutil.which("weston-debug"): text = sh(["weston-debug", "scene-graph"], self.env, timeout=5)
+        else: return Obs()
+        return parse_weston_scene(text) or Obs()
+
+
 class ObserveError(ValueError):
     """observe.sh printed something that is not its documented JSON (stages/README.md, "observe.sh output")."""
 
@@ -801,5 +865,6 @@ def make_probe(name, env=None, backend=None, **kw):
     if name == "kwin": return KWinProbe(env)
     if name == "sway": return SwayProbe(env)
     if name == "gnome": return GnomeProbe(env)
+    if name == "weston": return WestonProbe(env)
     if name == "ask": return AskProbe(**kw)
     return NullProbe()

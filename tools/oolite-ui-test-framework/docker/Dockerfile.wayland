@@ -3,7 +3,9 @@ RUN (pacman -Sy --noconfirm archlinux-keyring && pacman-key --init && pacman-key
 RUN for p in kwin mutter; do pacman -S --noconfirm --needed $p >/dev/null 2>&1 && echo "OK $p" || echo "MISSING $p"; done | tee /wl-packages.txt
 ENV LIBGL_ALWAYS_SOFTWARE=1 PYTHONPATH=/uitest PYTHONDONTWRITEBYTECODE=1
 COPY docker/fakeinput.c docker/wlrinput.c docker/virtual-keyboard-unstable-v1.xml /tmp/
-RUN pacman -S --noconfirm --needed gcc pkgconf wayland-protocols plasma-wayland-protocols wlr-protocols >/dev/null && cd /tmp \
+# -Syu, not -S: the package list from the first layer is cached by Docker and goes stale; a plain -S then asked mirrors for
+# package versions Arch had already replaced (404, pkgconf 3.0.10 on 2026-12-07)
+RUN pacman -Syu --noconfirm --needed gcc pkgconf wayland-protocols plasma-wayland-protocols wlr-protocols >/dev/null && cd /tmp \
  && wayland-scanner client-header /usr/share/plasma-wayland-protocols/fake-input.xml fake-input-client-protocol.h \
  && wayland-scanner private-code /usr/share/plasma-wayland-protocols/fake-input.xml fake-input-protocol.c \
  && gcc -O2 -o /usr/local/bin/uitest-fakeinput fakeinput.c fake-input-protocol.c -I. $(pkg-config --cflags --libs wayland-client) \
@@ -13,5 +15,7 @@ RUN pacman -S --noconfirm --needed gcc pkgconf wayland-protocols plasma-wayland-
  && wayland-scanner private-code /usr/share/wlr-protocols/unstable/wlr-virtual-pointer-unstable-v1.xml virtual-pointer-protocol.c \
  && gcc -O2 -o /usr/local/bin/uitest-wlrinput wlrinput.c virtual-keyboard-protocol.c virtual-pointer-protocol.c -I. \
     $(pkg-config --cflags --libs wayland-client xkbcommon) \
- && pacman -Rns --noconfirm gcc >/dev/null; rm -f /tmp/fake* /tmp/wlr* /tmp/virtual*
+ && pacman -Rns --noconfirm gcc >/dev/null && rm -f /tmp/fake* /tmp/wlr* /tmp/virtual*
+# the key and mouse injectors must exist: a failed compile above once still gave an image without them (#45)
+RUN test -x /usr/local/bin/uitest-fakeinput && test -x /usr/local/bin/uitest-wlrinput
 RUN setcap -r /usr/bin/kwin_wayland; setcap -r /usr/bin/sway; getcap -r /usr/bin

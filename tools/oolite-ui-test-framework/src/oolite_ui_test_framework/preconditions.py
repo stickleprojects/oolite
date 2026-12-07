@@ -6,7 +6,8 @@ precondition holds, else the reason; checks that do not apply in an environment 
   fake_input_offered  KWin started without KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 offers no fake-input, so keys and clicks go nowhere (#30)
   key_repeat_off      X / XWayland key repeat turns one held key into many presses (F12 toggled about 10 times); on native Wayland
                       the game repeats keys itself at the rate the compositor advertises (KWin: kcminputrc KeyRepeat), which
-                      scrolled the title menu past the row the keys test was waiting for
+                      scrolled the title menu past the row the keys test was waiting for; GNOME (keys through its shell): its
+                      own repeat setting, whose repeats reached the game in one bunch at 2 frames a second, so the menu never moved (#45)
   screenshot_support  an X session without python-xlib cannot grab the window, which used to look like "no screenshot support"
   render_device       KWin needs a render device: /dev/dri for headed kwin, the `devices` of an environment (headless kwin: /dev/udmabuf,
                       no GPU needed). Without one KWin crashes on every screenshot (KDE 527906, WONTFIX: unsupported configuration)
@@ -64,6 +65,7 @@ def key_repeat_off(session, run=subprocess.run):
     """X11 and XWayland: the X server's auto-repeat, which the session switches off. Native Wayland where keys reach the game (fake-input):
     the repeat rate the compositor advertises, read with wayland-info (no "keyboard repeat rate" line, or 0, = off). None where it cannot be read."""
     e = session.env
+    if e.keys == "shell": return gnome_key_repeat_off(run=run)
     if session.backend is not None and hasattr(session.backend, "autorepeat_on"):
         on = session.backend.autorepeat_on()
         return "X key repeat is on, so a held key reaches the game as many presses" if on else None
@@ -74,6 +76,22 @@ def key_repeat_off(session, run=subprocess.run):
     if p.returncode != 0 or not m or int(m[1]) == 0: return None
     return ("the compositor advertises key repeat (%s/s), so the game repeats a held key itself (KWin: KeyRepeat=nothing in "
             "~/.config/kcminputrc; sway: repeat_rate 0 for type:keyboard; see environments.toml)" % m[1])
+
+
+def gnome_key_repeat_off(run=subprocess.run):
+    """The GNOME stages (keys through GNOME Shell, native or XWayland): GNOME's own key-repeat setting, which the start stage turns off.
+    The game repeats a held key at the rate GNOME advertises, and at GNOME's software-rendered 2 frames a second the repeats reached it
+    in one bunch, so the menu never moved (#45). wayland-info, the check for the other native compositors, is not in the GNOME images
+    and passed silently: here a setting that cannot be read fails, because it would hide exactly that."""
+    try: p = run(["gsettings", "get", "org.gnome.desktop.peripherals.keyboard", "repeat"], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return "cannot read GNOME's key-repeat setting (%s): is gsettings installed in the image?" % e
+    v = p.stdout.strip()
+    if p.returncode != 0 or v not in ("true", "false"):
+        return ("cannot read GNOME's key-repeat setting (gsettings exit %d: %s): is DBUS_SESSION_BUS_ADDRESS from the stages state "
+                "file set?" % (p.returncode, (p.stderr or v).strip() or "no output"))
+    return None if v == "false" else ("GNOME's key repeat is on, so the game repeats a held key itself (the GNOME start stage should "
+                                       "have run: gsettings set org.gnome.desktop.peripherals.keyboard repeat false)")
 
 
 def screenshot_support(session):

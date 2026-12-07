@@ -128,8 +128,9 @@ it as not there yet. Real samples from GNOME 50 are in `tests/test_gnome_stages.
 - The framework starts the game itself (saved window size, key logging), not `launch-linux`. It sets `UITEST_GAME_EXTERNAL=1`, which
   tells `observe.sh` not to look for the `GAME_PID` that `launch-linux` would have saved.
 - The probe `gnome` runs `stage.sh observe --wait 0 --settle 0` for every look, and `--window-shot` for screenshots.
-- Keys and clicks are not sent yet (`keys_na = true`): the title-menu key and click tests and F12 are NOT MEASURABLE here until
-  #80 step 2b.
+- Keys and clicks go through `stages/bin/uitest-shellinput` (`keys = "shell"`, #45). It reads the same commands as the KWin and sway
+  injectors (`press 88`, `move X Y`, `down 0x110` ...) and runs each through GNOME Shell's Eval, which makes Clutter virtual devices:
+  GNOME offers clients no input protocol, and XTEST never reaches Wayland clients. It needs the `--unsafe-mode` that `start.sh` passes.
 
 ## Run them in order
 
@@ -184,6 +185,6 @@ A new distro: make `distros/<distro>/Dockerfile` with that distro's standard des
 `combos/<distro>+<desktop>/<session>/start.sh`.
 
 An empty folder is not a distro. `uitest stages run ubuntu-23 gnome wayland ...` with an empty `distros/ubuntu-23/` stops before Docker with
-`stages/distros/ubuntu-23 has no Dockerfile: add one (see stages/README.md, Add a distro) or use one of: ubuntu-26.04`.
+`stages/distros/ubuntu-23 has no Dockerfile: add one (see stages/README.md, Add a distro) or use one of: arch, ubuntu-26.04`.
 An empty Dockerfile, or one with no `FROM` line, is rejected the same way. A desktop folder without `start.sh` and `observe.sh` is not a
 desktop: the error names the missing stage and lists the desktop and session pairs that work.
