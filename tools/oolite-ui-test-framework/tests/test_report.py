@@ -33,7 +33,7 @@ def test_wayland_spike_na_is_not_a_failure(tmp_path):
     rc, md = render(tmp_path, "wayland-spike.raw", minruns=3)
     assert rc == 0
     row = [l for l in md.split("## Coverage")[1].splitlines() if l.startswith("| weston ") and "Wayland native" in l][0]
-    assert row.count("NOT MEASURABLE") == 5 and "FAIL" not in row
+    assert row.count("NOT MEASURABLE") == len(report.MAIN_CRITS) and "FAIL" not in row     # every criterion, none failed
 
 
 def test_rows_sorted_family_then_session_host_last(tmp_path):

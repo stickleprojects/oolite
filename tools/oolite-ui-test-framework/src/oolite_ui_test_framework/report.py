@@ -7,7 +7,7 @@ from . import geometry, registry
 from math import comb
 
 ALPHA = 0.05
-CRIT = ("frame", "focus", "splash_centred", "centred", "renders")
+CRIT = ("frame", "focus", "splash_centred", "splash_bare", "centred", "renders")
 
 def fisher(fa, na, fb, nb):
     """One-sided exact Fisher p. Returns (p_more, p_fewer): P(build has >= fb failures | totals), P(<= fb)."""
@@ -119,7 +119,7 @@ def load(raw, tol=geometry.DEFAULT_TOL):
             d = geometry.apply(dict(kv.split("=", 1) for kv in line.split()[1:]), tol)   # re-judge centring from recorded geometry
             if "t_frame" in d:
                 global CRIT
-                CRIT = ("frame", "focus", "splash_centred", "centred", "renders", "t_frame", "t_focus", "t_centred")
+                CRIT = ("frame", "focus", "splash_centred", "splash_bare", "centred", "renders", "t_frame", "t_focus", "t_centred")
             k = (d["wm"], d["screen"], d["build"])
             if k not in cells: order.append(k)
             cells.setdefault(k, []).append(d)
@@ -221,8 +221,8 @@ META = {"purpose": None, "builds": []}
 WARNINGS = []
 LAST = {}   # counts from the last report() call, for exit codes
 OUT_ORDER = ["REGRESSED", "SUSPECT", "STILL BROKEN", "FIXED", "NEEDS MORE RUNS", "WORKS", "NOT MEASURABLE"]
-MAIN_CRITS = ("frame", "focus", "splash_centred", "centred", "renders")
-TEST_NAMES = {"frame": "has_frame", "focus": "gets_focus", "splash_centred": "splash_centred", "centred": "game_window_centred", "renders": "title_menu_is_displayed", "toggle": "f12_toggle"}
+MAIN_CRITS = ("frame", "focus", "splash_centred", "splash_bare", "centred", "renders")   # splash_bare: 1 = no title bar on the splash (#94)
+TEST_NAMES = {"frame": "has_frame", "focus": "gets_focus", "splash_centred": "splash_centred", "splash_bare": "splash_has_no_title_bar", "centred": "game_window_centred", "renders": "title_menu_is_displayed", "toggle": "f12_toggle"}
 TOGGLE_CRITS = ("t_frame", "t_focus", "t_centred")
 
 
@@ -457,7 +457,7 @@ def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="",
     for b in builds:
         if b == control or b not in cand: continue
         L += ["## Coverage: `%s` v control `%s`" % (b, control), "",
-              "| WM / compositor | where | session | screen | runs/build (%s) | %s | note |" % ("/".join(builds), " | ".join(TEST_NAMES[c] for c in MAIN_CRITS + ("toggle",))), "|---|---|---|---|---|" + "---|" * 7]
+              "| WM / compositor | where | session | screen | runs/build (%s) | %s | note |" % ("/".join(builds), " | ".join(TEST_NAMES[c] for c in MAIN_CRITS + ("toggle",))), "|---|---|---|---|---|" + "---|" * (len(MAIN_CRITS) + 2)]
         for wm in wms:
             _, disp, base, sess = wm_info(wm)
             for k in [k for k in outs if k[0] == wm and k[2] == b] or []:
@@ -481,7 +481,7 @@ def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="",
           "- **WORKS** tested, both pass every criterion. **FIXED** control fails, candidate passes (significant). **STILL BROKEN** both fail the same criterion. **REGRESSED** control passes, candidate fails (significant).",
           "- **SUSPECT** candidate fails where control passes, too few runs to be sure. **NEEDS MORE RUNS** nothing failed but fewer than MINRUNS runs (or too few to be significant). **NOT MEASURABLE** this criterion cannot be observed here (NA). **NOT TESTED** the environment was not run (reason given).",
           "- NA / not tested is never a failure. One-sided exact Fisher test, alpha %s. Exit code 1 only if a candidate (%s) is REGRESSED." % (ALPHA, ", ".join(cand)), ""]
-    L += ["## Failure counts per cell (failures / measured runs)", "", "These are failures attributed to the named build. Control-build failures describe the baseline and do not count as candidate failures or regressions.", "", "| WM / compositor | where | session | screen | build | frame | focus | splash | centred | renders | exited | median dx/dy | flaky |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    L += ["## Failure counts per cell (failures / measured runs)", "", "These are failures attributed to the named build. Control-build failures describe the baseline and do not count as candidate failures or regressions.", "", "| WM / compositor | where | session | screen | build | frame | focus | splash | splash no title bar | centred | renders | exited | median dx/dy | flaky |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     import statistics as stt
     for wm in wms:
         _, disp, base, sess = wm_info(wm)
@@ -493,7 +493,7 @@ def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="",
                 cnt = lambda c: "%d/%d" % f[c] if f[c][1] else "NA"
                 num = lambda k: [int(r[k]) for r in rs if r.get(k, "NA") != "NA"]
                 med = lambda v: str(int(stt.median(v))) if v else "NA"
-                L.append("| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %d | %s/%s | %s |" % (disp, where(wm), sess, sc, b, cnt("frame"), cnt("focus"), cnt("splash_centred"), cnt("centred"), cnt("renders"),
+                L.append("| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %d | %s/%s | %s |" % (disp, where(wm), sess, sc, b, cnt("frame"), cnt("focus"), cnt("splash_centred"), cnt("splash_bare"), cnt("centred"), cnt("renders"),
                          sum(1 for r in rs if r["exited"] == "1"), med(num("dx")), med(num("dy")), "FLAKY" if (b == control and flaky(rs)) else ""))
     L += ["", "## Results per cell and criterion", "", "| WM / compositor | where | session | screen | build | outcome | detail |", "|---|---|---|---|---|---|---|"]
     vs = []

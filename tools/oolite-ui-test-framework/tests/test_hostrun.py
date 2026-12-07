@@ -259,3 +259,14 @@ def test_driver_imports_without_pytest_or_pillow():
             "from oolite_ui_test_framework import hostrun\n" % src)
     r = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+
+
+def test_tests_names_must_exist(tmp_path, capsys):
+    """#94: a --tests name that matches no test (a typo, or a test renamed since) was dropped by pytest -k without a word."""
+    d = tmp_path / "ui"; d.mkdir()
+    (d / "test_a.py").write_text("def test_has_frame(x):\n    pass\n\ndef helper():\n    pass\n")
+    assert hostrun.unknown_tests("has_frame,test_has_frame", str(d)) == []
+    assert hostrun.unknown_tests("has_frame,splash_has_no_frame", str(d)) == ["test_splash_has_no_frame"]
+    assert hostrun.main(["run", "x:/nonexistent.AppImage", "--tests", "no_such_test"]) == hostrun.EXIT_ERROR
+    err = capsys.readouterr().err
+    assert "no test called test_no_such_test" in err and "splash_has_no_title_bar" in err      # names the real tests

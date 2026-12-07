@@ -338,7 +338,7 @@ sr = load_stages_run()
 
 def result(**kw):
     base = dict(distro="ubuntu-26.04", desktop="gnome", session=sr.Session.WAYLAND, game=sr.GameMode.NATIVE, build="pr81", run=2,
-                client=sr.Client.WAYLAND, frame=(1280, 757), titlebar=37, focus=True, found=True)
+                client=sr.Client.WAYLAND, frame=(1280, 757), titlebar=37, focus=True, found=True, splash_titlebar=0)
     return sr.Result(**{**base, **kw})
 
 
@@ -347,12 +347,17 @@ def observed(text, rc=0, **kw):
     return sr.Result.from_observation(text, **{**args, **kw})
 
 
-def obs(client="wayland", frame=(0, 0, 1280, 757), focus=True, game=True):
-    return json.dumps({"screen": [1920, 1080], "windows": [{"title": "Oolite", "client": client, "frame": list(frame), "focus": focus}], "game": game})
+NO_SPLASH = object()
+
+
+def obs(client="wayland", frame=(0, 0, 1280, 757), focus=True, game=True, splash=NO_SPLASH):
+    d = {"screen": [1920, 1080], "windows": [{"title": "Oolite", "client": client, "frame": list(frame), "focus": focus}], "game": game}
+    if splash is not NO_SPLASH: d["splash"] = splash
+    return json.dumps(d)
 
 
 GOOD = ("RESULT wm=gnome-wayland-native distro=ubuntu-26.04 desktop=gnome session=wayland game=native build=pr81 run=2 "
-        "client=wayland frame=1280x757 titlebar=37 focus=1 found=1")
+        "client=wayland frame=1280x757 titlebar=37 focus=1 found=1 splash_titlebar=0")
 
 
 def test_result_format_matches_the_documented_line():
@@ -414,7 +419,7 @@ def test_observation_with_a_bad_window_size_falls_back_to_the_default():
 def test_unusable_observe_output_is_found_0_with_a_reason(text, rc, why):
     r = observed(text, rc=rc)
     assert (r.found, r.client, r.frame, r.titlebar, r.focus, r.why) == (False, sr.Client.NONE, (0, 0), 0, False, why)
-    assert r.format().endswith("found=0 why=" + why) and sr.Result.parse(r.format()) == r
+    assert r.format().endswith("found=0 splash_titlebar=NA why=" + why) and sr.Result.parse(r.format()) == r
 
 
 def test_stages_run_args():
@@ -476,10 +481,13 @@ def test_docker_cmd_mounts_only_stages_app_and_out():
     assert "-it" in stages.docker_cmd(a, "/b", "/o", True)
 
 
-def test_summary_counts():
+def test_summary_is_pass_or_fail_per_check_out_of_the_expected_runs():
     lines = [result(run=i).format() for i in (1, 2)]
     s = stages.summary(lines, ["native", "x11"], 2)
-    assert "2 RESULT lines, 4 expected" in s and "native runs=2 found=2 client=wayland titlebar=37,37" in s and "x11    runs=0" in s
+    assert "2 of 4 runs reported" in s
+    assert "native  game window has a title bar  PASS  passed 2/2" in s
+    assert "x11     game window found            FAIL  passed 0/2" in s      # missing runs count as not passed
+    assert stages.failed_checks(lines, ["native"], 2) == []
 
 
 def test_main_dispatches_stages(monkeypatch):
@@ -649,3 +657,40 @@ def test_run_reports_an_unwritable_output_folder(tmp_path, capsys):
     a = parse("--out", str(blocker / "out"))
     assert stages.run(a, "x", "/app") == 2
     assert "cannot create the output folder" in capsys.readouterr().err
+
+
+# ---- the splash (#94)
+def test_splash_titlebar_round_trips_including_na():
+    for st in (0, 36, None):
+        r = result(splash_titlebar=st)
+        assert r.format().endswith(" splash_titlebar=%s" % ("NA" if st is None else st)) and sr.Result.parse(r.format()) == r
+
+
+@pytest.mark.parametrize("line", [GOOD.replace(" splash_titlebar=0", ""), GOOD.replace("splash_titlebar=0", "splash_titlebar=-1"),
+                                  GOOD.replace("splash_titlebar=0", "splash_titlebar=tall")])
+def test_a_missing_or_bad_splash_titlebar_is_rejected(line):
+    with pytest.raises(sr.ResultError, match="splash_titlebar"):
+        sr.Result.parse(line)
+
+
+def test_a_negative_splash_titlebar_cannot_be_built():
+    with pytest.raises(sr.ResultError, match="splash_titlebar"): result(splash_titlebar=-1)
+
+
+@pytest.mark.parametrize("splash, want", [
+    ({"title_bar": 0}, 0), ({"title_bar": 36}, 36), (None, None), (NO_SPLASH, None), ("x", None), ({}, None), ({"title_bar": True}, None),
+    ({"title_bar": -3}, None), ({"title_bar": "36"}, None)])
+def test_observation_reads_the_splash_title_bar(splash, want):
+    assert observed(obs(splash=splash)).splash_titlebar == want
+
+
+def test_a_run_without_a_game_window_keeps_the_splash_it_saw():
+    r = observed(obs(game=False, splash={"title_bar": 36}), rc=1)
+    assert (r.found, r.splash_titlebar, r.why) == (False, 36, "no_game_window") and sr.Result.parse(r.format()) == r
+
+
+def test_failed_checks_name_the_mode_check_and_count():
+    lines = [result(run=1).format(), result(run=2, splash_titlebar=36).format(), result(run=3, splash_titlebar=None).format(),
+             result(run=4, titlebar=0).format()]
+    assert stages.failed_checks(lines, ["native"], 4) == ["native: game window has a title bar: passed 3/4",
+                                                          "native: splash has no title bar: passed 2/4"]

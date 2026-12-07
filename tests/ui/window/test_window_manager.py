@@ -27,6 +27,11 @@ def test_splash_centred(launched_game):
     enforce(pass_fail.check_splash_centred(launched_game))
 
 
+def test_splash_has_no_title_bar(launched_game):
+    """The borderless splash gets no title bar from the window manager, the compositor or libdecor (#94)."""
+    enforce(pass_fail.check_splash_has_no_title_bar(launched_game))
+
+
 def test_game_window_centred(launched_game):
     enforce(pass_fail.check_window_centred(launched_game))
 

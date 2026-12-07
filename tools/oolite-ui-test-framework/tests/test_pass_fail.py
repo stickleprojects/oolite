@@ -20,3 +20,13 @@ def test_f12_failure_says_how_it_was_judged_and_a_round_trip_must_end_windowed()
     assert pass_fail.check_f12_toggle({"t_ok": 0, "t_method": "key"})[1] == "F12 did not change the window size (key)"
     assert pass_fail.check_f12_toggle({"t_ok": 1, "t_fs_after": 1}) == (FAILED, "the window was still full screen after the second F12")
     assert pass_fail.check_f12_toggle({"t_ok": 1, "t_fs_after": 0, "t_frame": 1, "t_focus": 1, "t_centred": 1})[0] == PASSED
+
+
+def test_splash_has_no_title_bar():
+    from oolite_ui_test_framework.pass_fail import check_splash_has_no_title_bar, PASSED, FAILED, SKIPPED
+    assert check_splash_has_no_title_bar({"splash_frame": 0}) == (PASSED, "")
+    assert check_splash_has_no_title_bar({"splash_frame": "1"})[0] == FAILED
+    assert check_splash_has_no_title_bar({"splash_frame": 1, "exited": 1})[0] == FAILED
+    assert check_splash_has_no_title_bar({"splash_frame": "NA", "exited": "1"}) == (FAILED, "the game window was gone (game exited)")
+    o, why = check_splash_has_no_title_bar({"splash_frame": None})
+    assert o == SKIPPED and why.startswith("NOT MEASURABLE")
