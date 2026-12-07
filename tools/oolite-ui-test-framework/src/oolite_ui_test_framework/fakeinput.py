@@ -1,13 +1,14 @@
 """Keys and the mouse for compositors where XTEST (xdotool) events never reach clients: one process, fed commands on stdin, kept running
-because the compositor releases whatever a client still holds when it disconnects. Two injectors, built into the wayland image, with the
+because the compositor releases whatever a client still holds when it disconnects. Three injectors, with the
 same commands (`keys` in environments.toml picks one):
   fakeinput  uitest-fakeinput, KWin's fake-input protocol (docker/fakeinput.c): headless KWin
-  virtual    uitest-wlrinput, the standard virtual-keyboard and virtual-pointer protocols (docker/wlrinput.c): sway (native Wayland)"""
+  virtual    uitest-wlrinput, the standard virtual-keyboard and virtual-pointer protocols (docker/wlrinput.c): sway (native Wayland)
+  shell      uitest-shellinput, Clutter virtual devices made through GNOME Shell's Eval (stages/bin): the GNOME stages (#45)"""
 import subprocess
 import time
 
 BINARY = "uitest-fakeinput"
-BINARIES = {"fakeinput": BINARY, "virtual": "uitest-wlrinput"}   # keys mode -> injector
+BINARIES = {"fakeinput": BINARY, "virtual": "uitest-wlrinput", "shell": "uitest-shellinput"}   # keys mode -> injector
 BTN_LEFT = 0x110
 
 # xdotool key names -> Linux evdev codes

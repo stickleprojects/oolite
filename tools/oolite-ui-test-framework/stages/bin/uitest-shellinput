@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""uitest-shellinput: keys and the mouse for GNOME Shell (the GNOME stages, #45), with the same stdin commands as uitest-fakeinput and
+uitest-wlrinput (fakeinput.py):
+  press CODE / release CODE   an evdev key code (KEY_F12 = 88)
+  move X Y                    the pointer to (X, Y) in screen coordinates
+  down BUTTON / up BUTTON     an evdev button code (BTN_LEFT = 0x110)
+It answers "ok" per command, or "error: ..." on stdout.
+`uitest-shellinput sleep MS` (the preconditions' check) only checks that GNOME Shell can make the devices: exit 0, or 3 if it cannot.
+
+GNOME Shell has no input-injection protocol for clients, and XTEST events from an X client never reach Wayland clients. With
+--unsafe-mode (stages/desktops/gnome/wayland/start.sh) its Eval runs JavaScript inside the shell, which can make Clutter virtual
+input devices: the way GNOME Shell's own tests drive it. The devices are kept on `global`, so a held key stays held between
+commands, and are dropped when stdin closes (the shell then releases anything still pressed).
+
+Needs DBUS_SESSION_BUS_ADDRESS of the GNOME session (the stages state file) and gdbus."""
+import json
+import subprocess
+import sys
+
+# Clutter enums, as numbers: Eval code cannot import modules in GNOME 45+ (ES modules)
+POINTER_DEVICE, KEYBOARD_DEVICE = 0, 1
+PRESSED, RELEASED = 1, 0
+# Clutter numbers buttons 1 = left, 2 = middle, 3 = right; mutter turns them back into evdev codes. An evdev code given as is
+# (BTN_LEFT = 0x110) becomes a code mutter rejects ("Unknown/invalid virtual device button 0x21b")
+BUTTONS = {0x110: 1, 0x112: 2, 0x111: 3}
+SEAT = "global.stage.context.get_backend().get_default_seat()"
+DEVICES = ("if (!global._uitestKbd) { const seat = %s; global._uitestKbd = seat.create_virtual_device(%d); "
+           "global._uitestPtr = seat.create_virtual_device(%d); } " % (SEAT, KEYBOARD_DEVICE, POINTER_DEVICE))
+# time 0 = CLUTTER_CURRENT_TIME: mutter stamps the event with the monotonic clock itself
+
+
+def js_for(line):
+    """The JavaScript for one command line, or raise ValueError."""
+    line = line.strip(); w = line.split()
+    if not w: raise ValueError("empty command")
+    cmd, args = w[0], w[1:]
+    try: n = [int(a, 0) for a in args]
+    except ValueError: raise ValueError("arguments must be numbers: %r" % line)
+    if cmd in ("press", "release") and len(n) == 1:
+        return DEVICES + "global._uitestKbd.notify_key(0, %d, %d);" % (n[0], PRESSED if cmd == "press" else RELEASED)
+    if cmd in ("down", "up") and len(n) == 1:
+        if n[0] not in BUTTONS: raise ValueError("unknown button %#x: BTN_LEFT 0x110, BTN_RIGHT 0x111 or BTN_MIDDLE 0x112" % n[0])
+        return DEVICES + "global._uitestPtr.notify_button(0, %d, %d);" % (BUTTONS[n[0]], PRESSED if cmd == "down" else RELEASED)
+    if cmd == "move" and len(n) == 2:
+        return DEVICES + "global._uitestPtr.notify_absolute_motion(0, %d, %d);" % (n[0], n[1])
+    raise ValueError("unknown command %r: press CODE, release CODE, move X Y, down BUTTON, up BUTTON" % line)
+
+
+DROP = "delete global._uitestKbd; delete global._uitestPtr;"
+
+
+def shell_eval(js, run=subprocess.run):
+    """Run js in GNOME Shell; raise RuntimeError if the shell is not reachable or the JavaScript threw."""
+    r = run(["gdbus", "call", "--session", "-d", "org.gnome.Shell", "-o", "/org/gnome/Shell", "-m", "org.gnome.Shell.Eval",
+             js + ' String("ok")'], capture_output=True, text=True, timeout=10)
+    if r.returncode != 0:
+        raise RuntimeError("GNOME Shell Eval failed: %s (is the shell up, with --unsafe-mode, and DBUS_SESSION_BUS_ADDRESS set?)"
+                           % (r.stderr.strip() or "exit %d" % r.returncode))
+    if not r.stdout.strip().startswith("(true,"):
+        raise RuntimeError("the JavaScript threw: %s" % r.stdout.strip())
+
+
+def check(stderr=sys.stderr, run=subprocess.run):
+    """Exit status for `sleep MS`: 0 if GNOME Shell can make the devices, 3 if not (the message on stderr)."""
+    try:
+        shell_eval(DEVICES + DROP, run=run); return 0
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+        stderr.write("uitest-shellinput: GNOME Shell cannot make virtual input devices: %s\n" % e); return 3
+
+
+def main(argv=(), stdin=sys.stdin, stdout=sys.stdout, run=subprocess.run):
+    if argv:
+        if len(argv) == 2 and argv[0] == "sleep" and argv[1].isdigit(): return check(run=run)
+        sys.stderr.write("usage: uitest-shellinput (commands on stdin) | uitest-shellinput sleep MS\n"); return 2
+    try:
+        for line in stdin:
+            try:
+                shell_eval(js_for(line), run=run); reply = "ok"
+            except (ValueError, RuntimeError, subprocess.TimeoutExpired) as e:
+                reply = "error: %s" % json.dumps(str(e))
+            stdout.write(reply + "\n"); stdout.flush()
+    finally:
+        try: shell_eval(DROP, run=run)
+        except (RuntimeError, OSError, subprocess.TimeoutExpired): pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

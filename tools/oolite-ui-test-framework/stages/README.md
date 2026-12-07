@@ -128,8 +128,9 @@ it as not there yet. Real samples from GNOME 50 are in `tests/test_gnome_stages.
 - The framework starts the game itself (saved window size, key logging), not `launch-linux`. It sets `UITEST_GAME_EXTERNAL=1`, which
   tells `observe.sh` not to look for the `GAME_PID` that `launch-linux` would have saved.
 - The probe `gnome` runs `stage.sh observe --wait 0 --settle 0` for every look, and `--window-shot` for screenshots.
-- Keys and clicks are not sent yet (`keys_na = true`): the title-menu key and click tests and F12 are NOT MEASURABLE here until
-  #80 step 2b.
+- Keys and clicks go through `stages/bin/uitest-shellinput` (`keys = "shell"`, #45). It reads the same commands as the KWin and sway
+  injectors (`press 88`, `move X Y`, `down 0x110` ...) and runs each through GNOME Shell's Eval, which makes Clutter virtual devices:
+  GNOME offers clients no input protocol, and XTEST never reaches Wayland clients. It needs the `--unsafe-mode` that `start.sh` passes.
 
 ## Run them in order
 
