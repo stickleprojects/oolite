@@ -53,15 +53,15 @@ def test_saved_window_size_restored(launched_game, env_session):
 @pytest.mark.needs_toggle
 @pytest.mark.needs_window_probe
 @pytest.mark.needs_keys
-def test_f12_toggle(fresh_game):
-    enforce(pass_fail.check_f12_toggle(fresh_game.toggle()))
+def test_f12_toggle(fresh_game, env_session):
+    enforce(pass_fail.check_f12_toggle(fresh_game.toggle(), random_placement=env_session.env.random_placement))
 
 
 @pytest.mark.needs_toggle
 @pytest.mark.needs_window_probe
 @pytest.mark.needs_keys
 @pytest.mark.saved_window_larger_than_screen
-def test_f12_toggle_with_saved_window_larger_than_screen(fresh_game):
+def test_f12_toggle_with_saved_window_larger_than_screen(fresh_game, env_session):
     """A player whose saved window is larger than the screen (e.g. moved to a smaller monitor): F12 must still toggle. How the window
     manager fits the oversized window differs between environments (#10: mutter maximises PR #774's window, see OoliteProject/oolite#775)."""
-    enforce(pass_fail.check_f12_toggle(fresh_game.toggle()))
+    enforce(pass_fail.check_f12_toggle(fresh_game.toggle(), random_placement=env_session.env.random_placement))

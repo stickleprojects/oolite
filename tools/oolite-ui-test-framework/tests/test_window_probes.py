@@ -69,7 +69,7 @@ def test_session_samples_cheap_probes_through_quick_observe():
         name = "kwin"; cheap = True
         def observe(self, missing=None): raise AssertionError("the full observe is too slow for sampling")
         def quick_observe(self): return window_probes.Obs(outer=(1, 2, 3, 4))
-    s = object.__new__(sessmod.Session); s.env = types.SimpleNamespace(focus_na=False); s.probes = [(Slow(), None)]
+    s = object.__new__(sessmod.Session); s.env = types.SimpleNamespace(); s.probes = [(Slow(), None)]
     assert s.observe(cheap_only=True).outer == (1, 2, 3, 4)
 
 

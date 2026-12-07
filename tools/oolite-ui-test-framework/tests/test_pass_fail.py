@@ -22,6 +22,16 @@ def test_f12_failure_says_how_it_was_judged_and_a_round_trip_must_end_windowed()
     assert pass_fail.check_f12_toggle({"t_ok": 1, "t_fs_after": 0, "t_frame": 1, "t_focus": 1, "t_centred": 1})[0] == PASSED
 
 
+def test_f12_round_trip_does_not_need_centring_where_placement_is_random():
+    """weston-native maps the window again after full screen at a new random place (#53); frame, focus and leaving full screen count."""
+    from oolite_ui_test_framework.pass_fail import FAILED, PASSED
+    off = {"t_ok": 1, "t_fs_after": 0, "t_frame": 1, "t_focus": 1, "t_centred": 0}
+    assert pass_fail.check_f12_toggle(off) == (FAILED, "after the round trip the window lost: centred")
+    assert pass_fail.check_f12_toggle(off, random_placement=True) == (PASSED, "")
+    assert pass_fail.check_f12_toggle(dict(off, t_focus=0), random_placement=True) == (FAILED, "after the round trip the window lost: focus")
+    assert pass_fail.check_f12_toggle(dict(off, t_fs_after=1), random_placement=True)[0] == FAILED
+
+
 def test_splash_has_no_title_bar():
     from oolite_ui_test_framework.pass_fail import check_splash_has_no_title_bar, PASSED, FAILED, SKIPPED
     assert check_splash_has_no_title_bar({"splash_frame": 0}) == (PASSED, "")

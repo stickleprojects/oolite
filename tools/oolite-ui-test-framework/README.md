@@ -145,7 +145,7 @@ A skipped test always says which of three kinds of skip it is. None of them is a
 | Verdict | Meaning | Example |
 |---|---|---|
 | NOT APPLICABLE | The behaviour is not a feature of the game in this environment, so there is nothing to test | Centring on weston-native: on native Wayland the game cannot position its window, and weston places new windows at random |
-| NOT MEASURABLE | The behaviour applies, but this environment gives us no way to observe it yet. This is a coverage gap: it has an issue | Key focus on headless weston, which has no keyboard |
+| NOT MEASURABLE | The behaviour applies, but this environment gives us no way to observe it yet. This is a coverage gap: it has an issue | Key focus on headless weston before #53 gave it a seat with a keyboard |
 | NOT TESTED | This run chose not to run the test | F12 without `--toggle` |
 
 **Exit codes (stable):**

@@ -48,11 +48,15 @@ def input_tool(env, which=shutil.which):
     return None if which(tool) else "%s is not installed in this image (needed to send keys and clicks in %s)" % (tool, env.name)
 
 
-def fake_input_offered(env, run=subprocess.run):
+def fake_input_offered(env, run=subprocess.run, ping=None):
     """Asks the injector to do nothing: it exits 3 if the compositor does not offer its protocol (uitest-fakeinput: KWin's
     org_kde_kwin_fake_input; uitest-wlrinput: the virtual-keyboard and virtual-pointer managers)."""
     tool = fakeinput.BINARIES.get(env.keys)
     if tool is None: return None
+    if env.keys == "vnc":   # the session's own injector: a second VNC client's seat would vanish when it leaves, and take weston down (#53)
+        if ping is None: fakeinput.select("vnc"); ping = fakeinput.send
+        try: ping("ping"); return None
+        except (OSError, RuntimeError) as ex: return "%s (weston must be started with --backend=vnc and --vnc-tls-cert/--vnc-tls-key, see environments.toml)" % ex
     try: p = run([tool, "sleep", "0"], capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.TimeoutExpired) as e: return "could not run %s: %s" % (tool, e)
     if p.returncode == 0: return None
@@ -61,7 +65,7 @@ def fake_input_offered(env, run=subprocess.run):
     return why
 
 
-def key_repeat_off(session, run=subprocess.run):
+def key_repeat_off(session, run=subprocess.run, ping=None):
     """X11 and XWayland: the X server's auto-repeat, which the session switches off. Native Wayland where keys reach the game (fake-input):
     the repeat rate the compositor advertises, read with wayland-info (no "keyboard repeat rate" line, or 0, = off). None where it cannot be read."""
     e = session.env
@@ -70,12 +74,20 @@ def key_repeat_off(session, run=subprocess.run):
         on = session.backend.autorepeat_on()
         return "X key repeat is on, so a held key reaches the game as many presses" if on else None
     if e.kind != "wayland" or e.session != "Wayland native" or e.keys not in fakeinput.BINARIES: return None
+    if e.keys == "vnc":   # weston's VNC seat has its keyboard only while the injector is connected: connect it first (#53)
+        if ping is None: fakeinput.select("vnc"); ping = fakeinput.send
+        try: ping("ping")
+        except (OSError, RuntimeError) as ex: return "cannot connect the VNC injector to read weston's key repeat: %s" % ex
     try: p = run(["wayland-info"], capture_output=True, text=True, timeout=10)
-    except (OSError, subprocess.TimeoutExpired): return None
+    except (OSError, subprocess.TimeoutExpired) as ex:
+        return "cannot run wayland-info to read weston's key repeat: %s" % ex if e.keys == "vnc" else None
     m = re.search(r"keyboard repeat rate: (\d+)", p.stdout) if p.returncode == 0 else None
+    if e.keys == "vnc" and not re.search(r"capabilities:.*\bkeyboard\b", p.stdout):   # no keyboard would pass silently, as GNOME's did (#45)
+        return "wayland-info shows no seat with a keyboard, so weston's VNC seat is not connected (exit %d)" % p.returncode
     if p.returncode != 0 or not m or int(m[1]) == 0: return None
     return ("the compositor advertises key repeat (%s/s), so the game repeats a held key itself (KWin: KeyRepeat=nothing in "
-            "~/.config/kcminputrc; sway: repeat_rate 0 for type:keyboard; see environments.toml)" % m[1])
+            "~/.config/kcminputrc; sway: repeat_rate 0 for type:keyboard; weston: repeat-rate=0 under [keyboard] in weston.ini; see "
+            "environments.toml)" % m[1])
 
 
 def gnome_key_repeat_off(run=subprocess.run):

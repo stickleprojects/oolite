@@ -34,6 +34,13 @@ def test_fake_input_offered_reports_the_missing_global_and_the_fix():
     why = pre.fake_input_offered(env(), run=done(3, "no org_kde_kwin_fake_input global\n"))
     assert "no org_kde_kwin_fake_input global" in why and "KWIN_WAYLAND_NO_PERMISSION_CHECKS=1" in why
     assert pre.fake_input_offered(env(keys="xtest"), run=done(3)) is None
+    # keys = vnc: asks the session's running injector, never starts a second VNC client (its seat going away takes weston down, #53)
+    never = lambda *a, **kw: pytest.fail("ran a second injector")
+    pings = []
+    assert pre.fake_input_offered(env(keys="vnc"), run=never, ping=pings.append) is None and pings == ["ping"]
+    def down(cmd): raise RuntimeError("uitest-vncinput: 'ping' -> \"error: weston's VNC seat cannot be reached: [Errno 111]\"")
+    why = pre.fake_input_offered(env(keys="vnc"), run=never, ping=down)
+    assert "VNC seat cannot be reached" in why and "--backend=vnc" in why
 
 
 def session(on=None, grab=True, kind="x11"):
@@ -58,6 +65,25 @@ def test_key_repeat_off_on_native_wayland_reads_the_advertised_rate():
     assert pre.key_repeat_off(native(), run=info("\tkeyboard repeat rate: 0\n")) is None
     assert pre.key_repeat_off(native(), run=info(on, code=1)) is None                              # cannot tell: no verdict
     assert pre.key_repeat_off(native(keys="xtest"), run=info(on)) is None                          # keys cannot reach the game anyway
+
+
+def test_key_repeat_off_on_weston_connects_the_seat_then_reads_it():
+    """keys = vnc (#53): weston's VNC seat has a keyboard only while the injector is connected, so it is connected first; and here a
+    missing repeat line fails, since it would mean no keyboard rather than repeat off."""
+    weston = lambda: types.SimpleNamespace(backend=None, env=env(name="weston-native", session="Wayland native", keys="vnc"))
+    info = lambda out, code=0: (lambda *a, **k: types.SimpleNamespace(returncode=code, stdout=out))
+    pings = []
+    seat = "\tname: VNC Client\n\tcapabilities: pointer keyboard\n"
+    off = seat + "\tkeyboard repeat delay: 400\n"   # weston with repeat-rate=0: wayland-info prints no rate line at all
+    assert pre.key_repeat_off(weston(), run=info(off), ping=pings.append) is None and pings == ["ping"]
+    on = seat + "\tkeyboard repeat rate: 40\n\tkeyboard repeat delay: 400\n"
+    assert "advertises key repeat (40/s)" in pre.key_repeat_off(weston(), run=info(on), ping=pings.append)
+    assert "repeat-rate=0" in pre.key_repeat_off(weston(), run=info(on), ping=pings.append)
+    assert "VNC seat is not connected" in pre.key_repeat_off(weston(), run=info("interface: 'wl_compositor'\n"), ping=pings.append)
+    def down(cmd): raise RuntimeError("uitest-vncinput: 'ping' -> 'exited'")
+    assert "cannot connect the VNC injector" in pre.key_repeat_off(weston(), run=info(""), ping=down)
+    def missing(*a, **k): raise FileNotFoundError("wayland-info")
+    assert "cannot run wayland-info" in pre.key_repeat_off(weston(), run=missing, ping=pings.append)
 
 
 def test_key_repeat_off_on_gnome_reads_gnomes_own_setting():

@@ -7,7 +7,7 @@ DEFAULT_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.p
 SESSIONS = ("X11", "XWayland", "Wayland native", "live desktop")
 KINDS = ("x11", "wayland", "host", "stages")
 PROBES = ("x11", "kwin", "sway", "gnome", "weston", "ask", "none")
-WINDOW_PROBES = ("x11", "kwin", "sway", "gnome", "weston")   # probes that see the window's size (weston: not its full-screen state), which F12 is judged by
+WINDOW_PROBES = ("x11", "kwin", "sway", "gnome", "weston")   # probes that see the window's size and full-screen state, which F12 is judged by
 
 
 class RegistryError(ValueError):
@@ -32,9 +32,7 @@ class Environment:
     files: dict = field(default_factory=dict)
     env: dict = field(default_factory=dict)
     post_start: list = field(default_factory=list)
-    focus_na: bool = False
-    keys: str = "xtest"            # how keys and the mouse are injected: xtest (xdotool) | fakeinput (KWin fake-input, for headless kwin) | virtual (virtual keyboard + pointer, sway native) | shell (GNOME Shell's Eval, the GNOME stages)
-    keys_follow_pointer: bool = False   # no window has keyboard focus (X focus is PointerRoot, headless weston): keys go to the window under the pointer
+    keys: str = "xtest"            # how keys and the mouse are injected: xtest (xdotool) | fakeinput (KWin fake-input, for headless kwin) | virtual (virtual keyboard + pointer, sway native) | shell (GNOME Shell's Eval, the GNOME stages) | vnc (a client of weston's VNC backend, headless weston, #53)
     keys_na: bool = False          # injected (XTEST) keys never reach X clients, e.g. headless kwin-xwayland
     tiling: bool = False           # a tiling compositor (sway): it sizes and places every window itself, so saved sizes and centring do not apply
     random_placement: bool = False # the compositor places new windows at random (weston's desktop-shell), so the centring tests do not apply

@@ -124,6 +124,8 @@ class Session:
             self.sleep(e.settle)
             if not os.path.exists(sock): raise SessionError("%s failed to start (no wayland socket %s): %s" % (e.name, e.ready_socket, self._tail("wm.log")))
             for c in e.post_start: self._run(c)
+            if e.keys == "vnc": self._connect_vnc_seat()
+            if e.keys == "vnc" and any(n == "weston" for n, _ in e.probe_specs): self._weston_keyboard_log()
             self.primary = (0, 0, self.w, self.h)
             if e.session == "XWayland":
                 disp = None
@@ -163,6 +165,10 @@ class Session:
         # the same for sway: the window from its tree, screenshots with grim (wlroots screencopy)
         if self.backend is None and e.kind == "wayland" and e.session == "Wayland native" and sway is not None:
             self.backend = window_probes.SwayBackend(sway, dict(os.environ))
+        weston = next((p for p, _ in self.probes if p.name == "weston"), None)
+        # weston with a VNC seat: the window from its scene graph, screenshots through the VNC injector (#53)
+        if self.backend is None and e.kind == "wayland" and e.session == "Wayland native" and weston is not None and e.keys == "vnc":
+            self.backend = window_probes.WestonBackend(weston, dict(os.environ))
         gnome = next((p for p, _ in self.probes if p.name == "gnome"), None)
         if self.backend is None and gnome is not None: self.backend = window_probes.GnomeBackend(gnome)
         if e.session == "XWayland" and self.backend is not None and e.kind != "stages":
@@ -218,6 +224,21 @@ class Session:
         for c in self.env.start:
             self._popen(c.format(w=self.w, h=self.h), "wm.log")
 
+    def _connect_vnc_seat(self):
+        """weston's VNC backend makes a seat for each VNC client and removes it when the client leaves. weston-desktop-shell then fails
+        on the vanished wl_seat global and weston quits (#53). So the one injector connects here, before the game starts, and stays
+        connected for the whole session; nothing else connects."""
+        fakeinput.select("vnc")
+        try: fakeinput.send("ping")
+        except (OSError, RuntimeError) as ex: raise SessionError("%s: cannot connect to weston's VNC backend: %s (wm.log: %s)" % (self.env.name, ex, self._tail("wm.log")))
+
+    def _weston_keyboard_log(self):
+        """weston's protocol log, kept to its wl_keyboard enter and leave lines: the only record of which window has the keyboard (the
+        scene graph has none). The weston probe reads it through UITEST_WESTON_KEYBOARD_LOG (#53)."""
+        path = os.path.join(self.log_dir, "weston-keyboard.log")
+        self._popen("weston-debug proto | grep --line-buffered -E 'wl_keyboard@[0-9]+\\.(enter|leave)\\('", "weston-keyboard.log")
+        os.environ["UITEST_WESTON_KEYBOARD_LOG"] = path
+
     def _make_probes(self):
         env = dict(os.environ); self.probes = []
         for name, fields in self.env.probe_specs:
@@ -241,7 +262,6 @@ class Session:
                 o = p.observe()
             if o is None: continue
             seen = True; res.merge(o, fields)
-        if self.env.focus_na: res.focused = None
         return res if seen else None
 
     def window_present(self, game):
@@ -258,25 +278,15 @@ class Session:
 
     def send_key(self, key, window=None):
         if self._injected(): return fakeinput.tap(key)
-        self._pointer_on_game()
         (self.backend or window_probes.XToolsBackend(dict(os.environ))).send_key(key, window)
 
     def key_down(self, key):
         if self._injected(): return fakeinput.key_down(key)
-        self._pointer_on_game()
         (self.backend or window_probes.XToolsBackend(dict(os.environ))).key_down(key)
 
     def key_up(self, key):
         if self._injected(): return fakeinput.key_up(key)
         (self.backend or window_probes.XToolsBackend(dict(os.environ))).key_up(key)
-
-    def _pointer_on_game(self):
-        """keys_follow_pointer (headless weston): no window manager gives the game keyboard focus, the X focus is PointerRoot and keys go
-        to the window under the pointer. The keys are still tested there; the pointer just goes to the middle of the game window first (the
-        title screen's ship, not a menu row). In run 1 nothing had put it there yet and the keys test failed (#47)."""
-        if not self.env.keys_follow_pointer or self.backend is None or not hasattr(self.backend, "abs_geom"): return
-        w = self.window_id(); g = self.backend.abs_geom(w) if w else None
-        if g: self.backend.mouse_move(w, g[2] // 2, g[3] // 2)
 
     # ---- mouse (XTEST through xdotool, or KWin fake-input where the keys need it)
     def mouse_ok(self):
