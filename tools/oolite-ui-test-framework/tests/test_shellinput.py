@@ -52,15 +52,17 @@ def test_bad_commands_say_what_is_accepted(line):
 def test_main_answers_ok_or_error_per_line_and_drops_the_devices():
     run, calls = fake_gdbus()
     out = io.StringIO()
-    assert si.main(stdin=io.StringIO("press 88\nbogus\nrelease 88\n"), stdout=out, run=run) == 0
+    slept = []
+    assert si.main(stdin=io.StringIO("press 88\nbogus\nrelease 88\n"), stdout=out, run=run, sleep=slept.append) == 0
     assert out.getvalue().splitlines()[0] == "ok" and out.getvalue().splitlines()[1].startswith("error: ") and out.getvalue().splitlines()[2] == "ok"
-    assert len(calls) == 3 and si.DROP in calls[-1][-1]   # two commands, then the devices are dropped
+    # the devices are made first and given time to settle (the first key was lost otherwise), then two commands, then dropped
+    assert len(calls) == 4 and calls[0][-1].startswith(si.DEVICES) and slept == [si.SETTLE] and si.DROP in calls[-1][-1]
 
 
 def test_a_javascript_error_is_reported_not_ok():
     run, _ = fake_gdbus(reply="(false, 'TypeError: x is undefined')")
     out = io.StringIO()
-    si.main(stdin=io.StringIO("press 88\n"), stdout=out, run=run)
+    si.main(stdin=io.StringIO("press 88\n"), stdout=out, run=run, sleep=lambda s: None)
     assert out.getvalue().startswith("error: ") and "threw" in out.getvalue()
 
 
