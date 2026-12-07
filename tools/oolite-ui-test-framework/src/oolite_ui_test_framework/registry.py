@@ -1,5 +1,6 @@
 """Environment registry: environments.toml -> Environment objects. One table per window manager / compositor."""
 import os
+import re
 import tomllib
 from dataclasses import dataclass, field
 
@@ -42,6 +43,7 @@ class Environment:
     distro: str = ""               # the host distribution, when an image exists to test one (Fedora, Ubuntu): shown in report rows (#74)
     cell: list = field(default_factory=list)   # kind stages: [distro folder, desktop, session] in stages/, e.g. ["ubuntu-26.04", "gnome", "wayland"]
     game: str = ""                 # kind stages: native (SDL picks the video driver) | x11 (SDL_VIDEODRIVER=x11)
+    variant: str = ""              # kind stages: a variant of the distro's image, its Dockerfile's VARIANT build argument, e.g. noplugins (#98)
     os_name: str = field(default="", init=False)   # set by parse(): distro if given, else the image's os ("Debian 12"); the desktop matrix's OS column
 
     @property
@@ -83,7 +85,10 @@ def parse(data):
             if not (isinstance(c, list) and len(c) == 3 and all(isinstance(x, str) and x for x in c)):
                 raise RegistryError("env.%s: kind stages needs cell = [distro, desktop, session], e.g. [\"ubuntu-26.04\", \"gnome\", \"wayland\"]" % name)
             if e.get("game") not in ("native", "x11"): raise RegistryError("env.%s: kind stages needs game = \"native\" or \"x11\"" % name)
+            if not re.fullmatch(r"[a-z0-9]*", e.get("variant", "")):
+                raise RegistryError("env.%s: variant must be lower-case letters and digits (it becomes part of the image tag), e.g. \"noplugins\"" % name)
             e = dict(e, image="")
+        elif "variant" in e: raise RegistryError("env.%s: variant is for kind stages only (a variant of a stages distro image)" % name)
         elif e["image"] not in images: raise RegistryError("env.%s: unknown image '%s'" % (name, e["image"]))
         if e["kind"] not in ("host", "stages") and not e.get("start"): raise RegistryError("env.%s: needs a start command" % name)
         known = {n for n, f in Environment.__dataclass_fields__.items() if f.init}

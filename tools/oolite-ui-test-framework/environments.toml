@@ -271,7 +271,8 @@ probes = ["kwin", "sway", "ask"]
 # ---------------------------------------------------------------- stages (#80): the desktop from stages/, observed through observe.sh
 # kind stages: `stage.sh start` starts the desktop in the image built from stages/distros/<distro>/Dockerfile; the game is started by
 # the framework as for every other environment. cell = [distro, desktop, session] (folders in stages/), game = native | x11.
-# RESULT lines add distro= desktop= session= game=. Keys and clicks: uitest-shellinput, through GNOME Shell (#45).
+# variant = a variant of the distro's image (its Dockerfile's VARIANT build argument; image oolite-stages-<distro>-<variant>), e.g.
+# noplugins (#98). RESULT lines add distro= desktop= session= game= (and variant=). Keys and clicks: uitest-shellinput, through GNOME Shell (#45).
 [env.gnome-wayland-native]
 family = "gnome"
 session = "Wayland native"
@@ -281,6 +282,19 @@ game = "native"
 probes = ["gnome"]
 version_cmd = "gnome-shell --version"
 distro = "Ubuntu 26.04"
+keys = "shell"
+
+# The same native GNOME session on an image without libdecor's plugins (#98): our AppImage must not depend on the host having them.
+[env.gnome-wayland-native-noplugins]
+family = "gnome"
+session = "Wayland native"
+kind = "stages"
+cell = ["ubuntu-26.04", "gnome", "wayland"]
+variant = "noplugins"
+game = "native"
+probes = ["gnome"]
+version_cmd = "gnome-shell --version"
+distro = "Ubuntu 26.04, no libdecor plugins"
 keys = "shell"
 
 [env.gnome-wayland-x11]

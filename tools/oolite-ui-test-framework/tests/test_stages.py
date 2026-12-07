@@ -648,7 +648,7 @@ def test_main_reports_docker_missing(tree, tmp_path, monkeypatch, capsys):
 
 def test_main_stops_when_the_image_cannot_be_built(tree, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(stages, "_docker_state", lambda: (True, ""))
-    monkeypatch.setattr(stages, "ensure_image", lambda d: False)
+    monkeypatch.setattr(stages, "ensure_image", lambda d, **kw: False)
     rc, err = run_main(["run", "ubuntu-26.04", "gnome", "wayland", "--build", "x:" + make_app(tmp_path)], capsys)
     assert rc == 2 and "image build failed" in err and "stages/distros/ubuntu-26.04/" in err
 
@@ -695,3 +695,25 @@ def test_failed_checks_name_the_mode_check_and_count():
              result(run=4, titlebar=0).format()]
     assert stages.failed_checks(lines, ["native"], 4) == ["native: game window has a title bar: 3/4 (FAIL)",
                                                           "native: splash has no title bar: 2/4 (FAIL)"]
+
+
+def test_a_variant_is_its_own_image_built_from_the_same_dockerfile(monkeypatch):
+    """#98: noplugins = the Ubuntu image without libdecor's plugins: tag oolite-stages-<distro>-<variant>, build argument VARIANT."""
+    assert stages.image_tag("ubuntu-26.04") == "oolite-stages-ubuntu-26.04"
+    assert stages.image_tag("ubuntu-26.04", "noplugins") == "oolite-stages-ubuntu-26.04-noplugins"
+    calls = []
+    def run(cmd, **kw):
+        calls.append(cmd)
+        return type("R", (), {"returncode": 1 if cmd[:3] == ["docker", "image", "inspect"] else 0, "stdout": ""})()
+    monkeypatch.setattr(stages.subprocess, "run", run)
+    assert stages.ensure_image("ubuntu-26.04", say=lambda m: None, variant="noplugins")
+    build = calls[-1]
+    assert build[build.index("-t") + 1] == "oolite-stages-ubuntu-26.04-noplugins" and "VARIANT=noplugins" in build
+    assert "variant=noplugins" not in " ".join(build)   # the build argument, not a label
+    assert "noplugins" in open(os.path.join(stages.STAGES, "distros", "ubuntu-26.04", "Dockerfile")).read()
+
+
+def test_the_variant_option_takes_a_safe_name(capsys):
+    a = stages.parser().parse_args(["run", "ubuntu-26.04", "gnome", "wayland", "--build", "x:y", "--variant", "noplugins"])
+    assert a.variant == "noplugins"
+    with pytest.raises(SystemExit): stages.parser().parse_args(["run", "ubuntu-26.04", "gnome", "wayland", "--build", "x:y", "--variant", "../x"])

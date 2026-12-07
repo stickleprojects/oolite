@@ -86,7 +86,7 @@ def pytest_configure(config):
 
 def cell_fields(env):
     """The RESULT fields of a kind stages environment: which distro, desktop, session and game mode it is (#80 plan, option B)."""
-    return {"distro": env.cell[0], "desktop": env.cell[1], "session": env.cell[2], "game": env.game}
+    return {"distro": env.cell[0], "desktop": env.cell[1], "session": env.cell[2], "game": env.game, **({"variant": env.variant} if env.variant else {})}
 
 
 def _env(config):

@@ -169,3 +169,16 @@ def test_docker_command_runs_pytest_as_player_and_copies_the_output(tmp_path):
 def test_result_lines_name_the_cell():
     e = registry.load()[0]["gnome-wayland-native"]
     assert plugin.cell_fields(e) == {"distro": "ubuntu-26.04", "desktop": "gnome", "session": "wayland", "game": "native"}
+
+
+def test_the_noplugins_environment_is_the_same_gnome_on_the_image_without_libdecor_plugins():
+    """#98: its rows say which image they came from (the distro shown in the report) and its RESULT lines carry variant=."""
+    envs, _ = registry.load()
+    e, base = envs["gnome-wayland-native-noplugins"], envs["gnome-wayland-native"]
+    assert (e.cell, e.game, e.keys, e.variant) == (base.cell, base.game, base.keys, "noplugins")
+    assert e.os_name == "Ubuntu 26.04, no libdecor plugins"
+    assert plugin.cell_fields(e)["variant"] == "noplugins" and "variant" not in plugin.cell_fields(base)
+    with pytest.raises(registry.RegistryError, match="variant must be"):
+        registry.parse({"images": {}, "env": {"x": dict(family="gnome", session="Wayland native", kind="stages", cell=["u", "g", "w"], game="native", variant="No Plugins")}})
+    with pytest.raises(registry.RegistryError, match="kind stages only"):
+        registry.parse({"images": {"arch": {"os": "Arch"}}, "env": {"x": dict(family="f", session="X11", kind="x11", image="arch", start=["f"], variant="noplugins")}})

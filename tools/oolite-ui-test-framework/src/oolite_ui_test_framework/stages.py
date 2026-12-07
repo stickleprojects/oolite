@@ -105,10 +105,17 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--game", type=game_modes, default=list(GameMode), metavar="MODES", help="run: game modes, comma-separated (native, x11)")
     p.add_argument("--runs", type=positive_int, default=3, help="run: runs per game mode (at least 1)")
     p.add_argument("--out", help="run: output folder (default results/stages-<date>-<label>)")
+    p.add_argument("--variant", default="", type=variant_arg, help="a variant of the distro's image, e.g. noplugins (no libdecor plugins, #98)")
     return p
 
 
 # ---- validation: everything here runs before Docker is started, and raises StagesError with the fix
+
+def variant_arg(value: str) -> str:
+    if not re.fullmatch(r"[a-z0-9]*", value):
+        raise argparse.ArgumentTypeError("variant '%s' must be lower-case letters and digits, e.g. noplugins" % value)
+    return value
+
 
 def distros(root: Optional[str] = None) -> list[str]:
     """The distros that can be built: a folder in distros/ with a non-empty Dockerfile."""
@@ -209,8 +216,9 @@ def validate(a: argparse.Namespace) -> tuple[str, str]:
 
 # ---- docker
 
-def image_tag(distro: str) -> str:
-    return "oolite-stages-" + distro
+def image_tag(distro: str, variant: str = "") -> str:
+    """oolite-stages-<distro>, or oolite-stages-<distro>-<variant> for a variant of its image (#98)."""
+    return "oolite-stages-" + distro + ("-" + variant if variant else "")
 
 
 def dockerfile_hash(path: str) -> str:
@@ -218,19 +226,20 @@ def dockerfile_hash(path: str) -> str:
     return _image_hash(os.path.relpath(path, hostrun.PKG), root=hostrun.PKG, with_docker_dir=False)
 
 
-def ensure_image(distro: str, say: Callable[[str], None] = print) -> bool:
-    """Build oolite-stages-<distro> unless an image labelled with the current Dockerfile hash exists. True if it is usable."""
+def ensure_image(distro: str, say: Callable[[str], None] = print, variant: str = "") -> bool:
+    """Build oolite-stages-<distro>[-<variant>] unless an image labelled with the current Dockerfile hash exists. True if it is usable.
+    A variant is the same Dockerfile with the build argument VARIANT set; its first layers come from Docker's cache (#98)."""
     try:
         check_distro(distro)
     except StagesError as e:
         print("uitest stages: " + str(e), file=sys.stderr)
         return False
     folder = os.path.join(STAGES, "distros", distro)
-    want = dockerfile_hash(os.path.join(folder, "Dockerfile")); tag = image_tag(distro)
+    want = dockerfile_hash(os.path.join(folder, "Dockerfile")); tag = image_tag(distro, variant)
     r = subprocess.run(["docker", "image", "inspect", "-f", '{{index .Config.Labels "uitest.hash"}}', tag], capture_output=True, text=True)
     if r.returncode == 0 and r.stdout.strip() == want: return True
     say("Building Docker image %s (about 5 GB; 10-20 min the first time)" % tag)
-    return subprocess.run(["docker", "build", "--label", "uitest.hash=" + want, "-t", tag, folder]).returncode == 0
+    return subprocess.run(["docker", "build", "--label", "uitest.hash=" + want, "--build-arg", "VARIANT=" + variant, "-t", tag, folder]).returncode == 0
 
 
 def docker_cmd(a: argparse.Namespace, app: str, outdir: str, interactive: bool) -> list[str]:
@@ -238,7 +247,7 @@ def docker_cmd(a: argparse.Namespace, app: str, outdir: str, interactive: bool) 
     cmd = ["docker", "run", "--rm", "--init"] + (["-it"] if interactive else [])
     cmd += ["-v", "%s:/stages:ro" % STAGES, "-v", "%s:/app/oolite.AppImage:ro" % app, "-v", "%s:/out" % outdir,
             "-e", "UITEST_DISTRO=" + a.distro, "-e", "UITEST_DESKTOP=" + a.desktop, "-e", "UITEST_SESSION=" + a.session.value,
-            image_tag(a.distro)]
+            image_tag(a.distro, getattr(a, "variant", ""))]
     return cmd
 
 
@@ -253,7 +262,7 @@ def main(argv: Sequence[str]) -> int:
     except StagesError as e:
         print("uitest stages: " + str(e), file=sys.stderr)
         return 2
-    if not ensure_image(a.distro):
+    if not ensure_image(a.distro, variant=getattr(a, "variant", "")):
         print("uitest stages: image build failed (the Docker output is above): fix the Dockerfile in stages/distros/%s/ and run this again" % a.distro, file=sys.stderr)
         return 2
     app = os.path.realpath(path)
