@@ -51,7 +51,20 @@ def test_validation_errors(patch, msg):
 
 def test_missing_required_key():
     with pytest.raises(registry.RegistryError, match="missing 'family'"):
-        registry.parse({"images": {"arch": {}}, "env": {"x": {"session": "X11", "image": "arch", "kind": "x11"}}})
+        registry.parse({"images": {"arch": {"os": "Arch"}}, "env": {"x": {"session": "X11", "image": "arch", "kind": "x11"}}})
+
+
+def test_every_environment_has_an_os_from_its_distro_or_its_image():
+    """The desktop matrix's OS column (#102): the stages environments name their distro, the rest take the image's os."""
+    envs, _ = registry.load(TOML)
+    assert all(e.os_name for e in envs.values())
+    assert (envs["kwin"].os_name, envs["openbox-fedora"].os_name, envs["sway-native"].os_name, envs["gnome-wayland-native"].os_name) == (
+        "Debian 12", "Fedora 44", "Arch", "Ubuntu 26.04")
+    with pytest.raises(registry.RegistryError, match="images.arch: missing 'os'"):
+        registry.parse({"images": {"arch": {"dockerfile": "d"}}, "env": {}})
+    with pytest.raises(registry.RegistryError, match="unknown key"):   # set by parse, never by an [env] table
+        registry.parse({"images": {"arch": {"os": "Arch"}}, "env": {"x": {"family": "f", "session": "X11", "image": "arch", "kind": "x11",
+                                                                          "start": ["f"], "os_name": "Mars"}}})
 
 
 def test_mouse_is_not_available_where_keys_need_fake_input():

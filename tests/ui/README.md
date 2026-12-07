@@ -68,8 +68,12 @@ Wayland (X11 key events never reach the game there). This is chosen automaticall
 
 Everything is in `tools/oolite-ui-test-framework/results/`:
 
-- `<name>.md`: the report. Purpose and builds first, then the headline, then **What ran where**: a grid of environment x test
-  (`3/3` passed, `1/3 ✗` failed, `–` not run) with the reason for every test that did not run, then the verdicts and counts.
+- `<name>.md`: the report. Purpose and builds first, then the headline, what a pass covers (the tests and windows measured), then the
+  **desktop matrix**: one row per desktop (OS, window manager, session), one column per check, `3/3 ✅` every run passed, `2/3 ❌`
+  at least one failed, ➖ not applicable, ❓ not measurable, with a numbered note for each known issue. Then **What ran where**, a grid
+  of environment x test (`3/3 (PASS)`, `1/3 (FAIL)`: runs passed / runs, `–` not run) with the reason for every test that did not
+  run, then the verdicts and counts. What the tests cover overall is in
+  [docs/coverage.md](../../tools/oolite-ui-test-framework/docs/coverage.md).
 - `<name>.raw`: one line per run and per test (`grep "outcome=failed" <name>.raw` lists failures with their reason).
 - `<name>.logs/`: the game's own log for every launch. Key presses are logged, so you can see whether a key reached the game.
 - `<name>.shots/`: screenshots, where the run takes them.

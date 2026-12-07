@@ -18,6 +18,8 @@ pinned Docker images. `uitest` is plain stdlib Python, so it can later be hooked
 | `run_unattended.sh` | the full comparison, unattended: every environment x screen x build, resumable (see [Unattended runs](#unattended-runs-run_unattendedsh)) |
 | [`LESSONS.md`](LESSONS.md) | what we learnt making the tests reliable: each environment quirk, its cause and fix (read before "fixing" something odd; add to it) |
 | `environments.toml` | the test environments: one `[env.<name>]` table per window manager or compositor |
+| `known_issues.toml` | the known issues the desktop matrix marks with a numbered note: environment, check, issue link and note (#102) |
+| [`docs/coverage.md`](docs/coverage.md) | **what the tests cover**: the desktop matrix of what was tested where, the windows, builds and OSes, and the issue for each gap (#99) |
 | [`stages/`](stages/README.md) | the steps of a run (start the desktop, launch, observe, collect, tidy up) as scripts you can run by hand in a container: `uitest stages shell` / `uitest stages run` (#80; Ubuntu 26.04 GNOME Wayland so far) |
 | `docker/` | one Dockerfile per family of environments (see its README) |
 | `src/oolite_ui_test_framework/` | the framework itself (see its README) |
@@ -44,6 +46,7 @@ Three layers, each usable on its own:
         ./uitest.py compare --control results/base --candidate results/fix   # ... compared afterwards (results/compare-<date>-fix.md)
         ./uitest.py base:/path/Base.AppImage fix:/path/Fix.AppImage        # shorthand: run each build, then compare; the first is the control
         ./uitest.py --list                                                  # the environments
+        ./uitest.py coverage results/<full run>.raw                         # what was tested where, into docs/coverage.md
 
 Each build is `label:path`. Every run needs `--desc`; it is left out of the examples on this page. The shorthand with several builds
 writes `results/<name>-<label>.*` per build and the comparison as `results/<name>.*`. `uitest compare` takes `--candidate` more than
@@ -132,14 +135,16 @@ one result set per build (`<OUT>/<label>.raw` and `.md`) and the comparison (`<O
 
 | File | Contents |
 |---|---|
-| `<name>.md` | the report: Purpose, Builds, headline, **What a pass covers** (the tests measured, where, and what no test covers: a PASS means only that), **What ran where** (environment x test grid: passed / measured runs, `–` = not run, then each skip reason and where it applied), **What cannot be tested where** (each test an environment cannot measure, with the reason, built from the run's skips so fixed limits drop off), verdicts, counts per environment, live-desktop table |
+| `<name>.md` | the report: Purpose, Builds, headline, **What a pass covers** (the tests and windows measured, where, and what no test covers: a PASS means only that), **Desktop matrix** (one row per desktop, OS / window manager / session, one column per check: `3/3 ✅` every run passed, `2/3 ❌` at least one failed, ➖ not applicable, ❓ not measurable, with numbered notes from `known_issues.toml`), **What ran where** (environment x test grid: runs passed / measured, `3/3 (PASS)`, `–` = not run, then each skip reason and where it applied), **What cannot be tested where** (each test an environment cannot measure, with the reason, built from the run's skips so fixed limits drop off), verdicts, counts per environment, live-desktop table |
 | `<name>.raw` | one RESULT line per run (with `start`, a UTC timestamp, and `startup_secs`), one TEST line per test (outcome, `start`, `secs` over setup + call + teardown, reason), plus WMVER / HOSTENV / SKIP lines |
 | `<name>-env.txt` | the machine and tool versions |
 | `<name>.parts/` | raw output and JUnit XML per container |
 | `<name>.logs/` | the game's `Latest.log` for every launch (key presses are logged) |
 | `<name>.shots/` | screenshots |
 
-The console ends with `Result: N passed, M failed` (one build) or the number of REGRESSED cells (comparison), then `PASS` or `FAIL`.
+The console prints the desktop matrix in plain text (`3/3 (PASS)`, `0/3 (FAIL)`, `N/A`, `N/M`), then ends with `Result: N passed, M failed`
+(one build) or the number of REGRESSED cells (comparison), then `PASS` or `FAIL`. Every pass count, in the console, the report and the
+stages summary, is written one way: runs passed / runs, then the verdict, `3/3 (PASS)` or `0/3 (FAIL)` (#102).
 A skipped test always says which of three kinds of skip it is. None of them is a failure, and they mean different things:
 
 | Verdict | Meaning | Example |
@@ -236,6 +241,12 @@ The plugin writes the raw file (RESULT, TEST, WMVER, HARD lines) and a pass-rate
 - When in doubt, use `fresh_game`.
 - Tests run one at a time on purpose: one display and one window manager per container, and focus and timing are global. pytest-xdist
   with more than one worker is refused.
+
+### New scripts must be committed executable
+
+A file that starts with `#!` is run directly, so git must record it as `100755`. On a checkout with `core.fileMode=false` (any NTFS
+checkout) `chmod +x` does not reach git: use `git update-index --chmod=+x FILE` before committing. CI checks git's recorded modes
+(`python3 -m oolite_ui_test_framework.git_modes`, #100) and `tests/test_script_modes.py` checks the disk.
 
 ## How it works
 
