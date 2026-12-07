@@ -1,0 +1,159 @@
+Weston scene graph at 269403.353122224:
+
+Output 0 (headless):
+	position: (0, 0) -> (1920, 1080)
+	mode: 1920x1080@60.000Hz
+	scale: 1
+	repaint status: no repaint
+	Head 0 (headless): connected
+
+Layer 0 (pos 0xffffffff):
+	[no views]
+
+Layer 1 (pos 0xfffffffe):
+	[no views]
+
+Layer 2 (pos 0xdfffffff):
+	[no views]
+
+Layer 3 (pos 0xb0000000):
+	[no views]
+
+Layer 4 (pos 0x80000000):
+	View 0 (role (null), PID 9, surface ID 16, panel for output headless, 0x5c774b6ba210):
+		position: (0, 0) -> (1920, 32)
+		[not opaque]
+		paint nodes:
+			paint node 0x5c774b6bac30:
+				output: 0 (headless) (primary)
+				Buffer to output transform: normal
+
+		SHM buffer
+			[buffer has been released to client]
+			format: 0x34325241 ARGB8888
+			modifier: LINEAR (0x0)
+			width: 1920, height: 32
+		Commit frame rate: 0.00, Painted frame rate: 0.00 (sampled interval: 1sec)
+
+Layer 5 (pos 0x50000000):
+	View 0 (role xdg_toplevel, PID 56, surface ID 30, top-level window 'Oolite v1.93.1-264 by OoliteProject - 2026-12-03' of oolite, 0x5c774b6ad410):
+		position: (617, 219) -> (1897, 939)
+		[fully opaque]
+		paint nodes:
+			paint node 0x5c774b6c6e10:
+				output: 0 (headless) (primary)
+				Buffer to output transform: normal
+
+		SHM buffer
+			[buffer has been released to client]
+			format: 0x34325241 ARGB8888
+			modifier: LINEAR (0x0)
+			width: 1280, height: 720
+		Commit frame rate: 2.00, Painted frame rate: 2.00 (sampled interval: 1sec)
+	View 1 (role wl_subsurface, PID 56, surface ID 41, sub-surface, 0x5c774b6c1dc0):
+	[view is under parent view layer]
+		position: (617, 187) -> (1897, 219)
+		[not opaque]
+		paint nodes:
+			paint node 0x5c774b6c7630:
+				output: 0 (headless) (primary)
+				Buffer to output transform: normal
+
+		SHM buffer
+			[buffer has been released to client]
+			format: 0x34325241 ARGB8888
+			modifier: LINEAR (0x0)
+			width: 1280, height: 32
+		Commit frame rate: 0.00, Painted frame rate: 0.00 (sampled interval: 1sec)
+	View 2 (role wl_subsurface, PID 56, surface ID 33, sub-surface, 0x5c774b6c5980):
+	[view is under parent view layer]
+		position: (601, 171) -> (1913, 955)
+		[not opaque]
+		paint nodes:
+			paint node 0x5c774b6c6c70:
+				output: 0 (headless) (primary)
+				Buffer to output transform: normal
+
+		SHM buffer
+			[buffer has been released to client]
+			format: 0x34325241 ARGB8888
+			modifier: LINEAR (0x0)
+			width: 1312, height: 784
+		Commit frame rate: 0.00, Painted frame rate: 0.00 (sampled interval: 1sec)
+	View 3 (role wl_subsurface, PID 56, surface ID 57, sub-surface, 0x5c774b6c27f0):
+	[view is under parent view layer]
+		position: (1897, 187) -> (1901, 939)
+		[not opaque]
+		paint nodes:
+			paint node 0x5c774b6c6fb0:
+				output: 0 (headless) (primary)
+				Buffer to output transform: normal
+
+		SHM buffer
+			[buffer has been released to client]
+			format: 0x34325241 ARGB8888
+			modifier: LINEAR (0x0)
+			width: 4, height: 752
+		Commit frame rate: 0.00, Painted frame rate: 0.00 (sampled interval: 1sec)
+	View 4 (role wl_subsurface, PID 56, surface ID 43, sub-surface, 0x5c774b6c3190):
+	[view is under parent view layer]
+		position: (613, 187) -> (617, 939)
+		[not opaque]
+		paint nodes:
+			paint node 0x5c774b6c7150:
+				output: 0 (headless) (primary)
+				Buffer to output transform: normal
+
+		SHM buffer
+			[buffer has been released to client]
+			format: 0x34325241 ARGB8888
+			modifier: LINEAR (0x0)
+			width: 4, height: 752
+		Commit frame rate: 0.00, Painted frame rate: 0.00 (sampled interval: 1sec)
+	View 5 (role wl_subsurface, PID 56, surface ID 49, sub-surface, 0x5c774b6c3bc0):
+	[view is under parent view layer]
+		position: (613, 939) -> (1901, 943)
+		[not opaque]
+		paint nodes:
+			paint node 0x5c774b6c72f0:
+				output: 0 (headless) (primary)
+				Buffer to output transform: normal
+
+		SHM buffer
+			[buffer has been released to client]
+			format: 0x34325241 ARGB8888
+			modifier: LINEAR (0x0)
+			width: 1288, height: 4
+		Commit frame rate: 0.00, Painted frame rate: 0.00 (sampled interval: 1sec)
+	View 6 (role wl_subsurface, PID 56, surface ID 45, sub-surface, 0x5c774b6c45f0):
+	[view is under parent view layer]
+		position: (613, 183) -> (1901, 187)
+		[not opaque]
+		paint nodes:
+			paint node 0x5c774b6c7490:
+				output: 0 (headless) (primary)
+				Buffer to output transform: normal
+
+		SHM buffer
+			[buffer has been released to client]
+			format: 0x34325241 ARGB8888
+			modifier: LINEAR (0x0)
+			width: 1288, height: 4
+		Commit frame rate: 0.00, Painted frame rate: 0.00 (sampled interval: 1sec)
+
+Layer 6 (pos 0x2):
+	View 0 (role (null), PID 9, surface ID 17, background for output headless, 0x5c774b6ba7c0):
+		position: (0, 0) -> (1920, 1080)
+		[fully opaque]
+		paint nodes:
+			paint node 0x5c774b6badd0:
+				output: 0 (headless) (primary)
+				Buffer to output transform: normal
+
+		SHM buffer
+			[buffer has been released to client]
+			format: 0x34325241 ARGB8888
+			modifier: LINEAR (0x0)
+			width: 1920, height: 1080
+		Commit frame rate: 0.00, Painted frame rate: 0.00 (sampled interval: 1sec)
+

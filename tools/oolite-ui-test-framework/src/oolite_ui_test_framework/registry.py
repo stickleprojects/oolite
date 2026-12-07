@@ -6,8 +6,8 @@ from dataclasses import dataclass, field
 DEFAULT_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "environments.toml")
 SESSIONS = ("X11", "XWayland", "Wayland native", "live desktop")
 KINDS = ("x11", "wayland", "host", "stages")
-PROBES = ("x11", "kwin", "sway", "gnome", "ask", "none")
-WINDOW_PROBES = ("x11", "kwin", "sway", "gnome")   # probes that see the window's size and full-screen state, which F12 is judged by
+PROBES = ("x11", "kwin", "sway", "gnome", "weston", "ask", "none")
+WINDOW_PROBES = ("x11", "kwin", "sway", "gnome", "weston")   # probes that see the window's size (weston: not its full-screen state), which F12 is judged by
 
 
 class RegistryError(ValueError):

@@ -184,6 +184,6 @@ A new distro: make `distros/<distro>/Dockerfile` with that distro's standard des
 `combos/<distro>+<desktop>/<session>/start.sh`.
 
 An empty folder is not a distro. `uitest stages run ubuntu-23 gnome wayland ...` with an empty `distros/ubuntu-23/` stops before Docker with
-`stages/distros/ubuntu-23 has no Dockerfile: add one (see stages/README.md, Add a distro) or use one of: ubuntu-26.04`.
+`stages/distros/ubuntu-23 has no Dockerfile: add one (see stages/README.md, Add a distro) or use one of: arch, ubuntu-26.04`.
 An empty Dockerfile, or one with no `FROM` line, is rejected the same way. A desktop folder without `start.sh` and `observe.sh` is not a
 desktop: the error names the missing stage and lists the desktop and session pairs that work.

@@ -199,15 +199,19 @@ version_cmd = "mutter --version"
 version_re = "[0-9][0-9.]+"
 probes = ["x11"]
 [env.mutter-native]
+# GNOME Shell on Arch (stages/distros/arch), not bare mutter: bare mutter has no way to list windows, so nothing could be observed here.
+# GNOME Shell runs on the same mutter and adds org.gnome.Shell.Eval, which the gnome probe reads (#45). The game is a native Wayland
+# client. Keys and clicks still need #80 step 2b. mutter-xwayland stays on bare mutter: there the X11 tools observe the game and
+# XTEST sends its keys.
 family = "mutter"
 session = "Wayland native"
-image = "wayland"
-kind = "wayland"
-start = ["mutter --headless --wayland --virtual-monitor {w}x{h} --wayland-display wl0"]
-version_cmd = "mutter --version"
-version_re = "[0-9][0-9.]+"
-probes = ["none"]
-keys_na = true   # native Wayland: no X server to inject into (XTEST) and no fake-input protocol, so keys and clicks cannot reach the game (#44, #53)
+kind = "stages"
+cell = ["arch", "gnome", "wayland"]
+game = "native"
+probes = ["gnome"]
+version_cmd = "gnome-shell --version"
+distro = "Arch"
+keys_na = true   # native Wayland on GNOME: no input path yet (#80 step 2b)
 
 [env.weston-xwayland]
 family = "weston"
@@ -225,10 +229,10 @@ family = "weston"
 session = "Wayland native"
 image = "wayland"
 kind = "wayland"
-start = ["weston --backend=headless --idle-time=0 --width={w} --height={h} --socket=wl0"]   # no idle timeout: injected input goes to XWayland, not weston, so after 300 s weston idled and new windows opened at (0,0) (#47)
+start = ["weston --backend=headless --idle-time=0 --width={w} --height={h} --socket=wl0 --debug"]   # --debug: the scene-graph scope the weston probe reads (#45). No idle timeout: injected input goes to XWayland, not weston, so after 300 s weston idled and new windows opened at (0,0) (#47)
 version_cmd = "weston --version"
 version_re = "[0-9][0-9.]+"
-probes = ["none"]
+probes = ["weston"]   # weston-debug scene-graph: window, title bar, position; no focus (#45)
 
 # ---------------------------------------------------------------- the live desktop (host mode; see README)
 keys_na = true   # native Wayland: no X server to inject into (XTEST) and no fake-input protocol, so keys and clicks cannot reach the game (#44, #53)
