@@ -139,7 +139,7 @@ one result set per build (`<OUT>/<label>.raw` and `.md`) and the comparison (`<O
 | File | Contents |
 |---|---|
 | `<name>.md` | the report: Purpose, Builds, headline, **What a pass covers** (the tests and windows measured, where, and what no test covers: a PASS means only that), **Desktop matrix** (one row per desktop, OS / window manager / session, one column per matrix column the run has results for, from the tests' `ui` markers: `3/3 ✅` every run passed, `2/3 ❌` at least one failed, ➖ not applicable, ❓ not measurable, with numbered notes from `known_issues.toml`; a failing column with several tests gets a note naming the test that failed), **What ran where** (environment x test grid: runs passed / measured, `3/3 (PASS)`, `–` = not run, then each skip reason and where it applied), **What cannot be tested where** (each test an environment cannot measure, with the reason, built from the run's skips so fixed limits drop off), **Window decorations loaded** (per environment: the libdecor plugin the game mapped, bundled or from the host, and whether a host GTK library came in, read from `/proc/<pid>/maps` once the window is up, #98; RESULT `decor_plugin=` `host_gtk=`), verdicts, counts per environment, live-desktop table |
-| `<name>.raw` | one RESULT line per run (with `start`, a UTC timestamp, and `startup_secs`), one TEST line per test (`column` and `window` from its ui marker and its checks, outcome, `start`, `secs` over setup + call + teardown, reason), plus WMVER / HOSTENV / SKIP lines |
+| `<name>.raw` | one RESULT line per run (with `start`, a UTC timestamp, and `startup_secs`), one TEST line per test (its `screen` size, `column` and `window` from its ui marker and its checks, outcome, `start`, `secs` over setup + call + teardown, reason), plus WMVER / HOSTENV / SKIP lines |
 | `<name>-env.txt` | the machine and tool versions |
 | `<name>.parts/` | raw output and JUnit XML per container |
 | `<name>.logs/` | the game's `Latest.log` for every launch (key presses are logged) |
@@ -239,20 +239,19 @@ passed into the container: the headless KWin environments need `/dev/udmabuf`, a
 without one, [KDE 527906](https://bugs.kde.org/show_bug.cgi?id=527906)); if the host lacks it, the `render_device` precondition test
 fails and says how to load it. Native KWin screenshots go through KWin's ScreenShot2 D-Bus interface, cropped to the game window.
 
-**Add a window manager** (no test changes): add its package to the right Dockerfile, then a table such as
+### Adding an environment or screen size
 
-    [env.fvwm]
-    family = "fvwm"
-    session = "X11"
-    image = "arch"
-    kind = "x11"
-    start = ["fvwm"]
-    version_cmd = "fvwm --version"
-    probes = ["x11"]
+How much work it is depends on what you add. Each guide has a worked example.
 
-and run `./uitest.py mine:/path/Oolite.AppImage --env fvwm`. A compositor uses `kind = "wayland"`, a `start` command with `{w}`/`{h}`
-for the screen size, and optionally `files`, `env`, `ready_socket` and `probes = ["kwin:framed,focused", "x11"]`. The unit tests
-check that the file parses.
+| To add | Work | Guide |
+|---|---|---|
+| a screen size | none: a command-line option | [docs/adding/screen-size.md](docs/adding/screen-size.md) |
+| an X11 window manager | one package, one table in `environments.toml` | [docs/adding/x11-window-manager.md](docs/adding/x11-window-manager.md) |
+| a Linux distribution | one Dockerfile, two tables | [docs/adding/distro.md](docs/adding/distro.md) |
+| a Wayland compositor | configuration for XWayland; for native Wayland, usually a probe, a backend and a key injector (code) | [docs/adding/wayland-compositor.md](docs/adding/wayland-compositor.md) |
+| Windows or macOS | a new back end for the desktop, probe, input and screenshots | [docs/adding/other-os.md](docs/adding/other-os.md) (what it would take) |
+
+The guides share one list of terms: [docs/adding/terms.md](docs/adding/terms.md).
 
 ## Add a test
 

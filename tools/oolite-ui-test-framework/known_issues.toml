@@ -5,7 +5,7 @@
 # note (what goes wrong, and why if known). A cell gets the note only when it is not a pass, so a fixed issue stops showing by itself; remove its entry then.
 
 [[issue]]
-envs = ["gnome-wayland-native", "mutter-native"]
+envs = ["gnome-wayland-native", "gnome-wayland-native-noplugins", "mutter-native"]
 check = "SPLASH_NO_TITLE_BAR"
 link = "https://github.com/OoliteProject/oolite/issues/793"
 note = """Splash has a title bar on GNOME Wayland: the bundled libdecor-rs ignores the request to hide the splash window's frame. \
@@ -13,7 +13,7 @@ Proven: with libdecor-rs replaced by the C libdecor 0.2.5 it passes 3/3, but tha
 plugin, so it is not yet a fix the AppImage can ship (#98). Workaround: SDL_VIDEODRIVER=x11 (the XWayland row)."""
 
 [[issue]]
-envs = ["gnome-wayland-native", "mutter-native"]
+envs = ["gnome-wayland-native", "gnome-wayland-native-noplugins", "mutter-native"]
 check = ["F12", "F12_LARGER_THAN_SCREEN"]
 link = "https://github.com/OoliteProject/oolite/issues/793"
 note = """F12 does not return to a window on GNOME Wayland: on the second F12 mutter keeps the window full screen. The cause is \

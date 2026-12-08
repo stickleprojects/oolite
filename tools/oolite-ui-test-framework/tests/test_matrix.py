@@ -167,6 +167,18 @@ def test_the_report_prints_the_desktop_matrix_in_place_of_the_failure_counts(tmp
     assert "Desktop matrix. Key: 3/3 (PASS) = runs passed / runs measured" in out and "2/2 (PASS)" in out and "0/2 (FAIL)" in out
 
 
+def test_test_lines_with_and_without_a_screen_size_give_the_same_matrix(tmp_path):
+    """screen= on TEST lines is new: raw files written before it must still make the same report."""
+    report.set_registry(registry.load()[0])
+    mds = []
+    for name, raw_text in (("old", RAW), ("new", RAW.replace("build=b run=", "build=b screen=1920x1080 run="))):
+        raw = tmp_path / (name + ".raw")
+        raw.write_text("".join(raw_text % (n, n) for n in (1, 2)) + "WMVER wm=openbox version=3.6.1\n")
+        report.main([str(raw), str(tmp_path / (name + ".md")), "--control", "b", "--minruns", "2"])
+        md = (tmp_path / (name + ".md")).read_text(); mds.append(md[md.index("## Desktop matrix"):])
+    assert "| Arch | Openbox 3.6.1 | X11 | 2/2 ✅ | 0/2 ❌ |" in mds[1] and mds[0] == mds[1]
+
+
 def test_the_report_reads_columns_from_test_lines_and_can_show_every_column(tmp_path):
     raw = tmp_path / "r.raw"
     raw.write_text("".join("TEST wm=openbox build=b run=%d test=test_new_thing column=keys window=main outcome=%s start=NA secs=1 reason=%s\n"
