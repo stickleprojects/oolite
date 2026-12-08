@@ -1,5 +1,6 @@
 """hostrun (the `uitest` command): options, test selection, report names and exit codes. Docker is replaced by recorded RESULT lines
 (fake_cells) and monkeypatched helpers; files go to tmp_path. No Docker or game."""
+import os
 import re
 import subprocess
 
@@ -166,6 +167,36 @@ def test_tests_option_becomes_a_k_expression(tmp_path):
     assert "PARTIAL RUN" in r.read_purpose()
     r2 = hostrun.Runner(hostrun.build_parser().parse_args(["x:%s" % a, "--out", str(tmp_path)]), ("x", str(a)))
     assert "-k" not in r2.pytest_args("marco", "3840x1080", "p.raw", "/app/a")
+
+
+def test_columns_and_windows_pass_through_to_pytest_and_all_columns_to_the_report(tmp_path, monkeypatch):
+    a = app(tmp_path)
+    r = hostrun.Runner(hostrun.build_parser().parse_args(["x:%s" % a, "--columns", "F12,KEYS", "--windows", "splash", "--all-columns",
+                                                          "--out", str(tmp_path)]), ("x", str(a)))
+    c = r.pytest_args("marco", "3840x1080", "p.raw", "/app/a")
+    assert c[c.index("--ui-column") + 1] == "F12,KEYS" and c[c.index("--ui-window") + 1] == "splash"
+    got = []
+    monkeypatch.setattr(hostrun.report, "main", lambda argv: got.append(argv) or 0)
+    r.report()
+    assert "--all-columns" in got[0]
+    r2 = hostrun.Runner(hostrun.build_parser().parse_args(["x:%s" % a, "--out", str(tmp_path)]), ("x", str(a)))
+    assert "--ui-column" not in r2.pytest_args("marco", "3840x1080", "p.raw", "/app/a")
+
+
+def test_failed_tests_reads_old_and_new_test_lines(tmp_path):
+    raw = tmp_path / "r.raw"
+    raw.write_text("TEST wm=marco build=b run=1 test=test_a outcome=failed start=NA secs=1 reason=x\n"
+                   "TEST wm=kwin build=b run=1 test=test_b column=f12 window=main outcome=failed start=NA secs=1 reason=outcome=passed\n"
+                   "TEST wm=kwin build=b run=1 test=test_c column=f12 window=- outcome=passed start=NA secs=1 reason=outcome=failed\n")
+    assert hostrun.failed_tests(str(raw)) == ["test_a (marco)", "test_b (kwin)"]
+
+
+def test_uitest_tests_lists_the_game_tests_through_pytest(monkeypatch):
+    seen = []
+    rc = hostrun.list_tests(["--ui-column", "F12"], run=lambda cmd, env: seen.append((cmd, env)) or subprocess.CompletedProcess(cmd, 0))
+    cmd, env = seen[0]
+    assert rc == 0 and "--collect-only" in cmd and "--ui-list" in cmd and cmd[-2:] == ["--ui-column", "F12"] and hostrun.GAME_TESTS in cmd
+    assert env["PYTHONPATH"].startswith(os.path.join(hostrun.PKG, "src"))
 
 
 def single_set(tmp_path, monkeypatch, label, fails_frame, runs=10):

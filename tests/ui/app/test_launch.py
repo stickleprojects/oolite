@@ -3,7 +3,9 @@ import os
 
 import pytest
 
-pytestmark = pytest.mark.game
+from oolite_ui_test_framework.markers import Column, smoke
+
+pytestmark = [pytest.mark.game, smoke(Column.LAUNCH, window=[])]   # the matrix's "launch" column; no window measured
 
 
 @pytest.mark.once_per_build

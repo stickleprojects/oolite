@@ -13,7 +13,7 @@ import time
 
 import pytest
 
-from . import game_log, geometry, pass_fail, preconditions, raw_results, registry, scenarios, shared_launch, session as sessmod
+from . import game_log, geometry, markers, pass_fail, preconditions, raw_results, registry, scenarios, shared_launch, session as sessmod
 
 Case = collections.namedtuple("Case", "env label app run")
 
@@ -25,6 +25,7 @@ class State:
         self.raw = ""; self.left = collections.Counter()   # --ui-raw; tests still to finish per (env, build, run)
         self.written = set(); self.n_wmver = self.n_hard = self.n_warn = 0   # what is already in the raw file
         self.cell = {}   # kind stages: distro, desktop, session, game, added to every RESULT line (#80)
+        self.tags = {}   # (env, build, run, test) -> (column, windows) for its TEST line (#109)
 
 
 STATE = State()
@@ -49,6 +50,9 @@ def pytest_addoption(parser):
     g.addoption("--ui-logs", default="", help="keep each launch's game log (Latest.log) in this directory")
     g.addoption("--ui-helper", default="", help="host environments: the helper container that measures the host's X display (uitest starts it)")
     g.addoption("--ui-no-prompt", action="store_true", help="host environments: never ask the user; what only they could answer is not tested")
+    g.addoption("--ui-column", default="", help="run only the tests in these matrix columns, comma separated (e.g. F12,TITLE_BAR; see markers.Column)")
+    g.addoption("--ui-window", default="", help="run only the tests that declare one of these windows, comma separated (splash, main)")
+    g.addoption("--ui-list", action="store_true", help="print each test's column, windows and smoke flag, and where each was set (use with --collect-only)")
 
 
 def _game(cfg, case, s, what, oversize=False):
@@ -73,12 +77,15 @@ def pytest_configure(config):
     config.addinivalue_line("markers", "needs_window_probe: needs a probe that sees the window's full-screen state, X11, KWin, sway or GNOME (else NOT MEASURABLE)")
     config.addinivalue_line("markers", "saved_window_larger_than_screen: start the game (fresh_game) with a saved window size larger than the screen")
     config.addinivalue_line("markers", "once_per_build: run for run 1 only (environment / AppImage sanity checks)")
+    config.addinivalue_line("markers", "ui(column, window, smoke): the test's desktop-matrix column and window(s); use markers.ui_test() / smoke()")
+    config.addinivalue_line("markers", "smoke: part of the smoke test (set by markers.smoke(); select with -m smoke)")
     try: envs = registry.load(config.getoption("--ui-registry"))[0]
     except Exception: envs = {}
     for e in envs.values():
         for m in ("env_" + _slug(e.name), "family_" + _slug(e.family), "session_" + _slug(e.session)):
             config.addinivalue_line("markers", "%s: select with -m" % m)
     shared_launch.check_no_xdist(config)
+    ui_filters(config)   # a wrong column or window name stops the run before collection
     STATE.__init__(); STATE.screen = config.getoption("--ui-screen")
     e = envs.get(config.getoption("--ui-env") or "")
     if e is not None and e.kind == "stages": STATE.cell = cell_fields(e)
@@ -116,7 +123,65 @@ def build_label(cfg):
     return re.sub(r"\.AppImage$", "", name, flags=re.I) or "app"
 
 
+def _conftests(config):
+    """{folder: its conftest module} for the conftest.py files pytest has loaded."""
+    out = {}
+    for m in config.pluginmanager.get_plugins():
+        f = getattr(m, "__file__", None) or ""
+        if os.path.basename(f) == "conftest.py": out[os.path.dirname(os.path.abspath(f))] = m
+    return out
+
+
+def ui_levels(item, conftests, root):
+    """[(where, [ui marker kwargs])] for a test, closest first: function, classes, module, then each folder's conftest ui_defaults
+    from the test's own folder up to `root` (#109). pytest does not apply a pytestmark set in a conftest.py, hence ui_defaults."""
+    levels = [("function", markers.marks_of(getattr(item, "function", None)))]
+    levels += [("class " + n.name, markers.marks_of(n.obj)) for n in reversed(item.listchain()) if isinstance(n, pytest.Class)]
+    mod = getattr(item, "module", None)
+    levels.append(("module " + os.path.basename(getattr(mod, "__file__", "") or "?"), markers.marks_of(mod)))
+    d = os.path.dirname(os.path.abspath(str(item.path))); root = os.path.abspath(str(root))
+    while True:
+        c = conftests.get(d)
+        if c is not None and hasattr(c, "ui_defaults"):
+            rel = os.path.relpath(d, root)
+            levels.append(("folder %s/" % ("." if rel == "." else rel), markers.marks_in(c.ui_defaults)))
+        if d == root or os.path.dirname(d) == d or not d.startswith(root): break
+        d = os.path.dirname(d)
+    return levels
+
+
+def resolve_ui(config, items):
+    """Each test's column, windows and smoke flag (markers.UiInfo on item.ui). A wrong value stops the run with what to fix."""
+    conftests = _conftests(config); errors = []
+    for item in items:
+        try:
+            item.ui = markers.resolve(item.originalname, ui_levels(item, conftests, config.rootpath))
+        except markers.MarkerError as e:
+            errors.append("%s: %s" % (item.nodeid.split("[")[0], e)); continue
+        if item.ui.smoke: item.add_marker(pytest.mark.smoke)
+    if errors: raise pytest.UsageError("bad ui marker(s) (#109):\n  " + "\n  ".join(dict.fromkeys(errors)))
+
+
+def ui_filters(config):
+    """(columns, windows) from --ui-column / --ui-window; pytest.UsageError with the valid names on a wrong one."""
+    try:
+        return ({markers.parse_column(c) for c in config.getoption("--ui-column").split(",") if c.strip()},
+                {markers.parse_window(w) for w in config.getoption("--ui-window").split(",") if w.strip()})
+    except markers.MarkerError as e: raise pytest.UsageError("--ui-column / --ui-window: %s" % e)
+
+
+def select_ui(config, items):
+    """--ui-column / --ui-window: deselect the other tests. The window filter uses the declared windows (the measured ones are known only
+    after a run; enforce() keeps the two in step)."""
+    cols, wins = ui_filters(config)
+    if not cols and not wins: return
+    keep = lambda i: (not cols or i.ui.column in cols) and (not wins or wins & set(i.ui.windows))
+    drop = [i for i in items if not keep(i)]
+    if drop: config.hook.pytest_deselected(items=drop); items[:] = [i for i in items if keep(i)]
+
+
 def pytest_collection_modifyitems(config, items):
+    resolve_ui(config, items); select_ui(config, items)
     env = _env(config)
     drop = [i for i in items if i.get_closest_marker("once_per_build") and getattr(i, "callspec", None) and i.callspec.params.get("case") and i.callspec.params["case"].run > 1]
     if drop:
@@ -147,8 +212,24 @@ class SharedLaunchFirst:
         items.sort(key=lambda i: (_run(i), "launched_game" not in getattr(i, "fixturenames", ())))
 
 
+def ui_listing(items, root):
+    """--ui-list: one line per test (not per run) with its column, windows and smoke flag, and where each was set."""
+    seen, lines = set(), []
+    for i in sorted(items, key=lambda i: (i.location[0], i.location[1] or 0)):
+        ui = getattr(i, "ui", None); nid = i.nodeid.split("[")[0]
+        if ui is None or nid in seen: continue
+        seen.add(nid)
+        lines.append("%s\n    column %s (%s); window %s (%s); smoke %s (%s)" % (
+            nid, ui.column.name, ui.source["column"], ", ".join(w.name for w in ui.windows) or "none", ui.source["window"],
+            "yes" if ui.smoke else "no", ui.source["smoke"]))
+    return lines
+
+
 def pytest_collection_finish(session):
     """How many tests each run has, so its lines are written to the raw file as soon as its last test finishes (not at the end)."""
+    if session.config.getoption("--ui-list"):
+        tr = session.config.pluginmanager.get_plugin("terminalreporter")
+        for l in ui_listing(session.items, session.config.rootpath): (tr.write_line(l) if tr else print(l))
     STATE.raw = session.config.getoption("--ui-raw")
     for i in session.items:
         cs = getattr(i, "callspec", None); c = cs.params.get("case") if cs else None
@@ -388,6 +469,25 @@ def _reason(report):
 
 
 @pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_call(item):
+    """enforce() checks each result's window against the test's own (markers.current)."""
+    ui = getattr(item, "ui", None)
+    if ui is not None: ui.measured.clear()
+    markers.set_current(ui)
+    try: yield
+    finally: markers.set_current(None)
+
+
+def ui_tags(item):
+    """(column, windows) for a test's TEST line: the windows its checks measured, else (no tagged check ran, e.g. a plain assert) the
+    windows it declares."""
+    ui = getattr(item, "ui", None)
+    if ui is None: return markers.Column.UNCLASSIFIED.value, markers.Window.MAIN.value
+    got = tuple(w for w in markers.Window if w in ui.measured)
+    return ui.column.value, ui.window_text(got or None)
+
+
+@pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
     out = yield
     rep = out.get_result(); cs = getattr(item, "callspec", None)
@@ -398,6 +498,7 @@ def pytest_runtest_makereport(item, call):
     reason = _reason(rep)
     if call.excinfo is not None and isinstance(call.excinfo.value, preconditions.PreconditionFailed):
         reason = str(call.excinfo.value)
+    if rep.when in ("setup", "call"): STATE.tags[key + (name,)] = ui_tags(item)
     if rep.when == "call" or (rep.when == "setup" and rep.outcome == "skipped"):
         STATE.outcomes[key][name] = (rep.outcome, reason if rep.outcome != "passed" else "")
     elif rep.when == "setup" and rep.outcome == "failed" and reason.startswith("PRECONDITION"):
@@ -439,7 +540,8 @@ def _case_lines(key):
         lines.append(raw_results.format_result(pass_fail.apply_outcomes(rec, STATE.outcomes[key])))
     for test, (o, why) in sorted(STATE.outcomes.get(key, {}).items()):
         start, secs = STATE.timing.get(key + (test,), (None, None))
-        lines.append("TEST wm=%s build=%s run=%d test=%s outcome=%s start=%s secs=%s reason=%s" % (key[0], key[1], key[2], test, o,
+        col, win = STATE.tags.get(key + (test,), (markers.Column.UNCLASSIFIED.value, markers.Window.MAIN.value))
+        lines.append("TEST wm=%s build=%s run=%d test=%s column=%s window=%s outcome=%s start=%s secs=%s reason=%s" % (key[0], key[1], key[2], test, col, win, o,
                      raw_results.stamp(start) if start else "NA", "NA" if secs is None else round(secs, 1), why.replace("\n", " ")))
     return lines
 

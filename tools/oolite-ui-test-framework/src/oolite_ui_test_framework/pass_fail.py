@@ -1,8 +1,27 @@
 """Test-level outcomes from a launch record. Pure functions: (outcome, reason) with outcome 'passed' | 'failed' | 'skipped'.
 The game tests (the tests folder next to the framework) are one line each: they call one of these and enforce() the result with pytest."""
+import functools
+
 from . import geometry
+from .markers import Window
 
 PASSED, FAILED, SKIPPED = "passed", "failed", "skipped"
+
+
+class Result(tuple):
+    """(outcome, reason), plus .windows: the window(s) the check measured (#109). Compares and unpacks as the plain pair."""
+    def __new__(cls, pair, windows=()):
+        r = super().__new__(cls, pair); r.windows = tuple(windows); return r
+
+
+def measures(*windows):
+    """Declare the window(s) a check reads: its results carry them, and enforce() fails a test that does not declare them (#109)."""
+    def wrap(check):
+        check.windows = windows
+        @functools.wraps(check)
+        def run(*a, **kw): return Result(check(*a, **kw), windows)
+        return run
+    return wrap
 
 
 def _v(rec, k):
@@ -17,16 +36,19 @@ def _flag(rec, key, what):
     return (PASSED, "") if v == "1" else (FAILED, None)
 
 
+@measures(Window.MAIN)
 def check_frame(rec):
     o, why = _flag(rec, "frame", "the window frame")
     return (o, why if why is not None else "no frame: nothing is drawn around the game window (no title bar; under X11 its parent is the root window)")
 
 
+@measures(Window.MAIN)
 def check_focus(rec):
     o, why = _flag(rec, "focus", "keyboard focus")
     return (o, why if why is not None else "the game window is not the active window (no focus)")
 
 
+@measures(Window.MAIN)
 def check_window_centred(rec):
     if _v(rec, "exited") == "1": return FAILED, "the game window was gone (game exited)"
     c = _v(rec, "centred")
@@ -35,6 +57,7 @@ def check_window_centred(rec):
     return FAILED, "off centre by dx=%s dy=%s (tolerance %s px)" % (_v(rec, "dx"), _v(rec, "dy"), rec.get("tol", geometry.DEFAULT_TOL))
 
 
+@measures(Window.SPLASH)
 def check_splash_centred(rec):
     if _v(rec, "exited") == "1" and _v(rec, "splash_dx") is None: return FAILED, "the game window was gone (game exited)"
     c = _v(rec, "splash_centred")
@@ -43,6 +66,7 @@ def check_splash_centred(rec):
     return FAILED, "splash off centre by dx=%s dy=%s (tolerance %s px)" % (_v(rec, "splash_dx"), _v(rec, "splash_dy"), rec.get("tol", geometry.DEFAULT_TOL))
 
 
+@measures(Window.SPLASH)
 def check_splash_has_no_title_bar(rec):
     """The splash window is created borderless (SDL_WINDOW_BORDERLESS), so it must have no title bar (#94, OoliteProject/oolite#793:
     libdecor-rs drew one on it under GNOME Wayland). A drop shadow with equal margins all round (weston) is not a title bar."""
@@ -53,6 +77,7 @@ def check_splash_has_no_title_bar(rec):
     return (PASSED, "") if f == "0" else (FAILED, "the borderless splash window has a title bar")
 
 
+@measures(Window.MAIN)
 def check_f12_toggle(rec, random_placement=False):
     """windowed -> fullscreen -> windowed with F12: the window went to full screen (by the window manager's full-screen state where it is
     known, else by size) and came back windowed, framed, focused and centred. Not centred where the compositor places every new window
@@ -67,6 +92,7 @@ def check_f12_toggle(rec, random_placement=False):
     return (FAILED, "after the round trip the window lost: " + ", ".join(bad)) if bad else (PASSED, "")
 
 
+@measures(Window.MAIN)
 def check_saved_size(rec, want, frame=(16, 64), tol=2):
     """The game window opened at the saved windowed size `want` (w, h): its client area within `tol` px, or, where only the outer
     window is known, larger than `want` by at most `frame` (the window manager's borders and title bar)."""

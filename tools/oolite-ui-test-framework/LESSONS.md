@@ -127,6 +127,13 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
   "passed 0 times", because some outputs counted failures and others passes. Every pass count now reads `3/3 (PASS)` or `0/3 (FAIL)`;
   a failure count, where a comparison needs one, is said in words ("failed in 3 of 5 runs"). The desktop matrix replaces the
   "Failure counts per cell" table (#102).
+- **A hand-kept list of columns drifts; let the tests say where they belong.** The first desktop matrix mapped each column to its
+  tests, and to a window, in a fixed list: a new test never showed until someone edited it, nothing checked the window label against
+  what the test measured, and "F12" combined two tests, so `2/3 ❌` did not say which failed. Now each test names its column and
+  windows with a `ui` marker (closest wins: function, class, module, folder), every `pass_fail` check declares the window it reads and
+  `enforce()` fails a test that measures a window it does not declare, and the TEST lines carry `column=` and `window=`, so the report
+  builds its columns from the data. F12 is two columns, and a failing column with several tests gets a note naming the test. Raw files
+  from before keep rendering through `matrix.LEGACY` (#109).
 - [docs/weston.md](docs/weston.md): what is tested on weston and how: the VNC backend's seat for keys, clicks, focus and screenshots,
   and the dead ends on the way (#53).
 - Every report has a **"What cannot be tested where"** table, built from the run's own skip reasons: a limit that is fixed drops off
