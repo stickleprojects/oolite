@@ -49,7 +49,8 @@ There are two ways to bring in a distribution:
    > Arch openbox row only in the distribution. A failure that shows there is about the AppImage on that distribution's
    > libraries, not about the window manager. Any other window manager works too, and you can add several to one image; compare
    > each with the same window manager on another image where one exists.
-4. **Check the file.** `./uitest.py --list` shows the new environment, or says which key is wrong.
+4. **Check the file.** `./uitest.py --list` shows the new environment. If a table is wrong, it stops with a
+   `RegistryError` naming the table and the problem, e.g. `env.icewm: needs a start command`, on the last line of a Python traceback.
 5. **Run it.** `./uitest.py run <label>:/path/Oolite.AppImage --env <environment> --runs 1 --toggle`. The first run builds the
    image (1-2 GB, a few minutes); its build log goes into the results folder. A new file in `docker/` also makes every other image
    rebuild on its next run, because each image's hash covers the whole folder.
