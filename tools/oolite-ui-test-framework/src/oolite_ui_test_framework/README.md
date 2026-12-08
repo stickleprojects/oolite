@@ -8,7 +8,7 @@ How the parts fit together is described under "How it works" in the [framework R
 | `plugin.py` | the pytest plugin: `--ui-*` options, fixtures (`launched_game`, `fresh_game`, `app`, `env_session`), result recording |
 | `registry.py` | reads `../../environments.toml` |
 | `session.py` | starts and stops the display server and window manager or compositor |
-| `window_probes.py` | observes the game window (X11, KWin, sway, questions) |
+| `probes/` | observes the game window: one module per compositor (x11, kwin, sway, weston, gnome, ask), found by itself (#111) |
 | `fakeinput.py` | keys through KWin's fake-input protocol |
 | `scenarios.py` | the game launch, startup sampling and the F12 round trip |
 | `geometry.py` | window geometry: frame, focus, centring offsets added to the raw records |

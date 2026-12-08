@@ -122,6 +122,13 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
 - **An environment that never ran is not a pass.** On 2026-12-07 (#45) gnome-wayland-native hit a hard failure before any test (copying the AppImage's folder: `Permission denied`). It counted as neither a pass nor a fail, so the summary said "fails on: nothing", "Result: 3 passed" and PASS. A HARD line now puts the environment under "NOT TESTED (never ran ...)" in the summary, adds "N environment(s) not tested" to `Result:`, and makes the run FAIL (#105).
 - **A green build run may have built nothing.** Since #116, a build run whose change touched only `.claude/`, Markdown or this framework skips the platform builds, still ends "success", and uploads no AppImage. CI's `ui-tests` job used to download the AppImage from the run that triggered it, so it would have failed on those runs. It now falls back to the newest unexpired AppImage built on the same branch: the game is unchanged, so that AppImage is the one to test. A run ID given by hand is never swapped.
 
+- **A new compositor is one module (#111).** Adding a native Wayland compositor used to touch five shared places (the probe file,
+  `make_probe`, `PROBES` and `WINDOW_PROBES`, `Session.start`, `fakeinput.BINARIES`) plus name checks in `session.py`; two people
+  adding two compositors would have conflicted. Each compositor is now `probes/<name>.py` with a `PLUGIN`, found by itself. Two
+  tests keep it that way: `test_plan.py` pins which probes, backend, hooks and injector every environment gets (recorded before the
+  move, unchanged after), and `test_probe_plugins.py` fails if shared code chooses by a compositor's name. The old backend chain
+  (sway's backend subclassing KWin's, weston's subclassing sway's) became one `CaptureBackend`, so no module imports another.
+
 ## Coverage write-ups
 
 - [docs/coverage.md](docs/coverage.md): **what the tests cover**, the desktop matrix of what was tested where (generated with

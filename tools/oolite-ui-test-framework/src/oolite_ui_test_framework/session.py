@@ -5,7 +5,8 @@ import re
 import subprocess
 import time
 
-from . import fakeinput, preconditions, window_probes
+from . import fakeinput, preconditions, probes
+from .probes import common as probe_common, x11 as xprobe
 
 
 class SessionError(RuntimeError):
@@ -51,6 +52,26 @@ def read_state(path=STATE_FILE, run=subprocess.run):
     return dict(zip(names, vals))
 
 
+def plan(env, has_backend, display, render_ok=True):
+    """What start() builds for `env`, without starting anything: {"probes": probe names kept, in order; "backend": the probe whose
+    backend start() makes after the probes, "x" for the X backend an X probe makes, or None when the desktop's start already made one
+    (`has_backend`) or none applies; "hooks": what runs after the compositor is up; "injector": the key injector binary, or None
+    for xdotool}. `display`: an X display is set. `render_ok`: the environment's render device is there (a bool, or a callable
+    asked only when it matters). Every answer comes from the probe plugins (probes/, #111); tests/test_plan.py pins them for every
+    environment."""
+    found = probes.plugins()
+    backend = "pre" if has_backend else None; kept = []
+    for name, _ in env.probe_specs:
+        if found[name].x_backend is not None and backend is None:
+            if not display: continue   # an X probe with no display and no backend yet
+            backend = "x"
+        kept.append(name)
+    if backend is None:
+        backend = next((n for n in kept if found[n].make_backend is not None and found[n].backend_applies(env, render_ok)), None)
+    hooks = [found[n].hook for n, _ in env.probe_specs if found[n].hook and found[n].hook_applies(env)]
+    return {"probes": kept, "backend": None if backend == "pre" else backend, "hooks": hooks, "injector": probes.injectors().get(env.keys)}
+
+
 class Session:
     def __init__(self, env, screen="3840x1080", sleep=time.sleep, log_dir="/tmp", probe_kw=None, helper=None):
         self.env = env; self.screen = screen; self.sleep = sleep; self.log_dir = log_dir; self.probe_kw = probe_kw or {}; self.helper = helper
@@ -94,7 +115,7 @@ class Session:
             os.environ["XDG_SESSION_TYPE"] = "x11"
             self._start_x_server()
             self._start_cmds()
-            self.backend = window_probes.x_backend(dict(os.environ))
+            self.backend = xprobe.x_backend(dict(os.environ))
             self.sleep(e.settle)
             chk = None
             for _ in range(e.ready_timeout):
@@ -108,7 +129,7 @@ class Session:
             # Set after the WM is up, which may apply its own repeat settings.
             self.backend.autorepeat_off()
             self.game_env = {"SDL_VIDEODRIVER": "x11"}
-            self.primary = window_probes.primary_monitor(self.backend.monitors())
+            self.primary = probe_common.primary_monitor(self.backend.monitors())
         elif e.kind == "wayland":
             rt = "/tmp/xdg"; os.makedirs(rt, exist_ok=True); os.chmod(rt, 0o700)
             os.environ.update({"XDG_RUNTIME_DIR": rt, "XDG_SESSION_TYPE": "wayland", "WAYLAND_DISPLAY": "wl0"})
@@ -125,7 +146,8 @@ class Session:
             if not os.path.exists(sock): raise SessionError("%s failed to start (no wayland socket %s): %s" % (e.name, e.ready_socket, self._tail("wm.log")))
             for c in e.post_start: self._run(c)
             if e.keys == "vnc": self._connect_vnc_seat()
-            if e.keys == "vnc" and any(n == "weston" for n, _ in e.probe_specs): self._weston_keyboard_log()
+            for hook in plan(e, self.backend is not None, bool(os.environ.get("DISPLAY")))["hooks"]:
+                next(p for p in probes.plugins().values() if p.hook == hook).after_start(self)
             self.primary = (0, 0, self.w, self.h)
             if e.session == "XWayland":
                 disp = None
@@ -147,8 +169,8 @@ class Session:
         else:   # host: the live desktop, nothing is started
             self.game_env = {"SDL_VIDEODRIVER": "wayland" if e.session == "Wayland native" else "x11"}
             if os.environ.get("DISPLAY") and e.session != "Wayland native":
-                self.backend = window_probes.HelperBackend(self.helper) if self.helper else window_probes.x_backend(dict(os.environ))
-                self.primary = window_probes.primary_monitor(self.backend.monitors())
+                self.backend = xprobe.HelperBackend(self.helper) if self.helper else xprobe.x_backend(dict(os.environ))
+                self.primary = probe_common.primary_monitor(self.backend.monitors())
                 # as in the X11 sessions: a held key must be one press. This is the user's own desktop, so stop() switches it back on
                 self.repeat_was = self.backend.autorepeat_on()
                 if self.repeat_was: self.backend.autorepeat_off()
@@ -156,26 +178,16 @@ class Session:
             m = re.search(e.version_re, self._run(e.version_cmd + " 2>&1") or "")
             self.version = m[0] if m else ""
         self._make_probes()
-        kwin = next((p for p, _ in self.probes if p.name == "kwin"), None)
-        # no X display: find, place and grab the window through KWin. Not on the host (ScreenShot2 is permission-checked there), and not
-        # without a render device (KWin would crash on the first grab; the render_device precondition test says so instead)
-        if self.backend is None and e.kind == "wayland" and e.session == "Wayland native" and kwin is not None and preconditions.render_device(e) is None:
-            self.backend = window_probes.KWinBackend(kwin, dict(os.environ))
-        sway = next((p for p, _ in self.probes if p.name == "sway"), None)
-        # the same for sway: the window from its tree, screenshots with grim (wlroots screencopy)
-        if self.backend is None and e.kind == "wayland" and e.session == "Wayland native" and sway is not None:
-            self.backend = window_probes.SwayBackend(sway, dict(os.environ))
-        weston = next((p for p, _ in self.probes if p.name == "weston"), None)
-        # weston with a VNC seat: the window from its scene graph, screenshots through the VNC injector (#53)
-        if self.backend is None and e.kind == "wayland" and e.session == "Wayland native" and weston is not None and e.keys == "vnc":
-            self.backend = window_probes.WestonBackend(weston, dict(os.environ))
-        gnome = next((p for p, _ in self.probes if p.name == "gnome"), None)
-        if self.backend is None and gnome is not None: self.backend = window_probes.GnomeBackend(gnome)
+        if self.backend is None:
+            choice = plan(e, False, bool(os.environ.get("DISPLAY")), lambda: preconditions.render_device(e) is None)["backend"]
+            if choice is not None:
+                probe = next(p for p, _ in self.probes if p.name == choice)
+                self.backend = probes.plugins()[choice].make_backend(probe, dict(os.environ))
         if e.session == "XWayland" and self.backend is not None and e.kind != "stages":
             # XWayland generates the key repeat itself (from KWin's fake-input keys too), as release + press pairs: off, as in the X11 sessions
             self.backend.autorepeat_off()
         if e.headed and self.backend is not None:   # the host window manager may resize KWin's window: the output is what XWayland reports
-            self.primary = window_probes.primary_monitor(self.backend.monitors()) or self.primary
+            self.primary = probe_common.primary_monitor(self.backend.monitors()) or self.primary
         return self
 
     def _stage(self, *args, log=None, timeout=180):
@@ -214,7 +226,7 @@ class Session:
         ids = subprocess.run(["xdotool", "search", "--pid", pid[0]], capture_output=True, text=True, env=env).stdout.split() if pid else []
         if not ids: return None
         saved = os.environ.get("XAUTHORITY"); os.environ["XAUTHORITY"] = env.get("XAUTHORITY", "")   # python-xlib reads the cookie from os.environ
-        try: return window_probes.XlibBackend(env).grab(int(ids[0]))
+        try: return xprobe.XlibBackend(env).grab(int(ids[0]))
         except Exception: return None
         finally:
             if saved is None: os.environ.pop("XAUTHORITY", None)
@@ -232,40 +244,30 @@ class Session:
         try: fakeinput.send("ping")
         except (OSError, RuntimeError) as ex: raise SessionError("%s: cannot connect to weston's VNC backend: %s (wm.log: %s)" % (self.env.name, ex, self._tail("wm.log")))
 
-    def _weston_keyboard_log(self):
-        """weston's protocol log, kept to its wl_keyboard enter and leave lines: the only record of which window has the keyboard (the
-        scene graph has none). The weston probe reads it through UITEST_WESTON_KEYBOARD_LOG (#53)."""
-        path = os.path.join(self.log_dir, "weston-keyboard.log")
-        self._popen("weston-debug proto | grep --line-buffered -E 'wl_keyboard@[0-9]+\\.(enter|leave)\\('", "weston-keyboard.log")
-        os.environ["UITEST_WESTON_KEYBOARD_LOG"] = path
-
     def _make_probes(self):
         env = dict(os.environ); self.probes = []
+        keep = plan(self.env, self.backend is not None, bool(env.get("DISPLAY")))["probes"]; found = probes.plugins()
         for name, fields in self.env.probe_specs:
-            if name == "x11" and self.backend is None:
-                if not os.environ.get("DISPLAY"): continue
-                self.backend = window_probes.x_backend(env)
-            self.probes.append((window_probes.make_probe(name, env, backend=self.backend, **(self.probe_kw if name == "ask" else {})), fields))
+            if name not in keep: continue   # an X probe with no display and no backend yet
+            if found[name].x_backend is not None and self.backend is None: self.backend = found[name].x_backend(env)
+            self.probes.append((found[name].make_probe(env, self.backend, **self.probe_kw), fields))
 
     # ---- observation
     def observe(self, cheap_only=False):
         """Merge the probes (first non-None field wins, restricted by 'name:fields'). None if the window is not there."""
-        res = window_probes.Obs(); seen = False
+        res = probe_common.Obs(); seen = False
         for p, fields in self.probes:
             if cheap_only and not p.cheap: continue
             if cheap_only:
                 o = p.quick_observe()
-            elif p.name == "ask":
-                miss = [f for f in ("framed", "focused", "centred") if getattr(res, f) is None]
-                o = p.observe(missing=miss)
-            else:
-                o = p.observe()
+            else:   # what is still unknown: only the interactive probe uses it, to ask about just that
+                o = p.observe(missing=[f for f in ("framed", "focused", "centred") if getattr(res, f) is None])
             if o is None: continue
             seen = True; res.merge(o, fields)
         return res if seen else None
 
     def window_present(self, game):
-        if self.backend is not None and any(p.name == "x11" for p, _ in self.probes): return self.backend.find_window() is not None
+        if self.backend is not None and any(probes.plugins()[p.name].finds_window for p, _ in self.probes): return self.backend.find_window() is not None
         return game.alive()
 
     def window_id(self):
@@ -278,15 +280,15 @@ class Session:
 
     def send_key(self, key, window=None):
         if self._injected(): return fakeinput.tap(key)
-        (self.backend or window_probes.XToolsBackend(dict(os.environ))).send_key(key, window)
+        (self.backend or xprobe.XToolsBackend(dict(os.environ))).send_key(key, window)
 
     def key_down(self, key):
         if self._injected(): return fakeinput.key_down(key)
-        (self.backend or window_probes.XToolsBackend(dict(os.environ))).key_down(key)
+        (self.backend or xprobe.XToolsBackend(dict(os.environ))).key_down(key)
 
     def key_up(self, key):
         if self._injected(): return fakeinput.key_up(key)
-        (self.backend or window_probes.XToolsBackend(dict(os.environ))).key_up(key)
+        (self.backend or xprobe.XToolsBackend(dict(os.environ))).key_up(key)
 
     # ---- mouse (XTEST through xdotool, or KWin fake-input where the keys need it)
     def mouse_ok(self):
@@ -300,15 +302,15 @@ class Session:
         if self._injected():   # fake-input takes output coordinates: the window's position on the output plus (x, y)
             preconditions.check("window_position_known", None if g else "cannot find the game window's position on the screen, which fake-input clicks need")
             return fakeinput.mouse_move(g[0] + x, g[1] + y)
-        (self.backend or window_probes.XToolsBackend(dict(os.environ))).mouse_move(self.window_id(), x, y)
+        (self.backend or xprobe.XToolsBackend(dict(os.environ))).mouse_move(self.window_id(), x, y)
 
     def mouse_down(self):
         if self._injected(): return fakeinput.mouse_down()
-        (self.backend or window_probes.XToolsBackend(dict(os.environ))).mouse_down()
+        (self.backend or xprobe.XToolsBackend(dict(os.environ))).mouse_down()
 
     def mouse_up(self):
         if self._injected(): return fakeinput.mouse_up()
-        (self.backend or window_probes.XToolsBackend(dict(os.environ))).mouse_up()
+        (self.backend or xprobe.XToolsBackend(dict(os.environ))).mouse_up()
 
     def stop(self):
         if self.repeat_was and self.backend is not None: self.backend.autorepeat_restore()

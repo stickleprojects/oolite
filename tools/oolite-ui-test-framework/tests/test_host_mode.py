@@ -1,5 +1,6 @@
 """Host mode (#15): the pytest tests run on the host with a venv's pytest, X measured by the helper container. No desktop, no Docker:
 the helper, the venv commands and pytest are replaced by fakes."""
+import dataclasses
 import os
 import re
 import subprocess
@@ -7,7 +8,8 @@ import types
 
 import pytest
 
-from oolite_ui_test_framework import hostrun, registry, session as sessmod, window_probes
+from oolite_ui_test_framework import hostrun, probes, registry, session as sessmod
+from oolite_ui_test_framework.probes import common, x11
 
 
 class FakeHelper:
@@ -27,8 +29,9 @@ def host_session(monkeypatch, name, repeat=True):
     helpers = []
     def make(ct):
         h = FakeHelper(ct, repeat); helpers.append(h); return h
-    monkeypatch.setattr(window_probes, "HelperBackend", make)
-    monkeypatch.setattr(window_probes, "make_probe", lambda *a, **k: window_probes.NullProbe())
+    monkeypatch.setattr(x11, "HelperBackend", make)
+    stubs = {n: dataclasses.replace(p, make_probe=lambda *a, **k: common.NullProbe()) for n, p in probes.plugins().items()}
+    monkeypatch.setattr(probes, "plugins", lambda: stubs)
     s = sessmod.Session(registry.load()[0][name], "host", sleep=lambda s: None, helper="uitest-helper").start()
     return s, helpers[0]
 

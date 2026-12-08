@@ -1,5 +1,6 @@
 """Scenarios against a scripted fake session and a fake clock: no display, no game."""
-from oolite_ui_test_framework import geometry, window_probes, raw_results, registry, scenarios
+from oolite_ui_test_framework import geometry, raw_results, registry, scenarios
+from oolite_ui_test_framework.probes import common
 
 
 class FakeClock:
@@ -32,7 +33,7 @@ def norm(rec):
     return {k: raw_results.fmt(v) for k, v in rec.items()}
 
 
-def splash(): return window_probes.Obs(framed=0, focused=0, outer=(1536, 156, 768, 768))
+def splash(): return common.Obs(framed=0, focused=0, outer=(1536, 156, 768, 768))
 
 
 def game(): return object()
@@ -40,8 +41,8 @@ def game(): return object()
 
 def test_startup_samples_splash_post_end():
     clk = FakeClock()
-    final = window_probes.Obs(framed=1, focused=1, outer=(1280, 180, 1280, 720), client=(1281, 200, 1280, 700), source="x11")
-    s = FakeSession(clk, [(0.0, None), (1.0, splash()), (4.0, window_probes.Obs(framed=1, focused=1, outer=(1270, 170, 1300, 740))), (7.0, final)])
+    final = common.Obs(framed=1, focused=1, outer=(1280, 180, 1280, 720), client=(1281, 200, 1280, 700), source="x11")
+    s = FakeSession(clk, [(0.0, None), (1.0, splash()), (4.0, common.Obs(framed=1, focused=1, outer=(1270, 170, 1300, 740))), (7.0, final)])
     rec = scenarios.run_startup(s, game(), scenarios.Opts(), clk)
     assert rec["outer"] == "1280x720+1280+180" and rec["splash_outer"] == "768x768+1536+156"
     assert rec["post_outer"] == "1300x740+1270+170"        # first sample >= 2 s after the first size change (at 4.0)
@@ -52,8 +53,8 @@ def test_startup_samples_splash_post_end():
 
 def test_startup_samples_the_full_wait_without_settling():
     """--ui-settle 0, a window that keeps changing, or one whose size never changes (no post sample): sample for the whole 14 s."""
-    final = window_probes.Obs(framed=1, focused=1, outer=(1280, 180, 1280, 720))
-    moving = [(t * 0.5, window_probes.Obs(framed=1, focused=1, outer=(1280 + int(t), 180, 1280, 720))) for t in range(1, 28)]
+    final = common.Obs(framed=1, focused=1, outer=(1280, 180, 1280, 720))
+    moving = [(t * 0.5, common.Obs(framed=1, focused=1, outer=(1280 + int(t), 180, 1280, 720))) for t in range(1, 28)]
     for settle, script in ((0, [(1.0, splash()), (4.0, final)]), (3.0, [(1.0, splash()), (2.0, final)] + moving), (3.0, [(1.0, splash())])):
         clk = FakeClock(); s = FakeSession(clk, script)
         scenarios.run_startup(s, game(), scenarios.Opts(settle=settle), clk)
@@ -68,15 +69,15 @@ def test_exited_run_fails_all_and_has_no_geometry():
 
 
 def test_unmeasurable_fields_are_na_not_failures():
-    clk = FakeClock(); s = FakeSession(clk, [(0, window_probes.Obs())])
+    clk = FakeClock(); s = FakeSession(clk, [(0, common.Obs())])
     rec = scenarios.record(s, game(), "mutter-native", "base", "3840x1080", 1, scenarios.Opts(), clk)
     r = norm(rec)
     assert r["frame"] == "NA" and r["focus"] == "NA" and r["centred"] == "NA" and r["dx"] == "NA" and r["exited"] == "0"
 
 
 def test_toggle_round_trip_ok():
-    clk = FakeClock(); win = window_probes.Obs(framed=1, focused=1, outer=(1280, 180, 1280, 720))
-    s = FakeSession(clk, [(0, win)]); s.toggle = [window_probes.Obs(framed=0, focused=1, outer=(0, 0, 3840, 1080)), win]
+    clk = FakeClock(); win = common.Obs(framed=1, focused=1, outer=(1280, 180, 1280, 720))
+    s = FakeSession(clk, [(0, win)]); s.toggle = [common.Obs(framed=0, focused=1, outer=(0, 0, 3840, 1080)), win]
     t = scenarios.run_toggle(s, game(), scenarios.Opts(toggle=True), clk)
     assert t["t_ok"] == 1 and t["t_method"] == "key" and t["t_outer"] == "1280x720+1280+180" and [k for k, _ in s.keys] == ["F12", "F12"]
 
@@ -85,15 +86,15 @@ def test_toggle_of_a_maximised_window_is_judged_on_the_client_area():
     """#10: a maximised window's frame already covers the 1024x768 screen; fullscreen only drops the title bar, so only the client grows.
     Judged on the frame, the first F12 looked ignored and the sendevent fallback toggled the game back."""
     clk = FakeClock()
-    maxed = window_probes.Obs(framed=1, focused=1, outer=(0, 0, 1024, 768), client=(0, 37, 1024, 731))
-    full = window_probes.Obs(framed=0, focused=1, outer=(0, 0, 1024, 768), client=(0, 0, 1024, 768))
+    maxed = common.Obs(framed=1, focused=1, outer=(0, 0, 1024, 768), client=(0, 37, 1024, 731))
+    full = common.Obs(framed=0, focused=1, outer=(0, 0, 1024, 768), client=(0, 0, 1024, 768))
     s = FakeSession(clk, [(0, maxed)]); s.primary = (0, 0, 1024, 768); s.toggle = [full, maxed]
     t = scenarios.run_toggle(s, game(), scenarios.Opts(toggle=True), clk)
     assert t["t_ok"] == 1 and t["t_method"] == "key" and [k for k, _ in s.keys] == ["F12", "F12"]
 
 
 def test_toggle_ignored_falls_back_then_fails():
-    clk = FakeClock(); win = window_probes.Obs(framed=0, focused=0, outer=(0, 0, 768, 768))
+    clk = FakeClock(); win = common.Obs(framed=0, focused=0, outer=(0, 0, 768, 768))
     s = FakeSession(clk, [(0, win)]); s.toggle = []
     t = scenarios.run_toggle(s, game(), scenarios.Opts(toggle=True), clk)
     assert t["t_ok"] == 0 and t["t_method"] == "sendevent" and s.keys == [("F12", None), ("F12", 7)] and t["t_centred"] == 0
@@ -134,10 +135,10 @@ def test_stop_also_waits_for_the_appimage_runtime(monkeypatch):
 
 def test_toggle_takes_frame_from_a_full_observation_and_shoots_each_stage():
     """On XWayland only the (not cheap) compositor probe sees the frame: the after-toggle frame must not come from the cheap probes alone."""
-    clk = FakeClock(); win = window_probes.Obs(framed=0, focused=1, outer=(1280, 180, 1280, 720))
-    s = FakeSession(clk, [(0, win)]); s.toggle = [window_probes.Obs(framed=0, focused=1, outer=(0, 0, 3840, 1080)), win]
+    clk = FakeClock(); win = common.Obs(framed=0, focused=1, outer=(1280, 180, 1280, 720))
+    s = FakeSession(clk, [(0, win)]); s.toggle = [common.Obs(framed=0, focused=1, outer=(0, 0, 3840, 1080)), win]
     full = s.observe; calls = []
-    s.observe = lambda cheap_only=False: (full() if cheap_only else window_probes.Obs(framed=1, focused=1, outer=win.outer))
+    s.observe = lambda cheap_only=False: (full() if cheap_only else common.Obs(framed=1, focused=1, outer=win.outer))
     t = scenarios.run_toggle(s, game(), scenarios.Opts(toggle=True), clk, shoot=calls.append)
     assert t["t_frame"] == 1 and calls == ["before", "fullscreen", "after"]
 
@@ -154,7 +155,7 @@ def test_toggle_is_judged_by_full_screen_state_when_the_size_cannot_change():
     """#42: KWin 5.27 X11 fits a window larger than the screen by making its client area the screen size, so windowed and full screen are
     the same size. Judged by size, F12 looked ignored and the fallback F12 undid it; by the window manager's state it works."""
     clk = FakeClock(); size = dict(outer=(0, 0, 3840, 1080), client=(0, 0, 3840, 1080))
-    windowed = window_probes.Obs(framed=1, focused=1, fullscreen=0, **size); full = window_probes.Obs(framed=0, focused=1, fullscreen=1, **size)
+    windowed = common.Obs(framed=1, focused=1, fullscreen=0, **size); full = common.Obs(framed=0, focused=1, fullscreen=1, **size)
     s = FakeSession(clk, [(0, windowed)]); s.toggle = [full, windowed]
     t = scenarios.run_toggle(s, game(), scenarios.Opts(toggle=True), clk)
     assert t["t_ok"] == 1 and t["t_method"] == "key" and t["t_judged_by"] == "state" and [k for k, _ in s.keys] == ["F12", "F12"]
@@ -163,7 +164,7 @@ def test_toggle_is_judged_by_full_screen_state_when_the_size_cannot_change():
 
 def test_no_fallback_f12_when_the_game_logged_the_first(monkeypatch):
     """A second F12 after one the game received switches it straight back; only resend when the game never saw the first."""
-    clk = FakeClock(); win = window_probes.Obs(framed=1, focused=1, fullscreen=0, outer=(1280, 180, 1280, 720))
+    clk = FakeClock(); win = common.Obs(framed=1, focused=1, fullscreen=0, outer=(1280, 180, 1280, 720))
     s = FakeSession(clk, [(0, win)]); s.toggle = []
     presses = iter([0, 1]); monkeypatch.setattr(scenarios, "f12_presses", lambda g: next(presses))
     t = scenarios.run_toggle(s, game(), scenarios.Opts(toggle=True), clk)
@@ -171,8 +172,8 @@ def test_no_fallback_f12_when_the_game_logged_the_first(monkeypatch):
 
 
 def test_full_screen_state_comes_from_the_full_observation_where_the_cheap_probes_lack_it():
-    clk = FakeClock(); s = FakeSession(clk, [(0, window_probes.Obs(outer=(0, 0, 10, 10)))])
-    full = s.observe; s.observe = lambda cheap_only=False: full() if cheap_only else window_probes.Obs(fullscreen=1)
+    clk = FakeClock(); s = FakeSession(clk, [(0, common.Obs(outer=(0, 0, 10, 10)))])
+    full = s.observe; s.observe = lambda cheap_only=False: full() if cheap_only else common.Obs(fullscreen=1)
     o = scenarios._toggle_obs(s)
     assert o.outer == (0, 0, 10, 10) and o.fullscreen == 1
 
@@ -186,20 +187,20 @@ def test_f12_presses_counts_scancode_69_in_the_game_log(tmp_path):
 
 # ---- the splash frame (#94)
 def x11obs(outer, client=None, framed=1):
-    return window_probes.Obs(framed=framed, focused=0, outer=outer, client=client or outer, source="x11")
+    return common.Obs(framed=framed, focused=0, outer=outer, client=client or outer, source="x11")
 
 
 def test_decorated_by_geometry_for_x11_and_by_the_probe_for_compositors():
     assert scenarios.decorated(x11obs((10, 10, 768, 768))) == 0                          # reparented into a frame of the same size
     assert scenarios.decorated(x11obs((10, 0, 768, 794), (10, 22, 768, 768))) == 1      # a title bar above the client, 4 px border below
-    assert scenarios.decorated(window_probes.Obs(framed=1, outer=(0, 0, 1, 1), source="x11")) is None   # no client area: cannot tell
-    assert scenarios.decorated(window_probes.Obs(framed=1, source="compositor")) == 1               # no client area: the probe's flag
+    assert scenarios.decorated(common.Obs(framed=1, outer=(0, 0, 1, 1), source="x11")) is None   # no client area: cannot tell
+    assert scenarios.decorated(common.Obs(framed=1, source="compositor")) == 1               # no client area: the probe's flag
     # KWin's noBorder / sway's border said framed, but the frame was exactly the client area: no decorations
-    assert scenarios.decorated(window_probes.Obs(framed=1, outer=(576, 156, 768, 768), client=(576, 156, 768, 768), source="compositor")) == 0
-    assert scenarios.decorated(window_probes.Obs(framed=1, outer=(572, 152, 776, 808), client=(576, 188, 768, 768), source="compositor")) == 1
+    assert scenarios.decorated(common.Obs(framed=1, outer=(576, 156, 768, 768), client=(576, 156, 768, 768), source="compositor")) == 0
+    assert scenarios.decorated(common.Obs(framed=1, outer=(572, 152, 776, 808), client=(576, 188, 768, 768), source="compositor")) == 1
     # weston-xwayland: a borderless window in a frame 32 px larger all round (a drop shadow only), as measured on rel264
     assert scenarios.decorated(x11obs((544, 124, 832, 832), (576, 156, 768, 768))) == 0
-    assert scenarios.decorated(window_probes.Obs(framed=None, source="compositor")) is None
+    assert scenarios.decorated(common.Obs(framed=None, source="compositor")) is None
     assert scenarios.decorated(None) is None
 
 
@@ -208,18 +209,18 @@ def startup(script, present=True):
     return scenarios.run_startup(FakeSession(clk, script, present=present), game(), scenarios.Opts(), clk)
 
 
-FINAL = window_probes.Obs(framed=1, focused=1, outer=(1280, 180, 1280, 720), source="compositor")
+FINAL = common.Obs(framed=1, focused=1, outer=(1280, 180, 1280, 720), source="compositor")
 
 
 def test_splash_frame_is_any_decorated_sample_before_the_size_change():
-    framed_late = window_probes.Obs(framed=1, focused=0, outer=(1536, 156, 768, 768), source="compositor")
+    framed_late = common.Obs(framed=1, focused=0, outer=(1536, 156, 768, 768), source="compositor")
     assert startup([(1.0, splash()), (4.0, FINAL)])["splash_frame"] == 0
     assert startup([(1.0, splash()), (2.0, framed_late), (4.0, FINAL)])["splash_frame"] == 1
 
 
 def test_splash_frame_is_na_without_a_size_change_or_any_frame_information():
     assert startup([(1.0, FINAL)])["splash_frame"] is None                      # only one size seen: maybe no splash at all
-    unknown = window_probes.Obs(focused=0, outer=(1536, 156, 768, 768), source="compositor")
+    unknown = common.Obs(focused=0, outer=(1536, 156, 768, 768), source="compositor")
     assert startup([(1.0, unknown), (4.0, FINAL)])["splash_frame"] is None
 
 

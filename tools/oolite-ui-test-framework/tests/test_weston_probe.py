@@ -2,7 +2,8 @@
 native Wayland client (libdecor-rs draws a title bar on both the splash and the game window)."""
 import os
 
-from oolite_ui_test_framework import scenarios, window_probes
+from oolite_ui_test_framework import probes, scenarios
+from oolite_ui_test_framework.probes import weston
 
 FIX = os.path.join(os.path.dirname(__file__), "fixtures")
 
@@ -12,7 +13,7 @@ def dump(name):
 
 
 def test_splash_with_libdecor_title_bar():
-    o = window_probes.parse_weston_scene(dump("splash"))
+    o = weston.parse_weston_scene(dump("splash"))
     assert o.client == (487, 78, 768, 768) and o.win == 26 and o.framed == 1
     assert o.outer == (483, 42, 776, 808)               # title bar (32 px) and 4 px borders; the enclosing grip surface left out
     assert o.mon == (0, 0, 1920, 1080) and o.focused is None and o.fullscreen == 0 and o.pid is not None
@@ -20,34 +21,34 @@ def test_splash_with_libdecor_title_bar():
 
 
 def test_game_window_is_a_new_surface():
-    o = window_probes.parse_weston_scene(dump("game"))
+    o = weston.parse_weston_scene(dump("game"))
     assert o.client == (617, 219, 1280, 720) and o.win == 30 and o.framed == 1
 
 
 def test_no_game_window_yet():
-    assert window_probes.parse_weston_scene(dump("empty")) is None
-    assert window_probes.parse_weston_scene("") is None
+    assert weston.parse_weston_scene(dump("empty")) is None
+    assert weston.parse_weston_scene("") is None
 
 
 def test_probe_runs_weston_debug_and_survives_garbage():
     calls = []
-    p = window_probes.WestonProbe({}, run=lambda cmd: calls.append(cmd) or dump("splash"))
+    p = weston.WestonProbe({}, run=lambda cmd: calls.append(cmd) or dump("splash"))
     assert p.observe().win == 26 and calls == [["weston-debug", "scene-graph"]]
-    assert window_probes.WestonProbe({}, run=lambda cmd: "weston-debug: no such scope").observe().outer is None
-    assert window_probes.make_probe("weston").name == "weston"
+    assert weston.WestonProbe({}, run=lambda cmd: "weston-debug: no such scope").observe().outer is None
+    assert probes.plugins()["weston"].make_probe(None, None).name == "weston"
 
 
 def test_full_screen_is_the_fullscreen_layer():
     """desktop-shell keeps full-screen windows in layer 0xb0000000 and the rest in 0x50000000 (#53). The fixture's game window is in
     the normal layer; moved to the fullscreen layer it is full screen. A dump without layer lines says nothing."""
     text = dump("game")
-    assert window_probes.parse_weston_scene(text).fullscreen == 0
+    assert weston.parse_weston_scene(text).fullscreen == 0
     lines = text.splitlines(); i = next(n for n, l in enumerate(lines) if "role xdg_toplevel" in l)
     j = next(n for n, l in enumerate(lines) if l.startswith("Layer 3 (pos 0xb0000000)"))
     moved = lines[:j + 1] + lines[i:] + lines[j + 1:i]   # the game's views (and all after) now come right after the fullscreen layer line
-    o = window_probes.parse_weston_scene("\n".join(moved))
+    o = weston.parse_weston_scene("\n".join(moved))
     assert o.fullscreen == 1 and o.client == (617, 219, 1280, 720)
-    assert window_probes.parse_weston_scene("\n".join(l for l in lines if not l.startswith("Layer"))).fullscreen is None
+    assert weston.parse_weston_scene("\n".join(l for l in lines if not l.startswith("Layer"))).fullscreen is None
 
 
 KEYBOARD_LOG = """\
@@ -59,25 +60,25 @@ KEYBOARD_LOG = """\
 
 def test_keyboard_focus_from_the_protocol_log():
     """The last wl_keyboard enter not followed by its leave (#53); the surface number is the scene graph's surface ID."""
-    assert window_probes.weston_keyboard_focus(KEYBOARD_LOG) == (56, 30)
-    assert window_probes.weston_keyboard_focus("\n".join(KEYBOARD_LOG.splitlines()[:2])) is None
-    assert window_probes.weston_keyboard_focus("") is None
+    assert weston.weston_keyboard_focus(KEYBOARD_LOG) == (56, 30)
+    assert weston.weston_keyboard_focus("\n".join(KEYBOARD_LOG.splitlines()[:2])) is None
+    assert weston.weston_keyboard_focus("") is None
     other = KEYBOARD_LOG + "[..][proto] client 0x1 (PID 77) ev wl_keyboard@3.enter(8, wl_surface@14, array)\n"
-    assert window_probes.weston_keyboard_focus(other) == (77, 14)
+    assert weston.weston_keyboard_focus(other) == (77, 14)
 
 
 def test_probe_reports_focus_when_the_game_window_has_the_keyboard(tmp_path):
     log = tmp_path / "kb.log"
-    game = window_probes.parse_weston_scene(dump("game"))
+    game = weston.parse_weston_scene(dump("game"))
     log.write_text(KEYBOARD_LOG.replace("PID 56", "PID %d" % game.pid))
-    p = window_probes.WestonProbe({}, run=lambda cmd: dump("game"), keyboard_log=str(log))
+    p = weston.WestonProbe({}, run=lambda cmd: dump("game"), keyboard_log=str(log))
     assert p.observe().focused == 1
     log.write_text(KEYBOARD_LOG.replace("PID 56", "PID %d" % (game.pid + 1)))   # another client has the keyboard
     assert p.observe().focused == 0
-    assert window_probes.WestonProbe({}, run=lambda cmd: dump("game"), keyboard_log=str(tmp_path / "missing")).observe().focused == 0
-    assert window_probes.WestonProbe({}, run=lambda cmd: dump("game")).observe().focused is None   # no VNC seat: no keyboard at all
+    assert weston.WestonProbe({}, run=lambda cmd: dump("game"), keyboard_log=str(tmp_path / "missing")).observe().focused == 0
+    assert weston.WestonProbe({}, run=lambda cmd: dump("game")).observe().focused is None   # no VNC seat: no keyboard at all
     env = {"UITEST_WESTON_KEYBOARD_LOG": str(log)}
-    assert window_probes.WestonProbe(env, run=lambda cmd: dump("game")).keyboard_log == str(log)
+    assert weston.WestonProbe(env, run=lambda cmd: dump("game")).keyboard_log == str(log)
 
 
 def test_weston_backend_grabs_the_window_from_the_vnc_screenshot(tmp_path):
@@ -85,14 +86,14 @@ def test_weston_backend_grabs_the_window_from_the_vnc_screenshot(tmp_path):
     path = str(tmp_path / "shot.png"); sent = []
     def send(cmd):
         sent.append(cmd); im = Image.new("RGB", (1920, 1080), (0, 0, 0)); im.paste((200, 100, 50), (617, 219, 617 + 1280, 219 + 720)); im.save(path)
-    probe = window_probes.WestonProbe({}, run=lambda cmd: dump("game"))
-    b = window_probes.WestonBackend(probe, capture=lambda box, env: window_probes.vnc_capture(box, env, send=send, path=path))
+    probe = weston.WestonProbe({}, run=lambda cmd: dump("game"))
+    b = weston.WestonBackend(probe, capture=lambda box, env: weston.vnc_capture(box, env, send=send, path=path))
     assert b.find_window() == 1 and b.abs_geom(1) == (617, 219, 1280, 720)
     w, h, data = b.grab(1)
     assert (w, h) == (1280, 720) and data[:3] == bytes([200, 100, 50]) and data[-3:] == bytes([200, 100, 50])
     assert sent == ["shot %s" % path]
     def fails(cmd): raise RuntimeError("uitest-vncinput: 'shot' -> 'error: the VNC server closed the connection'")
-    assert window_probes.vnc_capture((0, 0, 10, 10), send=fails, path=path) is None
+    assert weston.vnc_capture((0, 0, 10, 10), send=fails, path=path) is None
 
 
 def test_session_connects_the_one_vnc_seat_and_logs_keyboard_focus(monkeypatch, tmp_path):
@@ -106,7 +107,7 @@ def test_session_connects_the_one_vnc_seat_and_logs_keyboard_focus(monkeypatch, 
     monkeypatch.delenv("UITEST_WESTON_KEYBOARD_LOG", raising=False)
     s = sessmod.Session(types.SimpleNamespace(name="weston-native", kind="wayland", keys="vnc"), log_dir=str(tmp_path))
     monkeypatch.setattr(s, "_popen", lambda cmd, log: popened.append((cmd, log)))
-    s._connect_vnc_seat(); s._weston_keyboard_log()
+    s._connect_vnc_seat(); weston.keyboard_log(s)
     assert sent == [("select", "vnc"), ("send", "ping")]
     assert popened[0][0].startswith("weston-debug proto | grep") and "wl_keyboard" in popened[0][0] and popened[0][1] == "weston-keyboard.log"
     assert os.environ["UITEST_WESTON_KEYBOARD_LOG"] == str(tmp_path / "weston-keyboard.log")

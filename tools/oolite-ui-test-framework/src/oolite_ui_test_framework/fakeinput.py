@@ -9,8 +9,10 @@ same commands (`keys` in environments.toml picks one):
 import subprocess
 import time
 
+from . import probes
+
 BINARY = "uitest-fakeinput"
-BINARIES = {"fakeinput": BINARY, "virtual": "uitest-wlrinput", "shell": "uitest-shellinput", "vnc": "uitest-vncinput"}   # keys mode -> injector
+BINARIES = probes.injectors()   # keys mode -> injector, as each probe module declares it (probes/, #111)
 BTN_LEFT = 0x110
 
 # xdotool key names -> Linux evdev codes

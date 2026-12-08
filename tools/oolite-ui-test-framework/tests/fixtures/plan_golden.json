@@ -1,0 +1,1532 @@
+{
+ "gnome-wayland-native": {
+  "backend=0 display=0 render=0": {
+   "backend": "gnome",
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=0 display=0 render=1": {
+   "backend": "gnome",
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=0 display=1 render=0": {
+   "backend": "gnome",
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=0 display=1 render=1": {
+   "backend": "gnome",
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=1 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=1 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=1 display=1 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=1 display=1 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  }
+ },
+ "gnome-wayland-native-noplugins": {
+  "backend=0 display=0 render=0": {
+   "backend": "gnome",
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=0 display=0 render=1": {
+   "backend": "gnome",
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=0 display=1 render=0": {
+   "backend": "gnome",
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=0 display=1 render=1": {
+   "backend": "gnome",
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=1 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=1 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=1 display=1 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=1 display=1 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  }
+ },
+ "gnome-wayland-x11": {
+  "backend=0 display=0 render=0": {
+   "backend": "gnome",
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=0 display=0 render=1": {
+   "backend": "gnome",
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=0 display=1 render=0": {
+   "backend": "gnome",
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=0 display=1 render=1": {
+   "backend": "gnome",
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=1 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=1 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=1 display=1 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=1 display=1 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  }
+ },
+ "host-native": {
+  "backend=0 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "kwin",
+    "sway",
+    "ask"
+   ]
+  },
+  "backend=0 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "kwin",
+    "sway",
+    "ask"
+   ]
+  },
+  "backend=0 display=1 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "kwin",
+    "sway",
+    "ask"
+   ]
+  },
+  "backend=0 display=1 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "kwin",
+    "sway",
+    "ask"
+   ]
+  },
+  "backend=1 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "kwin",
+    "sway",
+    "ask"
+   ]
+  },
+  "backend=1 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "kwin",
+    "sway",
+    "ask"
+   ]
+  },
+  "backend=1 display=1 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "kwin",
+    "sway",
+    "ask"
+   ]
+  },
+  "backend=1 display=1 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "kwin",
+    "sway",
+    "ask"
+   ]
+  }
+ },
+ "host-x11": {
+  "backend=0 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": []
+  },
+  "backend=0 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": []
+  },
+  "backend=0 display=1 render=0": {
+   "backend": "x",
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=0 display=1 render=1": {
+   "backend": "x",
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  }
+ },
+ "host-xwayland": {
+  "backend=0 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "kwin"
+   ]
+  },
+  "backend=0 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "kwin"
+   ]
+  },
+  "backend=0 display=1 render=0": {
+   "backend": "x",
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "kwin",
+    "x11"
+   ]
+  },
+  "backend=0 display=1 render=1": {
+   "backend": "x",
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "kwin",
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "kwin",
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "kwin",
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "kwin",
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "kwin",
+    "x11"
+   ]
+  }
+ },
+ "kwin": {
+  "backend=0 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": []
+  },
+  "backend=0 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": []
+  },
+  "backend=0 display=1 render=0": {
+   "backend": "x",
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=0 display=1 render=1": {
+   "backend": "x",
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  }
+ },
+ "kwin-native": {
+  "backend=0 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-fakeinput",
+   "probes": [
+    "kwin"
+   ]
+  },
+  "backend=0 display=0 render=1": {
+   "backend": "kwin",
+   "hooks": [],
+   "injector": "uitest-fakeinput",
+   "probes": [
+    "kwin"
+   ]
+  },
+  "backend=0 display=1 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-fakeinput",
+   "probes": [
+    "kwin"
+   ]
+  },
+  "backend=0 display=1 render=1": {
+   "backend": "kwin",
+   "hooks": [],
+   "injector": "uitest-fakeinput",
+   "probes": [
+    "kwin"
+   ]
+  },
+  "backend=1 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-fakeinput",
+   "probes": [
+    "kwin"
+   ]
+  },
+  "backend=1 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-fakeinput",
+   "probes": [
+    "kwin"
+   ]
+  },
+  "backend=1 display=1 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-fakeinput",
+   "probes": [
+    "kwin"
+   ]
+  },
+  "backend=1 display=1 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-fakeinput",
+   "probes": [
+    "kwin"
+   ]
+  }
+ },
+ "kwin-xwayland": {
+  "backend=0 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-fakeinput",
+   "probes": [
+    "kwin"
+   ]
+  },
+  "backend=0 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-fakeinput",
+   "probes": [
+    "kwin"
+   ]
+  },
+  "backend=0 display=1 render=0": {
+   "backend": "x",
+   "hooks": [],
+   "injector": "uitest-fakeinput",
+   "probes": [
+    "kwin",
+    "x11"
+   ]
+  },
+  "backend=0 display=1 render=1": {
+   "backend": "x",
+   "hooks": [],
+   "injector": "uitest-fakeinput",
+   "probes": [
+    "kwin",
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-fakeinput",
+   "probes": [
+    "kwin",
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-fakeinput",
+   "probes": [
+    "kwin",
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-fakeinput",
+   "probes": [
+    "kwin",
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-fakeinput",
+   "probes": [
+    "kwin",
+    "x11"
+   ]
+  }
+ },
+ "kwin-xwayland-headed": {
+  "backend=0 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-fakeinput",
+   "probes": [
+    "kwin"
+   ]
+  },
+  "backend=0 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-fakeinput",
+   "probes": [
+    "kwin"
+   ]
+  },
+  "backend=0 display=1 render=0": {
+   "backend": "x",
+   "hooks": [],
+   "injector": "uitest-fakeinput",
+   "probes": [
+    "kwin",
+    "x11"
+   ]
+  },
+  "backend=0 display=1 render=1": {
+   "backend": "x",
+   "hooks": [],
+   "injector": "uitest-fakeinput",
+   "probes": [
+    "kwin",
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-fakeinput",
+   "probes": [
+    "kwin",
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-fakeinput",
+   "probes": [
+    "kwin",
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-fakeinput",
+   "probes": [
+    "kwin",
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-fakeinput",
+   "probes": [
+    "kwin",
+    "x11"
+   ]
+  }
+ },
+ "marco": {
+  "backend=0 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": []
+  },
+  "backend=0 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": []
+  },
+  "backend=0 display=1 render=0": {
+   "backend": "x",
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=0 display=1 render=1": {
+   "backend": "x",
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  }
+ },
+ "muffin": {
+  "backend=0 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": []
+  },
+  "backend=0 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": []
+  },
+  "backend=0 display=1 render=0": {
+   "backend": "x",
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=0 display=1 render=1": {
+   "backend": "x",
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  }
+ },
+ "mutter": {
+  "backend=0 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": []
+  },
+  "backend=0 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": []
+  },
+  "backend=0 display=1 render=0": {
+   "backend": "x",
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=0 display=1 render=1": {
+   "backend": "x",
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  }
+ },
+ "mutter-native": {
+  "backend=0 display=0 render=0": {
+   "backend": "gnome",
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=0 display=0 render=1": {
+   "backend": "gnome",
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=0 display=1 render=0": {
+   "backend": "gnome",
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=0 display=1 render=1": {
+   "backend": "gnome",
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=1 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=1 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=1 display=1 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  },
+  "backend=1 display=1 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-shellinput",
+   "probes": [
+    "gnome"
+   ]
+  }
+ },
+ "mutter-xwayland": {
+  "backend=0 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": []
+  },
+  "backend=0 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": []
+  },
+  "backend=0 display=1 render=0": {
+   "backend": "x",
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=0 display=1 render=1": {
+   "backend": "x",
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  }
+ },
+ "openbox": {
+  "backend=0 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": []
+  },
+  "backend=0 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": []
+  },
+  "backend=0 display=1 render=0": {
+   "backend": "x",
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=0 display=1 render=1": {
+   "backend": "x",
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  }
+ },
+ "openbox-fedora": {
+  "backend=0 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": []
+  },
+  "backend=0 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": []
+  },
+  "backend=0 display=1 render=0": {
+   "backend": "x",
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=0 display=1 render=1": {
+   "backend": "x",
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  }
+ },
+ "openbox-ubuntu": {
+  "backend=0 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": []
+  },
+  "backend=0 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": []
+  },
+  "backend=0 display=1 render=0": {
+   "backend": "x",
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=0 display=1 render=1": {
+   "backend": "x",
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  }
+ },
+ "sway-native": {
+  "backend=0 display=0 render=0": {
+   "backend": "sway",
+   "hooks": [],
+   "injector": "uitest-wlrinput",
+   "probes": [
+    "sway"
+   ]
+  },
+  "backend=0 display=0 render=1": {
+   "backend": "sway",
+   "hooks": [],
+   "injector": "uitest-wlrinput",
+   "probes": [
+    "sway"
+   ]
+  },
+  "backend=0 display=1 render=0": {
+   "backend": "sway",
+   "hooks": [],
+   "injector": "uitest-wlrinput",
+   "probes": [
+    "sway"
+   ]
+  },
+  "backend=0 display=1 render=1": {
+   "backend": "sway",
+   "hooks": [],
+   "injector": "uitest-wlrinput",
+   "probes": [
+    "sway"
+   ]
+  },
+  "backend=1 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-wlrinput",
+   "probes": [
+    "sway"
+   ]
+  },
+  "backend=1 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-wlrinput",
+   "probes": [
+    "sway"
+   ]
+  },
+  "backend=1 display=1 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-wlrinput",
+   "probes": [
+    "sway"
+   ]
+  },
+  "backend=1 display=1 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-wlrinput",
+   "probes": [
+    "sway"
+   ]
+  }
+ },
+ "sway-xwayland": {
+  "backend=0 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "sway"
+   ]
+  },
+  "backend=0 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "sway"
+   ]
+  },
+  "backend=0 display=1 render=0": {
+   "backend": "x",
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "sway",
+    "x11"
+   ]
+  },
+  "backend=0 display=1 render=1": {
+   "backend": "x",
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "sway",
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "sway",
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "sway",
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "sway",
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "sway",
+    "x11"
+   ]
+  }
+ },
+ "weston-native": {
+  "backend=0 display=0 render=0": {
+   "backend": "weston",
+   "hooks": [
+    "weston-keyboard-log"
+   ],
+   "injector": "uitest-vncinput",
+   "probes": [
+    "weston"
+   ]
+  },
+  "backend=0 display=0 render=1": {
+   "backend": "weston",
+   "hooks": [
+    "weston-keyboard-log"
+   ],
+   "injector": "uitest-vncinput",
+   "probes": [
+    "weston"
+   ]
+  },
+  "backend=0 display=1 render=0": {
+   "backend": "weston",
+   "hooks": [
+    "weston-keyboard-log"
+   ],
+   "injector": "uitest-vncinput",
+   "probes": [
+    "weston"
+   ]
+  },
+  "backend=0 display=1 render=1": {
+   "backend": "weston",
+   "hooks": [
+    "weston-keyboard-log"
+   ],
+   "injector": "uitest-vncinput",
+   "probes": [
+    "weston"
+   ]
+  },
+  "backend=1 display=0 render=0": {
+   "backend": null,
+   "hooks": [
+    "weston-keyboard-log"
+   ],
+   "injector": "uitest-vncinput",
+   "probes": [
+    "weston"
+   ]
+  },
+  "backend=1 display=0 render=1": {
+   "backend": null,
+   "hooks": [
+    "weston-keyboard-log"
+   ],
+   "injector": "uitest-vncinput",
+   "probes": [
+    "weston"
+   ]
+  },
+  "backend=1 display=1 render=0": {
+   "backend": null,
+   "hooks": [
+    "weston-keyboard-log"
+   ],
+   "injector": "uitest-vncinput",
+   "probes": [
+    "weston"
+   ]
+  },
+  "backend=1 display=1 render=1": {
+   "backend": null,
+   "hooks": [
+    "weston-keyboard-log"
+   ],
+   "injector": "uitest-vncinput",
+   "probes": [
+    "weston"
+   ]
+  }
+ },
+ "weston-xwayland": {
+  "backend=0 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-vncinput",
+   "probes": []
+  },
+  "backend=0 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-vncinput",
+   "probes": []
+  },
+  "backend=0 display=1 render=0": {
+   "backend": "x",
+   "hooks": [],
+   "injector": "uitest-vncinput",
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=0 display=1 render=1": {
+   "backend": "x",
+   "hooks": [],
+   "injector": "uitest-vncinput",
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-vncinput",
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-vncinput",
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-vncinput",
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": "uitest-vncinput",
+   "probes": [
+    "x11"
+   ]
+  }
+ },
+ "xfwm4": {
+  "backend=0 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": []
+  },
+  "backend=0 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": []
+  },
+  "backend=0 display=1 render=0": {
+   "backend": "x",
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=0 display=1 render=1": {
+   "backend": "x",
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=0 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=0": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  },
+  "backend=1 display=1 render=1": {
+   "backend": null,
+   "hooks": [],
+   "injector": null,
+   "probes": [
+    "x11"
+   ]
+  }
+ }
+}
