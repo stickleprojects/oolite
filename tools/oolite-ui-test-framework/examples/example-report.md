@@ -1,11 +1,13 @@
-# EXAMPLE – a real run: Window-manager matrix
+# EXAMPLE – real results: Window-manager matrix
 
-The report of a real single-build run on 2026-12-07 (PR #103), rendered again from its raw file by the current report code, kept
-here as an example of every section. The machine's Environment section is left out.
+The report of the 1.93.1-264 release AppImage on the Docker desktops, 3 runs each, kept here as an example of every section. It is
+rendered by the current report code from two real runs of the same AppImage (sha256 c423f330c2e1), combined into one raw file: the
+full run of 7 Dec 23:48 (#45 final, PR #103), with its two Weston rows replaced by the rerun of 8 Dec 07:56, which has the Weston
+fixes (#53). That full run had no mutter-native row, so neither has this example. The machine's Environment section is left out.
 
 ## Purpose
 
-#45 final (PR #103): every test (F12 included) on every Docker environment with the 1.93.1-264 release AppImage, 3 runs each, on the branch's final code.
+Example: the 1.93.1-264 release AppImage on the Docker desktops, 3 runs each, combined from two real runs of the same AppImage: 7 Dec 23:48 (#45 final, PR #103), with its Weston rows replaced by the 8 Dec 07:56 rerun that has the Weston fixes (#53).
 
 ### Builds
 
@@ -57,28 +59,24 @@ PASS (or a passing count) means only that these tests passed, in these environme
 | Arch | Openbox 3.6.1 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
 | Arch | Sway 1.12 | XWayland | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
 | Arch | Sway 1.12 | Wayland | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
-| Arch | Weston 15.0.1 | XWayland | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | ❓ ¹ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
-| Arch | Weston 15.0.1 | Wayland | 3/3 ✅ | 3/3 ✅ | ❓ ² | 0/3 ❌ ³ | ➖ ⁴ | 3/3 ✅ | ➖ ⁴ | ❓ ¹ | 3/3 ✅ | ❓ ⁵ | ❓ ⁶ | ❓ ⁷ | ❓ ⁷ |
+| Arch | Weston 15.0.1 | XWayland | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Arch | Weston 15.0.1 | Wayland | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 0/3 ❌ ¹ | ➖ ² | 3/3 ✅ | ➖ ² | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 0/3 ❌ ³ | 0/3 ❌ ³ |
 | Arch | Xfwm4 4.20.0 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
-| Debian 12 | KWin 5.27.5 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 2/3 ❌ ⁸ | 3/3 ✅ | 3/3 ✅ |
+| Debian 12 | KWin 5.27.5 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 2/3 ❌ ⁴ | 3/3 ✅ | 3/3 ✅ |
 | Debian 12 | Mutter 43.8 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
 | Fedora 44 | Openbox 3.6.1 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
 | Ubuntu 26.04 | GNOME 50.1 | XWayland | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
-| Ubuntu 26.04 | GNOME 50.1 | Wayland | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 0/3 ❌ ⁹ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 0/3 ❌ ¹⁰ | 0/3 ❌ ¹⁰ |
+| Ubuntu 26.04 | GNOME 50.1 | Wayland | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 0/3 ❌ ⁵ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 0/3 ❌ ⁶ | 0/3 ❌ ⁶ |
 | Ubuntu 26.04 | Openbox 3.6.1 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
 
 **Notes**
 
-¹ NOT MEASURABLE: keyboard focus cannot be observed in this environment  
-² NOT MEASURABLE: no screenshot support in this environment  
-³ Splash has a title bar on Weston Wayland, as on GNOME Wayland. It passes with the C libdecor and the host's decoration plugin (#98). ([OoliteProject/oolite#793](https://github.com/OoliteProject/oolite/issues/793))  
-⁴ Weston places each new native Wayland window at random and the game cannot choose its position, so centring is not a feature there (see docs/weston.md).  
-⁵ NOT MEASURABLE: injected keys do not reach the game in weston-native  
-⁶ NOT MEASURABLE: injected mouse clicks do not reach the game in weston-native  
-⁷ F12 does not return to a window on Weston Wayland, as on GNOME Wayland. It passes 3/3 with the C libdecor and the host's decoration plugin (#98). ([OoliteProject/oolite#793](https://github.com/OoliteProject/oolite/issues/793))  
-⁸ A click on KWin X11 sometimes leaves the highlight where it was (1 run in 3). ([#106](https://github.com/stickleprojects/oolite/issues/106))  
-⁹ Splash has a title bar on GNOME Wayland: the bundled libdecor-rs ignores the request to hide the splash window's frame. Proven: with libdecor-rs replaced by the C libdecor 0.2.5 it passes 3/3, but that build loaded the host's own decoration plugin, so it is not yet a fix the AppImage can ship (#98). Workaround: SDL_VIDEODRIVER=x11 (the XWayland row). ([OoliteProject/oolite#793](https://github.com/OoliteProject/oolite/issues/793))  
-¹⁰ F12 does not return to a window on GNOME Wayland: on the second F12 mutter keeps the window full screen. The cause is libdecor-rs, proven the same way (3/3 with the C libdecor and the host's decoration plugin). Workaround: SDL_VIDEODRIVER=x11. ([OoliteProject/oolite#793](https://github.com/OoliteProject/oolite/issues/793))  
+¹ Splash has a title bar on Weston Wayland, as on GNOME Wayland. It passes with the C libdecor and the host's decoration plugin (#98). ([OoliteProject/oolite#793](https://github.com/OoliteProject/oolite/issues/793))  
+² Weston places each new native Wayland window at random and the game cannot choose its position, so centring is not a feature there (see docs/weston.md).  
+³ F12 does not return to a window on Weston Wayland, as on GNOME Wayland. It passes 3/3 with the C libdecor and the host's decoration plugin (#98). ([OoliteProject/oolite#793](https://github.com/OoliteProject/oolite/issues/793))  
+⁴ A click on KWin X11 sometimes leaves the highlight where it was (1 run in 3). ([#106](https://github.com/stickleprojects/oolite/issues/106))  
+⁵ Splash has a title bar on GNOME Wayland: the bundled libdecor-rs ignores the request to hide the splash window's frame. Proven: with libdecor-rs replaced by the C libdecor 0.2.5 it passes 3/3, but that build loaded the host's own decoration plugin, so it is not yet a fix the AppImage can ship (#98). Workaround: SDL_VIDEODRIVER=x11 (the XWayland row). ([OoliteProject/oolite#793](https://github.com/OoliteProject/oolite/issues/793))  
+⁶ F12 does not return to a window on GNOME Wayland: on the second F12 mutter keeps the window full screen. The cause is libdecor-rs, proven the same way (3/3 with the C libdecor and the host's decoration plugin). Workaround: SDL_VIDEODRIVER=x11. ([OoliteProject/oolite#793](https://github.com/OoliteProject/oolite/issues/793))  
 
 | Column | What it checks |
 |---|---|
@@ -142,38 +140,24 @@ Each cell is runs passed / runs measured, then PASS or FAIL; – = not run, see 
 | openbox 3.6.1 (X11, Ubuntu 26.04) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) |
 | sway 1.12 (XWayland) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) |
 | sway 1.12 (Wayland native) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) |
-| weston 15.0.1 (XWayland) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | – | 3/3 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) |
-| weston 15.0.1 (Wayland native) | 1/1 (PASS) | 1/1 (PASS) | – | – | 1/1 (PASS) | 3/3 (PASS) | – | – | 3/3 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 1/1 (PASS) | – | 0/3 (FAIL) | – | – | – | 3/3 (PASS) | 3/3 (PASS) |
+| weston 15.0.1 (XWayland) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) |
+| weston 15.0.1 (Wayland native) | 1/1 (PASS) | 1/1 (PASS) | 0/3 (FAIL) | 0/3 (FAIL) | 1/1 (PASS) | 3/3 (PASS) | – | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 1/1 (PASS) | – | 0/3 (FAIL) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) |
 | xfwm4 4.20.0 (X11) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 1/1 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) | 3/3 (PASS) |
 
 **Not run, and why:**
 
 - NOT APPLICABLE: window position is not a supported feature here. On native Wayland a client cannot position its own window, and weston-native places every new window at random; Oolite saves only its window size, never its position: game_window_centred (weston-native); splash_centred (weston-native)
-- NOT MEASURABLE: injected keys do not reach the game in weston-native: f12_toggle (weston-native); f12_toggle_with_saved_window_larger_than_screen (weston-native); title_menu_responds_to_keys (weston-native)
-- NOT MEASURABLE: injected mouse clicks do not reach the game in weston-native: title_menu_item_can_be_clicked (weston-native)
-- NOT MEASURABLE: keyboard focus cannot be observed in this environment: gets_focus (weston-native, weston-xwayland)
-- NOT MEASURABLE: no screenshot support in this environment: title_menu_is_displayed (weston-native)
 
 ## What cannot be tested where
 
 Tests an environment cannot measure, from this run's skip reasons (NOT TESTED, a choice of the run, is not listed). A limit that is fixed drops off this table by itself. See LESSONS.md and the issues for each.
 
-| test | weston 15.0.1 (XWayland) | weston 15.0.1 (Wayland native) | measured in |
-|---|---|---|---|
-| f12_toggle |  | L2 | 16 of 17 environments |
-| f12_toggle_with_saved_window_larger_than_screen |  | L2 | 16 of 17 environments |
-| game_window_centred |  | L1 | 16 of 17 environments |
-| gets_focus | L4 | L4 | 15 of 17 environments |
-| splash_centred |  | L1 | 16 of 17 environments |
-| title_menu_is_displayed |  | L5 | 16 of 17 environments |
-| title_menu_item_can_be_clicked |  | L3 | 16 of 17 environments |
-| title_menu_responds_to_keys |  | L2 | 16 of 17 environments |
+| test | weston 15.0.1 (Wayland native) | measured in |
+|---|---|---|
+| game_window_centred | L1 | 16 of 17 environments |
+| splash_centred | L1 | 16 of 17 environments |
 
 - **L1** NOT APPLICABLE: window position is not a supported feature here. On native Wayland a client cannot position its own window, and this environment places every new window at random; Oolite saves only its window size, never its position
-- **L2** NOT MEASURABLE: injected keys do not reach the game in this environment
-- **L3** NOT MEASURABLE: injected mouse clicks do not reach the game in this environment
-- **L4** NOT MEASURABLE: keyboard focus cannot be observed in this environment
-- **L5** NOT MEASURABLE: no screenshot support in this environment
 
 ## Outcomes (control `rel264` v candidate, per cell)
 - **WORKS** tested, both pass every criterion. **FIXED** control fails, candidate passes (significant). **STILL BROKEN** both fail the same criterion. **REGRESSED** control passes, candidate fails (significant).
