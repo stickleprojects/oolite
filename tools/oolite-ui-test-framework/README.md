@@ -162,6 +162,60 @@ A skipped test always says which of three kinds of skip it is. None of them is a
 - `2` could not run: bad arguments or AppImage path, Docker unusable while Docker environments were requested (the report is still
   written, with "not available" rows), or nothing was measured.
 
+## The desktop matrix
+
+Every report has a **desktop matrix**: one table that answers "does each check work on each desktop?". It is built from the run's
+TEST lines, so it is the same for one environment or for all of them.
+
+**Rows: one per desktop.** A desktop is an OS, a window manager and a session: `Arch | KWin 6.8.4 | Wayland`. The OS is the
+distribution the test image is built from (`os` in `environments.toml`). The session is how the game talks to the display:
+- X11: an X server and a window manager.
+- XWayland: a Wayland compositor, with the game forced onto X11.
+- Wayland: the game as a native Wayland client.
+
+**Columns: one per check, in the order the game shows them.** The header's first row names the group, and the row under it names
+the check:
+
+| group | checks |
+|---|---|
+| start | prereqs (the test tools work here), launch, renders |
+| splash | no title bar, centred |
+| game window | title bar, centred, focus, size, keys, click, F12, F12 big |
+| other | tests that name no column; shown only when there is one |
+
+A test puts itself in a column with its `ui` marker (`@smoke(Column.F12)`, see [Add a test](#add-a-test)). Columns are added by
+`Column` members in [`markers.py`](src/oolite_ui_test_framework/markers.py), so they come from the data, not from a fixed list. A
+column with several tests (prereqs has eight) counts a run as passed only when all its tests passed in that run. A table under the
+matrix says what each column checks.
+
+**Cells:**
+
+| Key | |
+|---|---|
+| `3/3 ✅` every run passed | `2/3 ❌` at least one run failed (runs passed / runs measured) |
+| ➖ not applicable: not a feature there | ❓ not measurable: a gap in the test tools, with an issue |
+| `not run`: the environment or the test did not run | ¹ ² …: a numbered note under the table |
+
+**Notes** come from three places:
+- **A known issue** in [`known_issues.toml`](known_issues.toml): the environments, the column, the issue link and what goes wrong. It
+  shows only on a cell that does not pass, so a fixed issue disappears from the matrix by itself; then remove its entry.
+- **A skip's own reason**, for not applicable and not measurable cells.
+- **For a failing column with several tests**, which test failed and in how many runs.
+
+A failure with no note is news: nobody has explained it yet.
+
+**Where it appears:**
+
+| Where | What the cells say | Columns |
+|---|---|---|
+| each run's report, `results/<name>.md` | results: `3/3 ✅`, `0/3 ❌` | the columns that have results; `--all-columns` adds the rest as `not run`, to see the gaps |
+| the terminal, at the end of a run | the same results in plain text: `3/3 (PASS)`, `0/3 (FAIL)`, `N/A`, `N/M` | as the report |
+| [`docs/coverage.md`](docs/coverage.md), the coverage map | what we run, not results: ✅ we run this check here, ❌ we do not yet | every column, so gaps show |
+
+Regenerate the coverage map from the raw files of the latest full run with `./uitest.py coverage results/<run>.raw [results/<later
+run>.raw ...]`; a later file wins for the environments it has. [`examples/example-report.md`](examples/example-report.md) shows a
+real report's matrix.
+
 ## Environments
 
 `environments.toml` lists them; its header comment documents every key. Kinds:
@@ -207,7 +261,8 @@ function in `src/oolite_ui_test_framework/pass_fail.py`. It runs for every envir
 `@pytest.mark.only_wm("marco")` limits a test to some environments.
 
 **Its column in the desktop matrix, and its window (#109).** Mark the test with the column it belongs to; run it and the column appears
-in the report's matrix (columns are in `markers.Column` order; a test with no column goes in "other", a column that appears only when such a test ran):
+in the report's matrix (columns are in `markers.Column` order; a test with no column goes in "other", a column that appears only when such a test ran;
+see [The desktop matrix](#the-desktop-matrix)):
 
     from oolite_ui_test_framework.markers import Column, Window, smoke, ui_test
 
@@ -220,7 +275,7 @@ in the report's matrix (columns are in `markers.Column` order; a test with no co
     @ui_test(Column.KEYS, window=[Window.SPLASH, Window.MAIN])  # not in the smoke test; measures both windows
 
 - `smoke(...)` is `ui_test(..., smoke=True)`; `-m smoke` selects the smoke tests. `window=[]` means the test measures no window (a
-  precondition). A new column is one member of `Column` (and its label) in `markers.py`.
+  precondition). A new column is one member of `Column` in `markers.py`, with its group, label and description.
 - The same decorator on a class, as a module's `pytestmark`, or as `ui_defaults = smoke(...)` in a folder's `conftest.py` sets the
   defaults for every test under it (pytest itself ignores a `pytestmark` in a conftest.py). **The closest setting wins, argument by
   argument:** function, class, module, the nearest folder, then its parent folders. So a folder can set only `window`, and a module in
@@ -232,7 +287,7 @@ in the report's matrix (columns are in `markers.Column` order; a test with no co
   tag each untagged check. The TEST line records the windows measured (or the declared ones when the test has no tagged check).
 - Select by column or window with `--columns` / `--windows` (`--ui-column` / `--ui-window` for pytest); pytest's `-m` cannot select on
   a marker's arguments.
-- A known issue in `known_issues.toml` names its column by label or `Column` name (`check = "F12"`, or a list).
+- A known issue in `known_issues.toml` names its column by its `Column` name (`check = "F12_LARGER_THAN_SCREEN"`, or a list).
 
 **Launch rules: fixtures are opt-in.**
 - `launched_game`: share one launch. Read-only checks (frame, focus, centred) use it; the game starts once per (environment, build,

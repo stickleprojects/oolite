@@ -73,7 +73,9 @@ Everything is in `tools/oolite-ui-test-framework/results/`:
   `ui` marker names its column), `3/3 ✅` every run passed, `2/3 ❌` at least one failed, ➖ not applicable, ❓ not measurable, with a
   numbered note for each known issue and for a failing column with several tests (which test failed). `--all-columns` shows every column. Then **What ran where**, a grid
   of environment x test (`3/3 (PASS)`, `1/3 (FAIL)`: runs passed / runs, `–` not run) with the reason for every test that did not
-  run, then the verdicts and counts. What the tests cover overall is in
+  run, then the verdicts and counts. How to read the matrix (rows,
+  column groups, notes, known issues) is in
+  [The desktop matrix](../../tools/oolite-ui-test-framework/README.md#the-desktop-matrix); what the tests cover overall is in
   [docs/coverage.md](../../tools/oolite-ui-test-framework/docs/coverage.md).
 - `<name>.raw`: one line per run and per test (`grep "outcome=failed" <name>.raw` lists failures with their reason).
 - `<name>.logs/`: the game's own log for every launch. Key presses are logged, so you can see whether a key reached the game.
