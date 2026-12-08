@@ -213,6 +213,7 @@ def run_startup(session, game, opts=Opts(), clock=Clock):
                splash_frame=spl_dec if chg is not None else None)
     rec["client"] = geometry.fmt_geom(o.client) if o.client else None
     if o.asked: rec["asked"] = ",".join("%s:%s" % (k, v) for k, v in o.asked.items())
+    rec.update(probe_libraries())   # the game window is up: its decorations are loaded by now (#98)
     return rec
 
 
@@ -274,10 +275,15 @@ def libraries_loaded(pids=None, read=None):
     return {"decor_plugin": ",".join(sorted(plugins)) or "none", "host_gtk": gtk}
 
 
+def probe_libraries():
+    """libraries_loaded(), never raising: a probe that cannot read the game says so (None) instead of failing the run."""
+    try: return libraries_loaded()
+    except Exception: return {"decor_plugin": None, "host_gtk": None}
+
+
 def record(session, game, wm, build, screen, run, opts=Opts(), clock=Clock):
     """One full run -> final RESULT record (with checks applied at opts.tol). The caller starts and stops the game."""
     rec = run_startup(session, game, opts, clock)
-    if not rec.get("exited"): rec.update(libraries_loaded())   # the game window is up: decorations are loaded by now
     if opts.toggle and session.backend is not None and not rec.get("exited"): rec.update(run_toggle(session, game, opts, clock))
     elif opts.toggle and session.backend is not None: rec.update(t_ok=0, t_method="key", t_frame=0, t_focus=0, t_dx=None, t_dy=None, t_centred=0)
     rec.update(wm=wm, build=build, screen=screen, run=run)

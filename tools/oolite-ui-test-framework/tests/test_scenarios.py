@@ -241,3 +241,18 @@ def test_libraries_loaded_names_the_decoration_plugin_and_whether_host_gtk_came_
     def gone(pid): raise FileNotFoundError(pid)
     assert scenarios.libraries_loaded(["1"], read=gone) == {"decor_plugin": None, "host_gtk": None}
     assert scenarios.libraries_loaded([]) == {"decor_plugin": None, "host_gtk": None}
+
+
+def test_every_startup_records_what_the_game_loaded_for_decorations(monkeypatch):
+    """The pytest plugin calls run_startup, not record: the probe must be in run_startup, or Docker runs never record it (#98)."""
+    monkeypatch.setattr(scenarios, "libraries_loaded", lambda: {"decor_plugin": "cairo:bundled", "host_gtk": 0})
+    rec = startup([(1.0, splash()), (4.0, FINAL)])
+    assert (rec["decor_plugin"], rec["host_gtk"]) == ("cairo:bundled", 0)
+    assert "decor_plugin" not in startup([(1.0, splash()), (4.0, FINAL)], present=False)   # no game window: nothing to read
+
+
+def test_a_probe_that_breaks_records_unknown_and_never_fails_the_run(monkeypatch):
+    def boom(): raise RuntimeError("pgrep missing")
+    monkeypatch.setattr(scenarios, "libraries_loaded", boom)
+    rec = startup([(1.0, splash()), (4.0, FINAL)])
+    assert (rec["decor_plugin"], rec["host_gtk"]) == (None, None)

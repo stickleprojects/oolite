@@ -138,7 +138,7 @@ one result set per build (`<OUT>/<label>.raw` and `.md`) and the comparison (`<O
 
 | File | Contents |
 |---|---|
-| `<name>.md` | the report: Purpose, Builds, headline, **What a pass covers** (the tests and windows measured, where, and what no test covers: a PASS means only that), **Desktop matrix** (one row per desktop, OS / window manager / session, one column per matrix column the run has results for, from the tests' `ui` markers: `3/3 ✅` every run passed, `2/3 ❌` at least one failed, ➖ not applicable, ❓ not measurable, with numbered notes from `known_issues.toml`; a failing column with several tests gets a note naming the test that failed), **What ran where** (environment x test grid: runs passed / measured, `3/3 (PASS)`, `–` = not run, then each skip reason and where it applied), **What cannot be tested where** (each test an environment cannot measure, with the reason, built from the run's skips so fixed limits drop off), verdicts, counts per environment, live-desktop table |
+| `<name>.md` | the report: Purpose, Builds, headline, **What a pass covers** (the tests and windows measured, where, and what no test covers: a PASS means only that), **Desktop matrix** (one row per desktop, OS / window manager / session, one column per matrix column the run has results for, from the tests' `ui` markers: `3/3 ✅` every run passed, `2/3 ❌` at least one failed, ➖ not applicable, ❓ not measurable, with numbered notes from `known_issues.toml`; a failing column with several tests gets a note naming the test that failed), **What ran where** (environment x test grid: runs passed / measured, `3/3 (PASS)`, `–` = not run, then each skip reason and where it applied), **What cannot be tested where** (each test an environment cannot measure, with the reason, built from the run's skips so fixed limits drop off), **Window decorations loaded** (per environment: the libdecor plugin the game mapped, bundled or from the host, and whether a host GTK library came in, read from `/proc/<pid>/maps` once the window is up, #98; RESULT `decor_plugin=` `host_gtk=`), verdicts, counts per environment, live-desktop table |
 | `<name>.raw` | one RESULT line per run (with `start`, a UTC timestamp, and `startup_secs`), one TEST line per test (`column` and `window` from its ui marker and its checks, outcome, `start`, `secs` over setup + call + teardown, reason), plus WMVER / HOSTENV / SKIP lines |
 | `<name>-env.txt` | the machine and tool versions |
 | `<name>.parts/` | raw output and JUnit XML per container |
@@ -228,7 +228,8 @@ real report's matrix.
   folders in `stages/`, and `game = "native"` or `"x11"` says how the game picks its video driver. The container is built from
   `stages/distros/<distro>/Dockerfile`; `stage.sh start` starts the desktop and `stage.sh tidyup --all` stops it. The game is
   started by the framework, as in every other environment. RESULT lines add `distro= desktop= session= game=`. So far:
-  `gnome-wayland-native` and `gnome-wayland-x11` (Ubuntu 26.04, GNOME 50), only when named with `--env`.
+  `gnome-wayland-native` and `gnome-wayland-x11` (Ubuntu 26.04, GNOME 50), and `gnome-wayland-native-noplugins`, the same desktop
+  without libdecor's decoration plugins (`variant = "noplugins"`, #98), only when named with `--env`.
 
 How each environment is observed is set by `probes`: `x11` (python-xlib, or xwininfo/xprop/xdotool), `kwin` (KWin scripting over
 D-Bus), `sway` (IPC), `gnome` (the stages' `observe.sh`, i.e. GNOME Shell's own view; it also takes the window screenshots), `ask`

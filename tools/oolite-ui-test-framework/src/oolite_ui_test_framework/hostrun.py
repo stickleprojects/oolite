@@ -15,6 +15,7 @@ import io
 import json
 import datetime
 import os
+import stat
 import shutil
 import socket
 import re
@@ -99,7 +100,29 @@ def parse_build(b):
     """'label:path' -> (label, realpath), or exit 2."""
     label, _, path = b.partition(":")
     if not label or not path or not os.path.isfile(path): _die("AppImage not found or bad label:path '%s'" % b)
-    return label, os.path.realpath(path)
+    path = os.path.realpath(path)
+    bad = private_entries(os.path.dirname(path))
+    if bad: _die("the AppImage's folder %s has %s that other users cannot read. Each run copies that folder (game data may sit beside "
+                 "the AppImage), and the GNOME stages copy it as another user, so every test there would fail. Give the AppImage a folder "
+                 "of its own, or make the folder readable (chmod -R o+rX)" % (os.path.dirname(path), ", ".join(bad[:3]) + (" ..." if len(bad) > 3 else "")))
+    return label, path
+
+
+def private_entries(folder):
+    """What Game.start copies from an AppImage's folder (everything but *.AppImage) that other users cannot read: a file without o+r,
+    a folder without o+rx. Paths relative to the folder."""
+    bad = []
+    for n in sorted(os.listdir(folder)):
+        if n.endswith(".AppImage"): continue
+        top = os.path.join(folder, n)
+        for p in [top] + ([os.path.join(d, x) for d, ds, fs in os.walk(top) for x in ds + fs] if os.path.isdir(top) and not os.path.islink(top) else []):
+            try: m = os.lstat(p).st_mode
+            except OSError: continue
+            if stat.S_ISLNK(m): continue
+            if (stat.S_ISDIR(m) and (m & 0o005) != 0o005) or (not stat.S_ISDIR(m) and not m & 0o004):
+                bad.append(os.path.relpath(p, folder) + ("/" if stat.S_ISDIR(m) else ""))
+            if len(bad) > 3: return bad
+    return bad
 
 
 def parse_notes(a, labels):
