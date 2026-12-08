@@ -121,12 +121,13 @@ def tag_of(test, tags=None):
 
 
 def column_tests(test_names, tags=None, all_columns=False):
-    """{Column: [tests]} in column order: the columns that have a test here, or every column (all_columns, to see the gaps)."""
+    """{Column: [tests]} in column order: the columns that have a test here, or every column (all_columns, to see the gaps).
+    UNCLASSIFIED shows only when some test is in it: it is a home for untagged tests, not a check that can have a gap."""
     out = {c: [] for c in Column}
     for t in dict.fromkeys(test_names):
         tg = tag_of(t, tags)
         if tg: out[tg[0]].append(t)
-    return {c: ts for c, ts in out.items() if ts or all_columns}
+    return {c: ts for c, ts in out.items() if ts or (all_columns and c != Column.UNCLASSIFIED)}
 
 
 def cell_for(outcomes, tests):

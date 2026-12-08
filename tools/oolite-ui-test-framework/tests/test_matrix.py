@@ -133,6 +133,8 @@ def test_columns_come_from_the_tags_in_column_order_with_unclassified_last():
     assert rows[0].cells[Column.UNCLASSIFIED].tests == 2      # a column this code does not know is unclassified too
     every = matrix.build_rows(tests, "b", ["e"], lambda e: ("Arch", e, "X11"), tags=tags, all_columns=True)
     assert list(every[0].cells) == list(Column) and every[0].cells[Column.F12].state == matrix.NOT_RUN
+    tagged = matrix.build_rows(runs("e", "has_frame", "passed"), "b", ["e"], lambda e: ("Arch", e, "X11"), tags=tags, all_columns=True)
+    assert list(tagged[0].cells) == [c for c in Column if c != Column.UNCLASSIFIED]   # no untagged test: no unclassified column
 
 
 def test_a_test_with_tags_wins_over_the_legacy_mapping_and_an_unknown_old_test_is_left_out():
@@ -191,7 +193,7 @@ def test_coverage_writes_between_the_markers_and_a_later_file_wins(tmp_path):
     assert row.split(" | ")[3:6] == ["not run", "not run", "❓ ¹"]           # 2.raw replaced 1.raw for openbox
     assert "From: 1.raw, 2.raw." in text and "| Debian 12 | KWin | X11 | not run |" in text   # every environment gets a row
     assert "KWin | XWayland" in text and text.count("| Arch | KWin | XWayland |") == 1      # the headed KWin has no row of its own
-    assert "| F12 with window larger than screen |" in text and "| unclassified |" in text      # coverage shows every column
+    assert "| F12 with window larger than screen |" in text and "unclassified" not in text   # every check column; unclassified only when a test is in it
 
 
 def test_coverage_without_markers_or_raw_files_says_what_to_do(tmp_path, capsys):
