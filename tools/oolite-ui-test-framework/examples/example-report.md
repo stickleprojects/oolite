@@ -24,7 +24,7 @@ here as an example of every section. The machine's Environment section is left o
 PASS (or a passing count) means only that these tests passed, in these environments, for the builds named above. It is not a statement that the build works.
 
 - **Tests measured:** appimage_is_executable_file, environment_started, f12_toggle, f12_toggle_with_saved_window_larger_than_screen, fake_input_offered, game_launches, game_window_centred, gets_focus, has_frame, input_tool_present, key_repeat_off, render_device, saved_window_size_restored, screenshot_support, splash_centred, splash_has_no_title_bar, title_menu_is_displayed, title_menu_item_can_be_clicked, title_menu_responds_to_keys, window_fits_screen, window_size_as_requested
-- **Windows measured:** splash (splash no title bar, splash centred); game window (title bar, focus, game centred, keys, click, F12, saved size, renders)
+- **Windows measured:** splash (splash no title bar, splash centred); game window (title bar, focus, game centred, keys, click, F12, F12 with window larger than screen, saved size, renders)
 - **Where:** 17 environment(s): gnome 50.1 (XWayland, Ubuntu 26.04), gnome 50.1 (Wayland native, Ubuntu 26.04), kwin 5.27.5 (X11), kwin 6.8.4 (XWayland), kwin 6.8.4 (Wayland native), marco 1.29.0 (X11), muffin 6.6.3 (X11), mutter 43.8 (X11), mutter 51.2 (XWayland), openbox 3.6.1 (X11), openbox 3.6.1 (X11, Fedora 44), openbox 3.6.1 (X11, Ubuntu 26.04), sway 1.12 (XWayland), sway 1.12 (Wayland native), weston 15.0.1 (XWayland), weston 15.0.1 (Wayland native), xfwm4 4.20.0 (X11)
 - **Hosts:** Docker images stages/debian/wayland/arch/fedora/ubuntu, software rendering
 
@@ -41,25 +41,25 @@ PASS (or a passing count) means only that these tests passed, in these environme
 
 **Key:** ✅ every run passed · ❌ at least one run failed · ➖ not applicable (not a feature there) · ❓ not measurable (a gap in the test tools) · not run: the environment or the test did not run · `3/3` = runs passed / runs measured · ¹ ² … = see the notes under the table
 
-| OS | Window manager | Session | splash no title bar | title bar | focus | splash centred | game centred | keys | click | F12 | saved size | renders |
-|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| Arch | KWin 6.8.4 | XWayland | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
-| Arch | KWin 6.8.4 | Wayland | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
-| Arch | Marco 1.29.0 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
-| Arch | Muffin 6.6.3 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
-| Arch | Mutter 51.2 | XWayland | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
-| Arch | Openbox 3.6.1 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
-| Arch | Sway 1.12 | XWayland | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
-| Arch | Sway 1.12 | Wayland | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
-| Arch | Weston 15.0.1 | XWayland | 3/3 ✅ | 3/3 ✅ | ❓ ¹ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
-| Arch | Weston 15.0.1 | Wayland | 0/3 ❌ ² | 3/3 ✅ | ❓ ¹ | ➖ ³ | ➖ ³ | ❓ ⁴ | ❓ ⁵ | ❓ ⁶ | 3/3 ✅ | ❓ ⁷ |
-| Arch | Xfwm4 4.20.0 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
-| Debian 12 | KWin 5.27.5 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 2/3 ❌ ⁸ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
-| Debian 12 | Mutter 43.8 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
-| Fedora 44 | Openbox 3.6.1 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
-| Ubuntu 26.04 | GNOME 50.1 | XWayland | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
-| Ubuntu 26.04 | GNOME 50.1 | Wayland | 0/3 ❌ ⁹ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 0/3 ❌ ¹⁰ | 3/3 ✅ | 3/3 ✅ |
-| Ubuntu 26.04 | Openbox 3.6.1 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| OS | Window manager | Session | splash no title bar | title bar | focus | splash centred | game centred | keys | click | F12 | F12 with window larger than screen | saved size | renders | launch | preconditions |
+|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Arch | KWin 6.8.4 | XWayland | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Arch | KWin 6.8.4 | Wayland | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Arch | Marco 1.29.0 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Arch | Muffin 6.6.3 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Arch | Mutter 51.2 | XWayland | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Arch | Openbox 3.6.1 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Arch | Sway 1.12 | XWayland | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Arch | Sway 1.12 | Wayland | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Arch | Weston 15.0.1 | XWayland | 3/3 ✅ | 3/3 ✅ | ❓ ¹ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Arch | Weston 15.0.1 | Wayland | 0/3 ❌ ² | 3/3 ✅ | ❓ ¹ | ➖ ³ | ➖ ³ | ❓ ⁴ | ❓ ⁵ | ❓ ⁶ | ❓ ⁶ | 3/3 ✅ | ❓ ⁷ | 3/3 ✅ | 3/3 ✅ |
+| Arch | Xfwm4 4.20.0 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Debian 12 | KWin 5.27.5 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 2/3 ❌ ⁸ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Debian 12 | Mutter 43.8 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Fedora 44 | Openbox 3.6.1 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Ubuntu 26.04 | GNOME 50.1 | XWayland | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Ubuntu 26.04 | GNOME 50.1 | Wayland | 0/3 ❌ ⁹ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 0/3 ❌ ¹⁰ | 0/3 ❌ ¹⁰ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
+| Ubuntu 26.04 | Openbox 3.6.1 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
 
 **Notes**
 

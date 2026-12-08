@@ -1,7 +1,8 @@
 # Known issues: each one marks its cells in the desktop matrix (the report) and in docs/coverage.md with a numbered note (#102).
-# One [[issue]] per problem: envs (environment names from environments.toml), check (a column of the matrix: splash no title bar,
-# title bar, focus, splash centred, game centred, keys, click, F12, saved size, renders), link (the issue), note (what goes wrong, and
-# why if known). A cell gets the note only when it is not a pass, so a fixed issue stops showing by itself; remove its entry then.
+# One [[issue]] per problem: envs (environment names from environments.toml), check (a column of the matrix, by its label or its
+# markers.Column name: splash no title bar, title bar, focus, splash centred, game centred, keys, click, F12,
+# "F12 with window larger than screen", saved size, renders, launch, preconditions, unclassified; or a list of them), link (the issue),
+# note (what goes wrong, and why if known). A cell gets the note only when it is not a pass, so a fixed issue stops showing by itself; remove its entry then.
 
 [[issue]]
 envs = ["gnome-wayland-native", "mutter-native"]
@@ -12,7 +13,7 @@ Proven: with only libdecor swapped for the C libdecor 0.2.5 it passes 3/3. Worka
 
 [[issue]]
 envs = ["gnome-wayland-native", "mutter-native"]
-check = "F12"
+check = ["F12", "F12 with window larger than screen"]
 link = "https://github.com/OoliteProject/oolite/issues/793"
 note = """F12 does not return to a window on GNOME Wayland: on the second F12 mutter keeps the window full screen. The cause is \
 libdecor-rs, proven by the same swap (3/3 with the C libdecor). Workaround: SDL_VIDEODRIVER=x11."""
@@ -43,6 +44,6 @@ feature there (see docs/weston.md)."""
 
 [[issue]]
 envs = ["weston-native"]
-check = "F12"
+check = ["F12", "F12 with window larger than screen"]
 link = "https://github.com/OoliteProject/oolite/issues/793"
 note = """F12 does not return to a window on Weston Wayland, as on GNOME Wayland. Swapping in the C libdecor fixes it (3/3)."""

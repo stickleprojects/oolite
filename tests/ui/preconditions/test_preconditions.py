@@ -4,7 +4,7 @@ import pytest
 
 from oolite_ui_test_framework import geometry, preconditions as pre
 
-pytestmark = pytest.mark.game
+pytestmark = pytest.mark.game   # column PRECONDITIONS, no window: set for the whole folder in conftest.py (ui_defaults)
 
 
 @pytest.mark.once_per_build

@@ -18,7 +18,7 @@ pinned Docker images. `uitest` is plain stdlib Python, so it can later be hooked
 | `run_unattended.sh` | the full comparison, unattended: every environment x screen x build, resumable (see [Unattended runs](#unattended-runs-run_unattendedsh)) |
 | [`LESSONS.md`](LESSONS.md) | what we learnt making the tests reliable: each environment quirk, its cause and fix (read before "fixing" something odd; add to it) |
 | `environments.toml` | the test environments: one `[env.<name>]` table per window manager or compositor |
-| `known_issues.toml` | the known issues the desktop matrix marks with a numbered note: environment, check, issue link and note (#102) |
+| `known_issues.toml` | the known issues the desktop matrix marks with a numbered note: environment, column (`check`), issue link and note (#102) |
 | [`docs/coverage.md`](docs/coverage.md) | **what the tests cover**: the desktop matrix of what was tested where, the windows, builds and OSes, and the issue for each gap (#99) |
 | [`stages/`](stages/README.md) | the steps of a run (start the desktop, launch, observe, collect, tidy up) as scripts you can run by hand in a container: `uitest stages shell` / `uitest stages run` (#80; Ubuntu 26.04 GNOME Wayland so far) |
 | `docker/` | one Dockerfile per family of environments (see its README) |
@@ -47,6 +47,7 @@ Three layers, each usable on its own:
         ./uitest.py base:/path/Base.AppImage fix:/path/Fix.AppImage        # shorthand: run each build, then compare; the first is the control
         ./uitest.py --list                                                  # the environments
         ./uitest.py coverage results/<full run>.raw                         # what was tested where, into docs/coverage.md
+        ./uitest.py tests                                                   # each test's matrix column, windows and smoke flag, and where each was set
 
 Each build is `label:path`. Every run needs `--desc`; it is left out of the examples on this page. The shorthand with several builds
 writes `results/<name>-<label>.*` per build and the comparison as `results/<name>.*`. `uitest compare` takes `--candidate` more than
@@ -63,6 +64,8 @@ once, `--report PATH`, `--desc`, `--minruns`, `--strict` and `-q`; a result set 
 | `--toggle` | also run the F12 fullscreen round trip |
 | `--tests a,b` | only these tests (the `test_` prefix is optional); the report then says PARTIAL RUN |
 | `--quick` | smoke preset: 1 run, first screen size, only `game_launches,title_menu_is_displayed` unless `--tests` is given |
+| `--columns F12,KEYS` / `--windows splash` | only the tests in these desktop-matrix columns / that declare one of these windows (names from `uitest tests`; see [Add a test](#add-a-test)) |
+| `--all-columns` | the report's desktop matrix shows every column, `not run` where nothing ran, to see the gaps (default: only columns with results) |
 | `--runs N` | runs per environment and build (default 10); `--host-runs N` for your desktop (default 5) |
 | `--screens WxH,2head` | screen sizes (default `3840x1080`; `2head` = two 1920x1080 monitors) |
 | `-q` | print only `PASS` or `FAIL`; errors go to stderr; the report files are still written |
@@ -135,8 +138,8 @@ one result set per build (`<OUT>/<label>.raw` and `.md`) and the comparison (`<O
 
 | File | Contents |
 |---|---|
-| `<name>.md` | the report: Purpose, Builds, headline, **What a pass covers** (the tests and windows measured, where, and what no test covers: a PASS means only that), **Desktop matrix** (one row per desktop, OS / window manager / session, one column per check: `3/3 ✅` every run passed, `2/3 ❌` at least one failed, ➖ not applicable, ❓ not measurable, with numbered notes from `known_issues.toml`), **What ran where** (environment x test grid: runs passed / measured, `3/3 (PASS)`, `–` = not run, then each skip reason and where it applied), **What cannot be tested where** (each test an environment cannot measure, with the reason, built from the run's skips so fixed limits drop off), verdicts, counts per environment, live-desktop table |
-| `<name>.raw` | one RESULT line per run (with `start`, a UTC timestamp, and `startup_secs`), one TEST line per test (outcome, `start`, `secs` over setup + call + teardown, reason), plus WMVER / HOSTENV / SKIP lines |
+| `<name>.md` | the report: Purpose, Builds, headline, **What a pass covers** (the tests and windows measured, where, and what no test covers: a PASS means only that), **Desktop matrix** (one row per desktop, OS / window manager / session, one column per matrix column the run has results for, from the tests' `ui` markers: `3/3 ✅` every run passed, `2/3 ❌` at least one failed, ➖ not applicable, ❓ not measurable, with numbered notes from `known_issues.toml`; a failing column with several tests gets a note naming the test that failed), **What ran where** (environment x test grid: runs passed / measured, `3/3 (PASS)`, `–` = not run, then each skip reason and where it applied), **What cannot be tested where** (each test an environment cannot measure, with the reason, built from the run's skips so fixed limits drop off), verdicts, counts per environment, live-desktop table |
+| `<name>.raw` | one RESULT line per run (with `start`, a UTC timestamp, and `startup_secs`), one TEST line per test (`column` and `window` from its ui marker and its checks, outcome, `start`, `secs` over setup + call + teardown, reason), plus WMVER / HOSTENV / SKIP lines |
 | `<name>-env.txt` | the machine and tool versions |
 | `<name>.parts/` | raw output and JUnit XML per container |
 | `<name>.logs/` | the game's `Latest.log` for every launch (key presses are logged) |
@@ -202,6 +205,34 @@ Add a function to a file in [`tests/ui/`](../../tests/ui/) (`app/`, `window/` or
 function in `src/oolite_ui_test_framework/pass_fail.py`. It runs for every environment x run of the one build under test, with ids like
 `test_gets_focus[marco-x11-run3]`. Select with `-k` or the markers `-m family_kwin`, `-m session_xwayland`, `-m env_marco`;
 `@pytest.mark.only_wm("marco")` limits a test to some environments.
+
+**Its column in the desktop matrix, and its window (#109).** Mark the test with the column it belongs to; run it and the column appears
+in the report's matrix (columns are in `markers.Column` order; a test with no column goes in "unclassified"):
+
+    from oolite_ui_test_framework.markers import Column, Window, smoke, ui_test
+
+    @smoke(Column.F12)                                         # in the smoke test; window defaults to the game window
+    def test_f12_toggle(fresh_game, env_session): ...
+
+    @smoke(Column.SPLASH_CENTRED, window=Window.SPLASH)        # measures the splash
+    def test_splash_centred(launched_game, env_session): ...
+
+    @ui_test(Column.KEYS, window=[Window.SPLASH, Window.MAIN])  # not in the smoke test; measures both windows
+
+- `smoke(...)` is `ui_test(..., smoke=True)`; `-m smoke` selects the smoke tests. `window=[]` means the test measures no window (a
+  precondition). A new column is one member of `Column` (and its label) in `markers.py`.
+- The same decorator on a class, as a module's `pytestmark`, or as `ui_defaults = smoke(...)` in a folder's `conftest.py` sets the
+  defaults for every test under it (pytest itself ignores a `pytestmark` in a conftest.py). **The closest setting wins, argument by
+  argument:** function, class, module, the nearest folder, then its parent folders. So a folder can set only `window`, and a module in
+  it only the column. `./uitest.py tests` lists every test with its column, windows and smoke flag, and where each was set.
+- A value that is not a `Column` / `Window` member (a plain string, a typo) stops collection with the valid names and where it was set.
+- **The window cannot drift from what the test measures.** Every check in `pass_fail.py` declares the window it reads
+  (`@measures(Window.SPLASH)`); for an ad hoc check, say it: `enforce(result, window=Window.SPLASH)`. A test whose check measured a
+  window the test does not declare fails with `UI MARKER: ... set window=Window.SPLASH`; a test that declares several windows must
+  tag each untagged check. The TEST line records the windows measured (or the declared ones when the test has no tagged check).
+- Select by column or window with `--columns` / `--windows` (`--ui-column` / `--ui-window` for pytest); pytest's `-m` cannot select on
+  a marker's arguments.
+- A known issue in `known_issues.toml` names its column by label or `Column` name (`check = "F12"`, or a list).
 
 **Launch rules: fixtures are opt-in.**
 - `launched_game`: share one launch. Read-only checks (frame, focus, centred) use it; the game starts once per (environment, build,

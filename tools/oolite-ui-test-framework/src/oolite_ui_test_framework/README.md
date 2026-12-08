@@ -12,7 +12,9 @@ How the parts fit together is described under "How it works" in the [framework R
 | `fakeinput.py` | keys through KWin's fake-input protocol |
 | `scenarios.py` | the game launch, startup sampling and the F12 round trip |
 | `geometry.py` | window geometry: frame, focus, centring offsets added to the raw records |
-| `pass_fail.py` | each game test's outcome (passed, failed or skipped, with a reason) from a launch record |
+| `pass_fail.py` | each game test's outcome (passed, failed or skipped, with a reason) from a launch record; each check declares the window it reads (`@measures`) |
+| `markers.py` | the `Column` and `Window` enums and the `ui_test()` / `smoke()` markers: a test's desktop-matrix column, windows and smoke flag (#109) |
+| `matrix.py` | the desktop matrix and the coverage map, with columns from the TEST lines |
 | `shared_launch.py` | one game launch shared by several tests, and the check that each test left it unchanged |
 | `raw_results.py` | the raw result lines (RESULT, SKIP, ...) |
 | `report.py` | statistics over many runs and the Markdown report |
@@ -21,4 +23,4 @@ How the parts fit together is described under "How it works" in the [framework R
 | `render_check.py` | did the game render: image check, frozen-window check, GL errors in the log |
 | `ocr.py` | optional OCR of a cropped screenshot |
 | `ui/components/`, `ui/pages/` | what is drawn: one module per screen component (e.g. `menu_list.py`) and per game screen (e.g. `title_menu.py`) |
-| `envinfo.py`, `xtool.py`, `pytest_helpers.py` | machine details for the report, X tools for host mode, `enforce()` |
+| `envinfo.py`, `xtool.py`, `pytest_helpers.py` | machine details for the report, X tools for host mode, `enforce()` (with the window rule) |
