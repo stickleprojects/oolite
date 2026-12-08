@@ -51,6 +51,31 @@ def read_state(path=STATE_FILE, run=subprocess.run):
     return dict(zip(names, vals))
 
 
+def plan(env, has_backend, display, render_ok=True):
+    """What start() builds for `env`, without starting anything: {"probes": probe names kept, in order; "backend": the backend
+    start() picks after the probes ("x", "kwin", "sway", "weston", "gnome"), or None when the desktop's start already made one
+    (`has_backend`) or none applies; "hooks": what runs after the compositor is up; "injector": the key injector binary, or None
+    for xdotool}. `display`: an X display is set. `render_ok`: the environment's render device is there (a bool, or a callable
+    asked only when it matters). tests/test_plan.py pins the answer for every environment (#111)."""
+    backend = "pre" if has_backend else None; probes = []
+    for name, _ in env.probe_specs:
+        if name == "x11" and backend is None:
+            if not display: continue
+            backend = "x"
+        probes.append(name)
+    native = env.kind == "wayland" and env.session == "Wayland native"
+    # no X display: find, place and grab the window through KWin. Not on the host (ScreenShot2 is permission-checked there), and not
+    # without a render device (KWin would crash on the first grab; the render_device precondition test says so instead)
+    if backend is None and native and "kwin" in probes and (render_ok() if callable(render_ok) else render_ok): backend = "kwin"
+    # the same for sway: the window from its tree, screenshots with grim (wlroots screencopy)
+    if backend is None and native and "sway" in probes: backend = "sway"
+    # weston with a VNC seat: the window from its scene graph, screenshots through the VNC injector (#53)
+    if backend is None and native and "weston" in probes and env.keys == "vnc": backend = "weston"
+    if backend is None and "gnome" in probes: backend = "gnome"
+    hooks = ["weston-keyboard-log"] if env.kind == "wayland" and env.keys == "vnc" and any(n == "weston" for n, _ in env.probe_specs) else []
+    return {"probes": probes, "backend": None if backend == "pre" else backend, "hooks": hooks, "injector": fakeinput.BINARIES.get(env.keys)}
+
+
 class Session:
     def __init__(self, env, screen="3840x1080", sleep=time.sleep, log_dir="/tmp", probe_kw=None, helper=None):
         self.env = env; self.screen = screen; self.sleep = sleep; self.log_dir = log_dir; self.probe_kw = probe_kw or {}; self.helper = helper
@@ -125,7 +150,7 @@ class Session:
             if not os.path.exists(sock): raise SessionError("%s failed to start (no wayland socket %s): %s" % (e.name, e.ready_socket, self._tail("wm.log")))
             for c in e.post_start: self._run(c)
             if e.keys == "vnc": self._connect_vnc_seat()
-            if e.keys == "vnc" and any(n == "weston" for n, _ in e.probe_specs): self._weston_keyboard_log()
+            if "weston-keyboard-log" in plan(e, self.backend is not None, bool(os.environ.get("DISPLAY")))["hooks"]: self._weston_keyboard_log()
             self.primary = (0, 0, self.w, self.h)
             if e.session == "XWayland":
                 disp = None
@@ -156,21 +181,13 @@ class Session:
             m = re.search(e.version_re, self._run(e.version_cmd + " 2>&1") or "")
             self.version = m[0] if m else ""
         self._make_probes()
-        kwin = next((p for p, _ in self.probes if p.name == "kwin"), None)
-        # no X display: find, place and grab the window through KWin. Not on the host (ScreenShot2 is permission-checked there), and not
-        # without a render device (KWin would crash on the first grab; the render_device precondition test says so instead)
-        if self.backend is None and e.kind == "wayland" and e.session == "Wayland native" and kwin is not None and preconditions.render_device(e) is None:
-            self.backend = window_probes.KWinBackend(kwin, dict(os.environ))
-        sway = next((p for p, _ in self.probes if p.name == "sway"), None)
-        # the same for sway: the window from its tree, screenshots with grim (wlroots screencopy)
-        if self.backend is None and e.kind == "wayland" and e.session == "Wayland native" and sway is not None:
-            self.backend = window_probes.SwayBackend(sway, dict(os.environ))
-        weston = next((p for p, _ in self.probes if p.name == "weston"), None)
-        # weston with a VNC seat: the window from its scene graph, screenshots through the VNC injector (#53)
-        if self.backend is None and e.kind == "wayland" and e.session == "Wayland native" and weston is not None and e.keys == "vnc":
-            self.backend = window_probes.WestonBackend(weston, dict(os.environ))
-        gnome = next((p for p, _ in self.probes if p.name == "gnome"), None)
-        if self.backend is None and gnome is not None: self.backend = window_probes.GnomeBackend(gnome)
+        if self.backend is None:
+            choice = plan(e, False, bool(os.environ.get("DISPLAY")), lambda: preconditions.render_device(e) is None)["backend"]
+            probe = {p.name: p for p, _ in self.probes}.get(choice)
+            if choice == "kwin": self.backend = window_probes.KWinBackend(probe, dict(os.environ))
+            elif choice == "sway": self.backend = window_probes.SwayBackend(probe, dict(os.environ))
+            elif choice == "weston": self.backend = window_probes.WestonBackend(probe, dict(os.environ))
+            elif choice == "gnome": self.backend = window_probes.GnomeBackend(probe)
         if e.session == "XWayland" and self.backend is not None and e.kind != "stages":
             # XWayland generates the key repeat itself (from KWin's fake-input keys too), as release + press pairs: off, as in the X11 sessions
             self.backend.autorepeat_off()
@@ -241,10 +258,10 @@ class Session:
 
     def _make_probes(self):
         env = dict(os.environ); self.probes = []
+        keep = plan(self.env, self.backend is not None, bool(env.get("DISPLAY")))["probes"]
         for name, fields in self.env.probe_specs:
-            if name == "x11" and self.backend is None:
-                if not os.environ.get("DISPLAY"): continue
-                self.backend = window_probes.x_backend(env)
+            if name not in keep: continue   # x11 with no display and no backend yet
+            if name == "x11" and self.backend is None: self.backend = window_probes.x_backend(env)
             self.probes.append((window_probes.make_probe(name, env, backend=self.backend, **(self.probe_kw if name == "ask" else {})), fields))
 
     # ---- observation
