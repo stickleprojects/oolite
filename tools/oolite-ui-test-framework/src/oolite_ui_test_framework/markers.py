@@ -15,32 +15,48 @@ The same decorator on a class, as a module's `pytestmark`, or as `ui_defaults = 
 defaults for every test in it. The closest setting wins, argument by argument: function, class, module, the nearest folder, then its
 parent folders. A test with no column goes in the UNCLASSIFIED column; a test with no window is taken to measure the game window.
 
-The values are slugs with no spaces (they are written into the raw files' TEST lines); `.label` is the name shown in the matrix.
+The values are slugs with no spaces (they are written into the raw files' TEST lines); `.group` and `.label` are the two header rows of the matrix.
 This module needs no pytest until a decorator is used, so the report can read the enums on a host without pytest."""
 from dataclasses import dataclass, field
 from enum import StrEnum
 
 
 class Column(StrEnum):
-    """A column of the desktop matrix. Definition order is column order; a new column is one member here plus its label below."""
+    """A column of the desktop matrix. Definition order is column order, which follows the game: the start-up checks, then the splash,
+    then the game window. A new column is one member here plus its group, label and description below."""
+    PRECONDITIONS = "preconditions"
+    LAUNCH = "launch"
+    RENDERS = "renders"
     SPLASH_NO_TITLE_BAR = "splash_no_title_bar"
-    TITLE_BAR = "title_bar"
-    FOCUS = "focus"
     SPLASH_CENTRED = "splash_centred"
+    TITLE_BAR = "title_bar"
     GAME_CENTRED = "game_centred"
+    FOCUS = "focus"
+    SAVED_SIZE = "saved_size"
     KEYS = "keys"
     CLICK = "click"
     F12 = "f12"
     F12_LARGER_THAN_SCREEN = "f12_larger_than_screen"
-    SAVED_SIZE = "saved_size"
-    RENDERS = "renders"
-    LAUNCH = "launch"
-    PRECONDITIONS = "preconditions"
     UNCLASSIFIED = "unclassified"
 
     @property
+    def group(self):
+        """The heading over a run of columns in the matrix: start, splash, game window or other."""
+        return COLUMN_GROUPS[self]
+
+    @property
     def label(self):
+        """The short name under the group heading, e.g. 'centred' (under 'splash')."""
         return COLUMN_LABELS[self]
+
+    @property
+    def full_name(self):
+        """Group and label, for text outside the table: 'splash centred', 'game window F12 big'."""
+        return self.label if self.group in ("start", "other") else "%s %s" % (self.group, self.label)
+
+    @property
+    def description(self):
+        return COLUMN_DESCRIPTIONS[self]
 
 
 class Window(StrEnum):
@@ -53,12 +69,27 @@ class Window(StrEnum):
         return WINDOW_LABELS[self]
 
 
-COLUMN_LABELS = {Column.SPLASH_NO_TITLE_BAR: "splash no title bar", Column.TITLE_BAR: "title bar", Column.FOCUS: "focus",
-                 Column.SPLASH_CENTRED: "splash centred", Column.GAME_CENTRED: "game centred", Column.KEYS: "keys", Column.CLICK: "click",
-                 Column.F12: "F12", Column.F12_LARGER_THAN_SCREEN: "F12 with window larger than screen", Column.SAVED_SIZE: "saved size",
-                 Column.RENDERS: "renders", Column.LAUNCH: "launch", Column.PRECONDITIONS: "preconditions", Column.UNCLASSIFIED: "unclassified"}
+COLUMN_GROUPS = {Column.PRECONDITIONS: "start", Column.LAUNCH: "start", Column.RENDERS: "start",
+                 Column.SPLASH_NO_TITLE_BAR: "splash", Column.SPLASH_CENTRED: "splash",
+                 **{c: "game window" for c in (Column.TITLE_BAR, Column.GAME_CENTRED, Column.FOCUS, Column.SAVED_SIZE, Column.KEYS,
+                                               Column.CLICK, Column.F12, Column.F12_LARGER_THAN_SCREEN)},
+                 Column.UNCLASSIFIED: "other"}
+COLUMN_LABELS = {Column.PRECONDITIONS: "prereqs", Column.LAUNCH: "launch", Column.RENDERS: "renders",
+                 Column.SPLASH_NO_TITLE_BAR: "no title bar", Column.SPLASH_CENTRED: "centred",
+                 Column.TITLE_BAR: "title bar", Column.GAME_CENTRED: "centred", Column.FOCUS: "focus", Column.SAVED_SIZE: "size",
+                 Column.KEYS: "keys", Column.CLICK: "click", Column.F12: "F12", Column.F12_LARGER_THAN_SCREEN: "F12 big",
+                 Column.UNCLASSIFIED: "other"}
+# Short labels keep the table narrow; what each column checks is said once, under the table.
+COLUMN_DESCRIPTIONS = {Column.SPLASH_NO_TITLE_BAR: "the splash has no title bar", Column.TITLE_BAR: "the game window has a title bar",
+                       Column.FOCUS: "the game window gets keyboard focus", Column.SPLASH_CENTRED: "the splash is centred",
+                       Column.GAME_CENTRED: "the game window is centred", Column.KEYS: "the title menu responds to keys",
+                       Column.CLICK: "a title menu item can be clicked", Column.F12: "full screen and back",
+                       Column.F12_LARGER_THAN_SCREEN: "F12 with a saved window larger than the screen",
+                       Column.SAVED_SIZE: "the saved window size is restored", Column.RENDERS: "the game draws its title screen",
+                       Column.LAUNCH: "the AppImage runs and the game starts", Column.PRECONDITIONS: "the test tools work in this environment",
+                       Column.UNCLASSIFIED: "tests that name no column"}
 WINDOW_LABELS = {Window.SPLASH: "splash", Window.MAIN: "game window"}
-assert set(COLUMN_LABELS) == set(Column) and set(WINDOW_LABELS) == set(Window), "every Column and Window member needs a label"
+assert set(COLUMN_LABELS) == set(Column) == set(COLUMN_DESCRIPTIONS) == set(COLUMN_GROUPS) and set(WINDOW_LABELS) == set(Window), "every Column and Window member needs a label"
 
 MARK = "ui"
 ARGS = ("column", "window", "smoke")
@@ -86,7 +117,9 @@ def parse_column(name):
     """'F12', 'f12', 'F12_LARGER_THAN_SCREEN' or a label -> Column. MarkerError lists the valid names."""
     n = name.strip()
     for c in Column:
-        if n.lower() in (c.value, c.name.lower(), c.label.lower()): return c
+        if n.lower() in (c.value, c.name.lower(), c.full_name.lower()): return c
+    by_label = [c for c in Column if c.label.lower() == n.lower()]
+    if len(by_label) == 1: return by_label[0]   # a short label only when it is unique ('F12 big', not 'centred')
     raise MarkerError("no column called %r; the columns are: %s" % (name, ", ".join(c.name for c in Column)))
 
 

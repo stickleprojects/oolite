@@ -207,7 +207,7 @@ function in `src/oolite_ui_test_framework/pass_fail.py`. It runs for every envir
 `@pytest.mark.only_wm("marco")` limits a test to some environments.
 
 **Its column in the desktop matrix, and its window (#109).** Mark the test with the column it belongs to; run it and the column appears
-in the report's matrix (columns are in `markers.Column` order; a test with no column goes in "unclassified", a column that appears only when such a test ran):
+in the report's matrix (columns are in `markers.Column` order; a test with no column goes in "other", a column that appears only when such a test ran):
 
     from oolite_ui_test_framework.markers import Column, Window, smoke, ui_test
 

@@ -13,8 +13,9 @@ From: uitest-20261207-220631-rel264.raw, uitest-20261207-234835-rel264.raw, uite
 
 **Key:** ✅ we run this check here · ❌ we do not run it here yet · ➖ not applicable (not a feature there) · ❓ not measurable (a gap in the test tools) · ¹ ² … = see the notes under the table · results are in each run's report, not here
 
-| OS | Window manager | Session | splash no title bar | title bar | focus | splash centred | game centred | keys | click | F12 | F12 with window larger than screen | saved size | renders | launch | preconditions |
+| OS | Window manager | Session | start |  |  | splash |  | game window |  |  |  |  |  |  |  |
 |---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| | | | **prereqs** | **launch** | **renders** | **no title bar** | **centred** | **title bar** | **centred** | **focus** | **size** | **keys** | **click** | **F12** | **F12 big** |
 | Arch | KWin 6.8.4 | XWayland | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Arch | KWin 6.8.4 | Wayland | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Arch | Marco 1.29.0 | X11 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -25,7 +26,7 @@ From: uitest-20261207-220631-rel264.raw, uitest-20261207-234835-rel264.raw, uite
 | Arch | Sway 1.12 | XWayland | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Arch | Sway 1.12 | Wayland | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Arch | Weston 15.0.1 | XWayland | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Arch | Weston 15.0.1 | Wayland | ✅ | ✅ | ✅ | ➖ ¹ | ➖ ¹ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Arch | Weston 15.0.1 | Wayland | ✅ | ✅ | ✅ | ✅ | ➖ ¹ | ✅ | ➖ ¹ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Arch | Xfwm4 4.20.0 | X11 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Debian 12 | KWin 5.27.5 | X11 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Debian 12 | Mutter 43.8 | X11 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -33,6 +34,8 @@ From: uitest-20261207-220631-rel264.raw, uitest-20261207-234835-rel264.raw, uite
 | Ubuntu 26.04 | GNOME 50.1 | XWayland | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Ubuntu 26.04 | GNOME 50.1 | Wayland | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Ubuntu 26.04 | Openbox 3.6.1 | X11 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+
+**Columns:** prereqs = the test tools work in this environment · launch = the AppImage runs and the game starts · renders = the game draws its title screen · splash no title bar = the splash has no title bar · splash centred = the splash is centred · game window title bar = the game window has a title bar · game window centred = the game window is centred · game window focus = the game window gets keyboard focus · game window size = the saved window size is restored · game window keys = the title menu responds to keys · game window click = a title menu item can be clicked · game window F12 = full screen and back · game window F12 big = F12 with a saved window larger than the screen
 
 **Notes**
 
@@ -44,7 +47,8 @@ One row per desktop (OS, window manager, session), one column per matrix column:
 report, with what we run in place of results: a pass or a failure both count as ✅. The map always shows every check column (`markers.Column`), so a column no test
 has run yet shows ❌; a report shows only the columns it has results for unless run with `--all-columns`. Each test names
 its column with its `ui` marker (#109); "launch" and "preconditions" are the start-up checks. A test that names no column goes in an
-"unclassified" column, which appears only when there is such a test. Each report also lists what could not be tested in that run,
+"other" column, which appears only when there is such a test. Columns follow the game: start (preconditions, launch, renders), then the
+splash, then the game window; the header's first row names the group and its second row the check. Each report also lists what could not be tested in that run,
 under "What cannot be tested where". The OS is the distribution the test image is built from (`os` in `environments.toml`).
 
 **Keep it current.** A PR that changes coverage (a new environment, check, build or window) updates this page in the same PR, as it

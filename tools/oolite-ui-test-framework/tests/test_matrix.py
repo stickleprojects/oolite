@@ -27,7 +27,7 @@ def test_a_column_with_two_tests_pairs_them_run_by_run_and_names_the_one_that_fa
     lines = runs("e", "a", "passed", "passed", "passed") + [tl("e", "b", o, r) for o, r in (("passed", ""), ("failed", "still full screen"), ("passed", ""))]
     c = matrix.cell_for([(t, o, r) for _, _, t, o, r in lines], ("test_a", "test_b"))
     assert (c.passed, c.runs, c.tests) == (2, 3, 2) and c.failures == [("test_b", 1, 3, "still full screen")]
-    assert matrix.failed_tests_note(Column.UNCLASSIFIED, c) == "unclassified: `b` failed in 1 of 3 runs (still full screen)"
+    assert matrix.failed_tests_note(Column.UNCLASSIFIED, c) == "other: `b` failed in 1 of 3 runs (still full screen)"
 
 
 def test_f12_is_two_columns_in_old_raw_files_too():
@@ -120,7 +120,7 @@ def test_a_bad_known_issue_is_refused_with_what_is_wrong(tmp_path, entry, msg):
 
 def test_windows_measured_names_each_window_and_its_checks():
     assert matrix.windows_measured(["has_frame", "gets_focus"]) == "game window (title bar, focus)"
-    assert matrix.windows_measured(["test_splash_centred", "f12_toggle"]) == "splash (splash centred); game window (F12)"
+    assert matrix.windows_measured(["test_splash_centred", "f12_toggle"]) == "splash (centred); game window (F12)"
     assert matrix.windows_measured(["environment_started"]) == ""
 
 
@@ -176,10 +176,10 @@ def test_the_report_reads_columns_from_test_lines_and_can_show_every_column(tmp_
     report.set_registry(registry.load()[0])
     report.main([str(raw), str(tmp_path / "r.md"), "--control", "b", "--minruns", "2"])
     md = (tmp_path / "r.md").read_text()
-    assert "| OS | Window manager | Session | keys | unclassified |" in md and "| 1/2 ❌ | 2/2 ✅ |" in md
-    assert "- **Windows measured:** game window (keys, unclassified)" in md
+    assert "| OS | Window manager | Session | game window | other |" in md and "| | | | **keys** | **other** |" in md and "| 1/2 ❌ | 2/2 ✅ |" in md
+    assert "- **Windows measured:** game window (keys, other)" in md
     report.main([str(raw), str(tmp_path / "all.md"), "--control", "b", "--minruns", "2", "--all-columns"])
-    assert "| splash no title bar | title bar |" in (tmp_path / "all.md").read_text()
+    assert "| **no title bar** | **centred** | **title bar** |" in (tmp_path / "all.md").read_text()
 
 
 def test_coverage_writes_between_the_markers_and_a_later_file_wins(tmp_path):
@@ -191,10 +191,11 @@ def test_coverage_writes_between_the_markers_and_a_later_file_wins(tmp_path):
     text = doc.read_text()
     assert text.startswith("# hand-written\n") and text.endswith("more hand-written\n") and "old table" not in text
     row = [l for l in text.splitlines() if l.startswith("| Arch | Openbox")][0]
-    assert row.split(" | ")[3:6] == ["❌", "❌", "❓ ¹"]           # 2.raw replaced 1.raw for openbox
+    cols = list(Column)[:-1]; cell = dict(zip(cols, row.split(" | ")[3:]))
+    assert (cell[Column.TITLE_BAR], cell[Column.FOCUS]) == ("❌", "❓ ¹")    # 2.raw replaced 1.raw for openbox
     assert "From: 1.raw, 2.raw." in text and "| Debian 12 | KWin | X11 | ❌ |" in text   # every environment gets a row
     assert "KWin | XWayland" in text and text.count("| Arch | KWin | XWayland |") == 1      # the headed KWin has no row of its own
-    assert "| F12 with window larger than screen |" in text and "unclassified" not in text   # every check column; unclassified only when a test is in it
+    assert "| **F12 big** |" in text and "game window F12 big = F12 with a saved window larger than the screen" in text and "unclassified" not in text   # every check column; unclassified only when a test is in it
 
 
 def test_coverage_without_markers_or_raw_files_says_what_to_do(tmp_path, capsys):

@@ -2,7 +2,7 @@
 
 Both are built from a run's TEST lines. Each TEST line names its column and the window(s) it measured (column=f12 window=main, set by
 the tests' ui markers, see markers.py, #109), so the columns come from the data: mark a test and run it, and its column appears, in
-markers.Column order; a test with no column goes in "unclassified". Old raw files have no column=: their tests are read with LEGACY,
+markers.Column order; a test with no column goes in "other" (UNCLASSIFIED). Old raw files have no column=: their tests are read with LEGACY,
 the fixed mapping the matrix had before (with F12 split in two, and the launch and precondition tests in their new columns), and any
 other test in them is left out, as it was. The report prints the matrix with results (3/3 ✅, 0/3 ❌, ➖ not applicable, ❓ not
 measurable, "not run"), the terminal prints the same grid in plain text, and `uitest coverage RAW...` writes the same rows and columns
@@ -33,7 +33,11 @@ LEGACY = {"test_splash_has_no_title_bar": (Column.SPLASH_NO_TITLE_BAR, (Window.S
                                                       "test_key_repeat_off", "test_screenshot_support", "test_render_device",
                                                       "test_window_fits_screen", "test_window_size_as_requested")}}
 COLUMNS = tuple(Column)
-LABELS = tuple(c.label for c in Column)
+
+
+def group_heads(cols):
+    """The group row over the columns: the group's name over its first column, '' over the rest of it."""
+    return [c.group if i == 0 or cols[i - 1].group != c.group else "" for i, c in enumerate(cols)]
 
 FAMILY_NAMES = {"gnome": "GNOME", "kwin": "KWin", "xfwm4": "Xfwm4", "openbox": "Openbox", "marco": "Marco", "muffin": "Muffin",
                 "mutter": "Mutter", "sway": "Sway", "weston": "Weston"}
@@ -170,8 +174,8 @@ def build_rows(tests, build, envs, describe, never_ran=(), tags=None, all_column
 
 
 def load_known(path=None):
-    """known_issues.toml -> [{envs, columns, link, note}]. Validated: check must name a column (its label, e.g. "F12", or a Column
-    name) or be a list of them, envs a non-empty list."""
+    """known_issues.toml -> [{envs, columns, link, note}]. Validated: check must name a column (its Column name, e.g. "F12_LARGER_THAN_SCREEN",
+    or its label) or be a list of them, envs a non-empty list."""
     p = path or KNOWN_PATH
     if not os.path.exists(p): return []
     with open(p, "rb") as f: data = tomllib.load(f)
@@ -181,7 +185,7 @@ def load_known(path=None):
         chk = k.get("check"); chk = chk if isinstance(chk, list) else [chk]
         try: cols = tuple(parse_column(c) for c in chk if isinstance(c, str))
         except MarkerError: cols = ()
-        if not chk or len(cols) != len(chk): raise KnownIssuesError("%s: check must be one of: %s (or a list of them)" % (where, ", ".join(LABELS)))
+        if not chk or len(cols) != len(chk): raise KnownIssuesError("%s: check must be one of: %s (or a list of them)" % (where, ", ".join(c.name for c in Column)))
         if not (isinstance(k.get("envs"), list) and k["envs"] and all(isinstance(e, str) for e in k["envs"])):
             raise KnownIssuesError("%s: envs must be a list of environment names from environments.toml" % where)
         if not k.get("note"): raise KnownIssuesError("%s: needs a note (what goes wrong and why)" % where)
@@ -204,7 +208,7 @@ def failed_tests_note(col, cell):
     def one(t, f, m, r):
         why = (r[:150] + "…") if len(r) > 150 else r
         return "`%s` failed in %d of %d runs%s" % (t[5:] if t.startswith("test_") else t, f, m, " (%s)" % why if why else "")
-    return "%s: %s" % (col.label, "; ".join(one(*x) for x in cell.failures))
+    return "%s: %s" % (col.full_name, "; ".join(one(*x) for x in cell.failures))
 
 
 def number_notes(rows, known, coverage=False):
@@ -233,9 +237,12 @@ def columns_of(rows):
 def markdown(rows, notes, coverage=False):
     """The table with its key above and the notes below, as markdown lines."""
     cols = columns_of(rows)
+    # Markdown has no two-row header: the group (start, splash, game window) is the header, the column's own name is the first row.
     L = [KEY_COVERAGE if coverage else KEY_MD, "",
-         "| OS | Window manager | Session | " + " | ".join(c.label for c in cols) + " |", "|---|---|---|" + ":-:|" * len(cols)]
+         "| OS | Window manager | Session | " + " | ".join(group_heads(cols)) + " |", "|---|---|---|" + ":-:|" * len(cols),
+         "| | | | " + " | ".join("**%s**" % c.label for c in cols) + " |"]
     L += ["| %s | %s | %s | %s |" % (r.os, r.wm, r.session, " | ".join(r.cells[c].markdown(coverage) for c in cols)) for r in rows]
+    L += ["", "**Columns:** " + " · ".join("%s = %s" % (c.full_name, c.description) for c in cols)]
     if notes: L += ["", "**Notes**", ""] + ["%s %s%s  " % (str(i).translate(SUPERSCRIPT), n, " ([%s](%s))" % (link_label(k), k) if k else "")
                                               for i, (n, k) in enumerate(notes, 1)]
     return L + [""]
@@ -244,11 +251,13 @@ def markdown(rows, notes, coverage=False):
 def text(rows, notes):
     """The same grid in plain text for the terminal: aligned columns, [n] for the notes."""
     cols = columns_of(rows)
+    groups = ["", "", ""] + group_heads(cols)
     head = ["OS", "Window manager", "Session"] + [c.label for c in cols]
     body = [[r.os, r.wm, r.session] + [r.cells[c].text() for c in cols] for r in rows]
-    w = [max(len(x[i]) for x in [head] + body) for i in range(len(head))]
+    w = [max(len(x[i]) for x in [groups, head] + body) for i in range(len(head))]
     fmt = lambda cells: "  ".join(x.ljust(w[i]) for i, x in enumerate(cells)).rstrip()
-    return "\n".join(["Desktop matrix. " + KEY_TEXT, fmt(head)] + [fmt(b) for b in body] +
+    return "\n".join(["Desktop matrix. " + KEY_TEXT, fmt(groups), fmt(head)] + [fmt(b) for b in body] +
+                     ["Columns: " + "; ".join("%s = %s" % (c.full_name, c.description) for c in cols)] +
                      ["[%d] %s%s" % (i, n, " (%s)" % link_label(k) if k else "") for i, (n, k) in enumerate(notes, 1)])
 
 
@@ -264,5 +273,5 @@ def windows_of(test_names, tags=None):
 
 
 def windows_measured(test_names, tags=None):
-    """'splash (splash no title bar, splash centred); game window (title bar, ...)' for the columns with a measured test."""
+    """'splash (no title bar, centred); game window (title bar, ...)' for the columns with a measured test."""
     return "; ".join("%s (%s)" % (w.label, ", ".join(c.label for c in cols)) for w, cols in windows_of(test_names, tags).items())
