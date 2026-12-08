@@ -1,48 +1,50 @@
 # Known issues: each one marks its cells in the desktop matrix (the report) and in docs/coverage.md with a numbered note (#102).
-# One [[issue]] per problem: envs (environment names from environments.toml), check (a column of the matrix: splash no title bar,
-# title bar, focus, splash centred, game centred, keys, click, F12, saved size, renders), link (the issue), note (what goes wrong, and
-# why if known). A cell gets the note only when it is not a pass, so a fixed issue stops showing by itself; remove its entry then.
+# One [[issue]] per problem: envs (environment names from environments.toml), check (a column of the matrix, by its
+# markers.Column name: SPLASH_NO_TITLE_BAR, TITLE_BAR, FOCUS, SPLASH_CENTRED, GAME_CENTRED, KEYS, CLICK, F12, F12_LARGER_THAN_SCREEN,
+# SAVED_SIZE, RENDERS, LAUNCH, PRECONDITIONS, UNCLASSIFIED; or a list of them), link (the issue),
+# note (what goes wrong, and why if known). A cell gets the note only when it is not a pass, so a fixed issue stops showing by itself; remove its entry then.
 
 [[issue]]
 envs = ["gnome-wayland-native", "mutter-native"]
-check = "splash no title bar"
+check = "SPLASH_NO_TITLE_BAR"
 link = "https://github.com/OoliteProject/oolite/issues/793"
 note = """Splash has a title bar on GNOME Wayland: the bundled libdecor-rs ignores the request to hide the splash window's frame. \
-Proven: with only libdecor swapped for the C libdecor 0.2.5 it passes 3/3. Workaround: SDL_VIDEODRIVER=x11 (the XWayland row)."""
+Proven: with libdecor-rs replaced by the C libdecor 0.2.5 it passes 3/3, but that build loaded the host's own decoration \
+plugin, so it is not yet a fix the AppImage can ship (#98). Workaround: SDL_VIDEODRIVER=x11 (the XWayland row)."""
 
 [[issue]]
 envs = ["gnome-wayland-native", "mutter-native"]
-check = "F12"
+check = ["F12", "F12_LARGER_THAN_SCREEN"]
 link = "https://github.com/OoliteProject/oolite/issues/793"
 note = """F12 does not return to a window on GNOME Wayland: on the second F12 mutter keeps the window full screen. The cause is \
-libdecor-rs, proven by the same swap (3/3 with the C libdecor). Workaround: SDL_VIDEODRIVER=x11."""
+libdecor-rs, proven the same way (3/3 with the C libdecor and the host's decoration plugin). Workaround: SDL_VIDEODRIVER=x11."""
 
 [[issue]]
 envs = ["weston-native"]
-check = "splash no title bar"
+check = "SPLASH_NO_TITLE_BAR"
 link = "https://github.com/OoliteProject/oolite/issues/793"
-note = """Splash has a title bar on Weston Wayland, as on GNOME Wayland. Swapping in the C libdecor fixes it here too."""
+note = """Splash has a title bar on Weston Wayland, as on GNOME Wayland. It passes with the C libdecor and the host's decoration plugin (#98)."""
 
 [[issue]]
 envs = ["kwin"]
-check = "click"
+check = "CLICK"
 link = "https://github.com/stickleprojects/oolite/issues/106"
 note = """A click on KWin X11 sometimes leaves the highlight where it was (1 run in 3)."""
 
 [[issue]]
 envs = ["weston-native"]
-check = "splash centred"
+check = "SPLASH_CENTRED"
 note = """Weston places each new native Wayland window at random and the game cannot choose its position, so centring is not a \
 feature there (see docs/weston.md)."""
 
 [[issue]]
 envs = ["weston-native"]
-check = "game centred"
+check = "GAME_CENTRED"
 note = """Weston places each new native Wayland window at random and the game cannot choose its position, so centring is not a \
 feature there (see docs/weston.md)."""
 
 [[issue]]
 envs = ["weston-native"]
-check = "F12"
+check = ["F12", "F12_LARGER_THAN_SCREEN"]
 link = "https://github.com/OoliteProject/oolite/issues/793"
-note = """F12 does not return to a window on Weston Wayland, as on GNOME Wayland. Swapping in the C libdecor fixes it (3/3)."""
+note = """F12 does not return to a window on Weston Wayland, as on GNOME Wayland. It passes 3/3 with the C libdecor and the host's decoration plugin (#98)."""

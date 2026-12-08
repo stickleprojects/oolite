@@ -69,10 +69,13 @@ Wayland (X11 key events never reach the game there). This is chosen automaticall
 Everything is in `tools/oolite-ui-test-framework/results/`:
 
 - `<name>.md`: the report. Purpose and builds first, then the headline, what a pass covers (the tests and windows measured), then the
-  **desktop matrix**: one row per desktop (OS, window manager, session), one column per check, `3/3 ✅` every run passed, `2/3 ❌`
-  at least one failed, ➖ not applicable, ❓ not measurable, with a numbered note for each known issue. Then **What ran where**, a grid
+  **desktop matrix**: one row per desktop (OS, window manager, session), one column per matrix column that has results (each test's
+  `ui` marker names its column), `3/3 ✅` every run passed, `2/3 ❌` at least one failed, ➖ not applicable, ❓ not measurable, with a
+  numbered note for each known issue and for a failing column with several tests (which test failed). `--all-columns` shows every column. Then **What ran where**, a grid
   of environment x test (`3/3 (PASS)`, `1/3 (FAIL)`: runs passed / runs, `–` not run) with the reason for every test that did not
-  run, then the verdicts and counts. What the tests cover overall is in
+  run, then the verdicts and counts. How to read the matrix (rows,
+  column groups, notes, known issues) is in
+  [The desktop matrix](../../tools/oolite-ui-test-framework/README.md#the-desktop-matrix); what the tests cover overall is in
   [docs/coverage.md](../../tools/oolite-ui-test-framework/docs/coverage.md).
 - `<name>.raw`: one line per run and per test (`grep "outcome=failed" <name>.raw` lists failures with their reason).
 - `<name>.logs/`: the game's own log for every launch. Key presses are logged, so you can see whether a key reached the game.
@@ -97,16 +100,23 @@ Headed KWin and host mode need a desktop and a GPU, so they only run on your mac
 
 | Folder | What it checks | Needs screenshots? |
 |---|---|---|
-| `app/` | the AppImage is a valid file and the game starts without crashing | no |
+| `app/` | the AppImage is a valid file and the game starts without crashing (matrix column: launch) | no |
+| `preconditions/` | what the other tests rely on from the environment (column: preconditions, set for the folder in its `conftest.py`) | no |
 | `window/` | what the window manager does with the window: title bar, keyboard focus, centred splash and window, F12 round trip | no |
 | `screen/` | what the player sees: the window draws, keys change the screen, the title menu is shown and its selection moves | yes |
+
+Every test here is in the smoke test (`-m smoke`) and names its desktop-matrix column and the window it measures with the `smoke()` /
+`ui_test()` markers, on the test, its class, its module (`pytestmark`) or its folder (`ui_defaults` in `conftest.py`); the closest wins.
+`../../tools/oolite-ui-test-framework/uitest.py tests` lists each test's column and window and where each was set.
 
 Tests that need screenshots are reported as NOT MEASURABLE where none can be taken (native Wayland under mutter, weston and sway).
 Native KWin is grabbed through KWin's ScreenShot2 D-Bus interface.
 `conftest.py` loads the framework's pytest plugin and `pytest.ini` puts the framework on the Python path.
 
 **Adding a test:** add a function to the folder that fits, using the fixtures described under "Add a test" in the
-[framework README](../../tools/oolite-ui-test-framework/README.md#add-a-test). Test names appear in the report, so do not rename a test
-function without updating `oolite_ui_test_framework/pass_fail.py`.
+[framework README](../../tools/oolite-ui-test-framework/README.md#add-a-test), and give it its column (and its window, if it is not the
+game window): `@smoke(Column.KEYS)` or `@ui_test(Column.KEYS, window=Window.SPLASH)`. A test that checks a window it does not declare
+fails with what to change. Test names appear in the report, so do not rename a test function without updating
+`oolite_ui_test_framework/pass_fail.py` and `matrix.LEGACY` (how old raw files are read).
 
 Open work is tracked in the fork's GitHub issues.

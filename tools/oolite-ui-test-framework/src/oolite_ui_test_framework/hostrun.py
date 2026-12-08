@@ -4,6 +4,7 @@
              set (<name>.raw with a SET header, .md, -env.txt, .shots/, .logs/). It never compares;
   compare    `uitest compare --control SET --candidate SET`: verdicts (FIXED / REGRESSED ...) from result sets made by separate runs.
   coverage   `uitest coverage RAW...`: writes what was tested where (the desktop matrix) into docs/coverage.md (#99).
+  tests      `uitest tests`: lists the game's tests with their matrix column, windows and smoke flag, and where each was set (#109).
 `uitest A:path B:path` (several builds) still works: it runs each build, then compares them. Host mode (--host) runs the same pytest tests
 ON THE HOST (the game uses the host's libraries and drivers), with pytest from a venv of its own (.venv-host/, made on first use); X is
 measured by a helper container sharing the live X display. Without that venv only the startup checks run, and the report says so."""
@@ -223,6 +224,8 @@ class Runner:
              "--ui-raw", "%s.parts/%s" % (o, part), "--junitxml", "%s.parts/%s.xml" % (o, part), "--ui-shots", o + ".shots", "--ui-logs", o + ".logs", "--ui-tol", str(self.a.tol)]
         if self.a.toggle: c.append("--ui-toggle")
         if self.a.tests: c += ["-k", test_selector(self.a.tests)]
+        if getattr(self.a, "columns", ""): c += ["--ui-column", self.a.columns]
+        if getattr(self.a, "windows", ""): c += ["--ui-window", self.a.windows]
         c += ["--ui-app=" + app, "--ui-label=" + self.label]
         return c
 
@@ -389,6 +392,7 @@ class Runner:
         hdr = self.stem + "-env.txt"; open(hdr, "w").write(envinfo.header(self.version()) + "\npurpose: %s\n" % (self.purpose or "not given") +
                                                           "build %s: %s\n" % (self.label, os.path.basename(self.path))); md = self.md
         argv = [self.raw, md, "--control", self.label, "--minruns", str(self.a.minruns), "--host-minruns", str(self.a.host_runs), "--tol", str(self.a.tol), "--header", hdr]
+        if getattr(self.a, "all_columns", False): argv.append("--all-columns")
         rc = report.main(argv)
         say("Report: %s\n(raw: %s, environment: %s; send these files)" % (md, self.raw, hdr)); return rc
 
@@ -410,6 +414,9 @@ def build_parser():
     p.add_argument("--out"); p.add_argument("--name"); p.add_argument("--control"); p.add_argument("--candidates", default="")
     p.add_argument("--tests", default="", help="run only these tests, comma separated, with or without the test_ prefix (e.g. has_frame,gets_focus); see the tests folder next to the framework")
     p.add_argument("--quick", action="store_true", help="smoke run: 1 run, first screen size only, and (unless --tests is given) only %s" % QUICK_TESTS)
+    p.add_argument("--columns", default="", help="run only the tests in these desktop-matrix columns, comma separated (e.g. F12,TITLE_BAR; `uitest tests` lists them)")
+    p.add_argument("--windows", default="", help="run only the tests that declare one of these windows, comma separated (splash, main)")
+    p.add_argument("--all-columns", action="store_true", help="report: show every desktop-matrix column, 'not run' where nothing ran (to see the gaps)")
     p.add_argument("--minruns", type=int, default=10); p.add_argument("--tol", type=int, default=40); p.add_argument("--equiv", default="")
     p.add_argument("--cell-timeout", type=float, default=0, metavar="MIN", help="stop a Docker environment x screen that runs longer than this and go on to the next (0 = no limit)")
     p.add_argument("--registry", default=""); p.add_argument("--list", action="store_true", help="list the registry and exit")
@@ -479,7 +486,7 @@ def failed_tests(raw):
     try: lines = open(raw).read().splitlines()
     except OSError: return out
     for ln in lines:
-        m = re.match(r"TEST wm=(\S+) .*? test=(\S+) outcome=failed", ln)
+        m = re.match(r"TEST wm=(\S+) .*? test=(\S+) (?:(?!outcome=)\S+=\S* )*outcome=failed", ln)   # column= window= (#109) may come between
         if m: out.append("%s (%s)" % (m[2], m[1]))
     return out
 
@@ -578,6 +585,16 @@ def run_one(a, build, name=None, note=""):
     return r, None
 
 
+def list_tests(argv, run=subprocess.run):
+    """`uitest tests [pytest args]`: each game test with its matrix column, windows and smoke flag, and where each was set (function,
+    class, module, folder or default), by collecting tests/ui with the plugin's --ui-list. Needs pytest in this python; runs no test."""
+    cmd = [sys.executable, "-m", "pytest", "-qq", "--collect-only", "-p", "no:cacheprovider", "-c", os.path.join(GAME_TESTS, "pytest.ini"),
+           GAME_TESTS, "--rootdir", GAME_TESTS, "--ui-list"] + list(argv)
+    env = dict(os.environ, PYTHONPATH=os.path.join(PKG, "src") + os.pathsep + os.environ.get("PYTHONPATH", ""))
+    try: return run(cmd, env=env).returncode
+    except OSError as e: print("uitest tests: cannot run pytest: %s" % e, file=sys.stderr); return EXIT_ERROR
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:1] == ["stages"]:
@@ -590,6 +607,7 @@ def main(argv=None):
     if argv[:1] == ["compare"]:
         try: return compare_main(argv[1:])
         except SystemExit as e: return e.code if isinstance(e.code, int) else EXIT_ERROR
+    if argv[:1] == ["tests"]: return list_tests(argv[1:])
     single = argv[:1] == ["run"]
     a = build_parser().parse_args(argv[1:] if single else argv)
     if a.quick:
@@ -604,7 +622,8 @@ def main(argv=None):
     if a.report_only:
         return report.main([a.report_only, a.report or a.report_only[:-4] + ".md" if a.report_only.endswith(".raw") else a.report or "report.md",
                             "--control", a.control or "base", "--candidates", a.candidates, "--minruns", str(a.minruns),
-                            "--host-minruns", str(a.host_runs), "--tol", str(a.tol), "--registry", a.registry or registry.DEFAULT_PATH])
+                            "--host-minruns", str(a.host_runs), "--tol", str(a.tol), "--registry", a.registry or registry.DEFAULT_PATH]
+                           + (["--all-columns"] if a.all_columns else []))
     if a.list:
         envs, _ = registry.load(a.registry or None)
         for n, e in envs.items(): say("%-20s %-8s %-15s %-8s image=%s" % (n, e.family, e.session, e.kind, e.image or "oolite-stages-" + e.cell[0]))

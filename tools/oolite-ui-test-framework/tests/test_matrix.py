@@ -4,6 +4,7 @@ import os
 import pytest
 
 from oolite_ui_test_framework import matrix, registry, report
+from oolite_ui_test_framework.markers import Column, Window
 
 
 def tl(env, test, outcome, reason="", build="b"):
@@ -18,14 +19,20 @@ def test_a_cell_counts_runs_passed_out_of_runs_measured():
     c = matrix.cell_for([(t, o, r) for _, _, t, o, r in runs("e", "has_frame", "passed", "failed", "passed")], ("test_has_frame",))
     assert (c.state, c.passed, c.runs) == (matrix.FAIL, 2, 3) and c.text() == "2/3 (FAIL)" and c.markdown() == "2/3 ❌"
     c = matrix.cell_for([(t, o, r) for _, _, t, o, r in runs("e", "has_frame", "passed", "passed", "passed")], ("test_has_frame",))
-    assert c.text() == "3/3 (PASS)" and c.markdown() == "3/3 ✅" and c.markdown(coverage=True) == "tested"
+    assert c.text() == "3/3 (PASS)" and c.markdown() == "3/3 ✅" and c.markdown(coverage=True) == "✅"
 
 
-def test_f12_pairs_its_two_tests_run_by_run():
-    """Run 2 fails the second F12 test only: the F12 column says 2/3, not 5/6."""
-    lines = runs("e", "f12_toggle", "passed", "passed", "passed") + runs("e", "f12_toggle_with_saved_window_larger_than_screen", "passed", "failed", "passed")
-    c = matrix.cell_for([(t, o, r) for _, _, t, o, r in lines], dict((n, ts) for n, _, ts in matrix.CHECKS)["F12"])
-    assert (c.passed, c.runs) == (2, 3)
+def test_a_column_with_two_tests_pairs_them_run_by_run_and_names_the_one_that_failed():
+    """Run 2 fails the second test only: the column says 2/3, not 5/6, and the note names that test, its runs and its reason."""
+    lines = runs("e", "a", "passed", "passed", "passed") + [tl("e", "b", o, r) for o, r in (("passed", ""), ("failed", "still full screen"), ("passed", ""))]
+    c = matrix.cell_for([(t, o, r) for _, _, t, o, r in lines], ("test_a", "test_b"))
+    assert (c.passed, c.runs, c.tests) == (2, 3, 2) and c.failures == [("test_b", 1, 3, "still full screen")]
+    assert matrix.failed_tests_note(Column.UNCLASSIFIED, c) == "other: `b` failed in 1 of 3 runs (still full screen)"
+
+
+def test_f12_is_two_columns_in_old_raw_files_too():
+    assert matrix.LEGACY["test_f12_toggle"][0] == Column.F12
+    assert matrix.LEGACY["test_f12_toggle_with_saved_window_larger_than_screen"][0] == Column.F12_LARGER_THAN_SCREEN
 
 
 def test_skips_become_not_applicable_not_measurable_or_not_run():
@@ -43,7 +50,7 @@ def test_rows_name_os_window_manager_and_session_sorted_and_an_environment_that_
     rows = matrix.build_rows(tests, "b", ["a-env", "b-env", "c-env"], desc.get, {"c-env": "setup error"})
     assert [(r.os, r.wm, r.session) for r in rows] == [desc["c-env"], desc["b-env"], desc["a-env"]]   # OS, WM, then X11 < XWayland < Wayland
     assert all(c.state == matrix.NOT_RUN and c.reason == "setup error" for c in rows[0].cells.values())
-    assert rows[2].cells["title bar"].text() == "0/1 (FAIL)" and rows[2].cells["focus"].state == matrix.NOT_RUN
+    assert rows[2].cells[Column.TITLE_BAR].text() == "0/1 (FAIL)" and list(rows[2].cells) == [Column.TITLE_BAR]   # only columns with data
 
 
 def test_names_of_window_managers_and_sessions():
@@ -59,18 +66,18 @@ def _rows():
     return matrix.build_rows(tests, "b", ["gnome-wayland-native", "weston-native"], desc)
 
 
-KNOWN = [{"envs": ["gnome-wayland-native"], "check": "splash no title bar", "link": "https://github.com/OoliteProject/oolite/issues/793", "note": "libdecor-rs"}]
+KNOWN = [{"envs": ["gnome-wayland-native"], "columns": (Column.SPLASH_NO_TITLE_BAR,), "link": "https://github.com/OoliteProject/oolite/issues/793", "note": "libdecor-rs"}]
 
 
 def test_notes_come_from_the_known_issues_then_the_skip_reason_and_never_mark_a_pass():
     rows = _rows(); notes = matrix.number_notes(rows, KNOWN)
     g, w = rows
-    assert g.cells["splash no title bar"].note == 1 and notes[0] == ("libdecor-rs", KNOWN[0]["link"])
-    assert w.cells["focus"].note == 2 and notes[1] == ("NOT MEASURABLE: keyboard focus cannot be observed", "")
-    assert w.cells["splash no title bar"].note == 0            # a failure with no known issue gets no note: it is news
-    assert g.cells["title bar"].note == 0 and g.cells["focus"].note == 0   # a pass, and a cell that did not run
+    assert g.cells[Column.SPLASH_NO_TITLE_BAR].note == 1 and notes[0] == ("libdecor-rs", KNOWN[0]["link"])
+    assert w.cells[Column.FOCUS].note == 2 and notes[1] == ("NOT MEASURABLE: keyboard focus cannot be observed", "")
+    assert w.cells[Column.SPLASH_NO_TITLE_BAR].note == 0            # a failure with no known issue gets no note: it is news
+    assert g.cells[Column.TITLE_BAR].note == 0 and g.cells[Column.FOCUS].note == 0   # a pass, and a cell that did not run
     md = "\n".join(matrix.markdown(rows, notes))
-    assert md.startswith("**Key:** ✅ every run passed") and "| Arch | gnome-wayland-native | Wayland | 0/2 ❌ ¹ | 2/2 ✅ |" in md
+    assert md.startswith("| Key | |\n|---|---|\n| ✅ every run passed | ❌ at least one run failed |") and "| Arch | gnome-wayland-native | Wayland | 0/2 ❌ ¹ | 2/2 ✅ |" in md
     assert "¹ libdecor-rs ([OoliteProject/oolite#793](https://github.com/OoliteProject/oolite/issues/793))" in md and "² NOT MEASURABLE" in md
     txt = matrix.text(rows, notes)
     assert "0/2 (FAIL) [1]" in txt and "N/M [2]" in txt and "[1] libdecor-rs (OoliteProject/oolite#793)" in txt and "✅" not in txt
@@ -78,9 +85,10 @@ def test_notes_come_from_the_known_issues_then_the_skip_reason_and_never_mark_a_
 
 def test_the_coverage_map_notes_only_what_cannot_be_tested():
     rows = _rows(); notes = matrix.number_notes(rows, KNOWN, coverage=True)
-    assert rows[0].cells["splash no title bar"].note == 0 and notes == [("NOT MEASURABLE: keyboard focus cannot be observed", "")]
+    assert rows[0].cells[Column.SPLASH_NO_TITLE_BAR].note == 0 and notes == [("NOT MEASURABLE: keyboard focus cannot be observed", "")]
     md = "\n".join(matrix.markdown(rows, notes, coverage=True))
-    assert md.startswith("**Key:** tested = ") and "| tested | tested |" in md and "❓ ¹" in md and "❌" not in md
+    assert md.startswith("| Key | |\n|---|---|\n| ✅ we run this check here | ❌ we do not run it here yet |") and "| ✅ | ✅ |" in md and "❓ ¹" in md
+    assert "| Arch | gnome-wayland-native | Wayland | ✅ | ✅ | ❌ |" in md   # a failed check still counts as run; ❌ = not run there
 
 
 def test_link_labels():
@@ -91,7 +99,14 @@ def test_link_labels():
 
 def test_the_shipped_known_issues_name_real_environments_and_columns():
     known = matrix.load_known(); envs, _ = registry.load()
-    assert known and all(set(k["envs"]) <= set(envs) and k["check"] in matrix.COLUMNS and k["note"] for k in known)
+    assert known and all(set(k["envs"]) <= set(envs) and k["columns"] and k["note"] for k in known)
+    assert any(Column.F12_LARGER_THAN_SCREEN in k["columns"] for k in known)   # the F12 issues cover both F12 columns
+
+
+def test_a_known_issue_names_its_columns_by_label_or_name_or_a_list(tmp_path):
+    p = tmp_path / "k.toml"
+    p.write_text('[[issue]]\nenvs = ["kwin"]\ncheck = ["F12", "F12_LARGER_THAN_SCREEN"]\nnote = "n"\n[[issue]]\nenvs = ["kwin"]\ncheck = "title bar"\nnote = "n"\n')
+    assert [k["columns"] for k in matrix.load_known(str(p))] == [(Column.F12, Column.F12_LARGER_THAN_SCREEN), (Column.TITLE_BAR,)]
 
 
 @pytest.mark.parametrize("entry,msg", [('envs = ["kwin"]\ncheck = "speed"\nnote = "n"', "check must be one of"),
@@ -105,8 +120,34 @@ def test_a_bad_known_issue_is_refused_with_what_is_wrong(tmp_path, entry, msg):
 
 def test_windows_measured_names_each_window_and_its_checks():
     assert matrix.windows_measured(["has_frame", "gets_focus"]) == "game window (title bar, focus)"
-    assert matrix.windows_measured(["test_splash_centred", "f12_toggle"]) == "splash (splash centred); game window (F12)"
+    assert matrix.windows_measured(["test_splash_centred", "f12_toggle"]) == "splash (centred); game window (F12)"
     assert matrix.windows_measured(["environment_started"]) == ""
+
+
+# ---- columns and windows from the TEST lines (#109)
+
+def test_columns_come_from_the_tags_in_column_order_with_unclassified_last():
+    tags = {"test_new": ("keys", "main"), "test_x": ("unclassified", "main"), "test_has_frame": ("title_bar", "main"), "test_y": ("future_col", "-")}
+    tests = runs("e", "x", "passed") + runs("e", "new", "failed") + runs("e", "has_frame", "passed") + runs("e", "y", "passed")
+    rows = matrix.build_rows(tests, "b", ["e"], lambda e: ("Arch", e, "X11"), tags=tags)
+    assert list(rows[0].cells) == [Column.TITLE_BAR, Column.KEYS, Column.UNCLASSIFIED]
+    assert rows[0].cells[Column.UNCLASSIFIED].tests == 2      # a column this code does not know is unclassified too
+    every = matrix.build_rows(tests, "b", ["e"], lambda e: ("Arch", e, "X11"), tags=tags, all_columns=True)
+    assert list(every[0].cells) == list(Column) and every[0].cells[Column.F12].state == matrix.NOT_RUN
+    tagged = matrix.build_rows(runs("e", "has_frame", "passed"), "b", ["e"], lambda e: ("Arch", e, "X11"), tags=tags, all_columns=True)
+    assert list(tagged[0].cells) == [c for c in Column if c != Column.UNCLASSIFIED]   # no untagged test: no unclassified column
+
+
+def test_a_test_with_tags_wins_over_the_legacy_mapping_and_an_unknown_old_test_is_left_out():
+    assert matrix.tag_of("test_has_frame", {"test_has_frame": ("focus", "splash")}) == (Column.FOCUS, (Window.SPLASH,))
+    assert matrix.tag_of("test_has_frame") == (Column.TITLE_BAR, (Window.MAIN,)) and matrix.tag_of("test_something_else") is None
+    assert matrix.tag_of("test_environment_started") == (Column.PRECONDITIONS, ())
+    assert matrix.parse_windows("splash,main") == (Window.SPLASH, Window.MAIN) and matrix.parse_windows("-") == ()
+
+
+def test_windows_measured_come_from_the_tags():
+    tags = {"test_a": ("keys", "splash"), "test_b": ("preconditions", "-")}
+    assert matrix.windows_measured(["a", "b"], tags) == "splash (keys)"
 
 
 # ---- in the report and the coverage map
@@ -122,8 +163,23 @@ def test_the_report_prints_the_desktop_matrix_in_place_of_the_failure_counts(tmp
     report.main([str(raw), str(tmp_path / "r.md"), "--control", "b", "--minruns", "2"])
     md = (tmp_path / "r.md").read_text(); out = capsys.readouterr().out
     assert "## Desktop matrix" in md and "Failure counts per cell" not in md
-    assert "| Arch | Openbox 3.6.1 | X11 | not run | 2/2 ✅ | 0/2 ❌ |" in md
+    assert "| Arch | Openbox 3.6.1 | X11 | 2/2 ✅ | 0/2 ❌ |" in md and "splash no title bar" not in md   # only columns with results
     assert "Desktop matrix. Key: 3/3 (PASS) = runs passed / runs measured" in out and "2/2 (PASS)" in out and "0/2 (FAIL)" in out
+
+
+def test_the_report_reads_columns_from_test_lines_and_can_show_every_column(tmp_path):
+    raw = tmp_path / "r.raw"
+    raw.write_text("".join("TEST wm=openbox build=b run=%d test=test_new_thing column=keys window=main outcome=%s start=NA secs=1 reason=%s\n"
+                           % (n, o, r) for n, o, r in ((1, "passed", ""), (2, "failed", "no highlight"))) +
+                   "".join("TEST wm=openbox build=b run=%d test=test_other column=unclassified window=main outcome=passed start=NA secs=1 reason=\n" % n
+                           for n in (1, 2)))
+    report.set_registry(registry.load()[0])
+    report.main([str(raw), str(tmp_path / "r.md"), "--control", "b", "--minruns", "2"])
+    md = (tmp_path / "r.md").read_text()
+    assert "| OS | Window manager | Session | game window | other |" in md and "| | | | **keys** | **other** |" in md and "| 1/2 ❌ | 2/2 ✅ |" in md
+    assert "- **Windows measured:** game window (keys, other)" in md
+    report.main([str(raw), str(tmp_path / "all.md"), "--control", "b", "--minruns", "2", "--all-columns"])
+    assert "| **no title bar** | **centred** | **title bar** |" in (tmp_path / "all.md").read_text()
 
 
 def test_coverage_writes_between_the_markers_and_a_later_file_wins(tmp_path):
@@ -135,9 +191,11 @@ def test_coverage_writes_between_the_markers_and_a_later_file_wins(tmp_path):
     text = doc.read_text()
     assert text.startswith("# hand-written\n") and text.endswith("more hand-written\n") and "old table" not in text
     row = [l for l in text.splitlines() if l.startswith("| Arch | Openbox")][0]
-    assert row.split(" | ")[3:6] == ["not run", "not run", "❓ ¹"]           # 2.raw replaced 1.raw for openbox
-    assert "From: 1.raw, 2.raw." in text and "| Debian 12 | KWin | X11 | not run |" in text   # every environment gets a row
+    cols = list(Column)[:-1]; cell = dict(zip(cols, row.split(" | ")[3:]))
+    assert (cell[Column.TITLE_BAR], cell[Column.FOCUS]) == ("❌", "❓ ¹")    # 2.raw replaced 1.raw for openbox
+    assert "From: 1.raw, 2.raw." in text and "| Debian 12 | KWin | X11 | ❌ |" in text   # every environment gets a row
     assert "KWin | XWayland" in text and text.count("| Arch | KWin | XWayland |") == 1      # the headed KWin has no row of its own
+    assert "| **F12 big** |" in text and "| game window F12 big | F12 with a saved window larger than the screen |" in text and "unclassified" not in text   # every check column; unclassified only when a test is in it
 
 
 def test_coverage_without_markers_or_raw_files_says_what_to_do(tmp_path, capsys):
