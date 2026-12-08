@@ -1,4 +1,4 @@
-"""Kind "stages" environments (#80 step 2a): observe.sh's JSON read by window_probes.parse_observe, the GNOME probe and backend, the
+"""Kind "stages" environments (#80 step 2a): observe.sh's JSON read by gnome.parse_observe, the GNOME probe and backend, the
 stages state file, the registry entries, the docker command and the RESULT fields. No Docker, no game, no GNOME: the samples below
 are observe.sh's real output from Ubuntu 26.04 GNOME 50 (pre-#81 build and #81 build, game native and x11)."""
 import json
@@ -6,8 +6,9 @@ import subprocess
 
 import pytest
 
-from oolite_ui_test_framework import hostrun, plugin, registry, session, window_probes
-from oolite_ui_test_framework.window_probes import ObserveError, parse_observe
+from oolite_ui_test_framework import hostrun, plugin, registry, session
+from oolite_ui_test_framework.probes import gnome
+from oolite_ui_test_framework.probes.gnome import ObserveError, parse_observe
 
 
 def win(**kw):
@@ -67,7 +68,7 @@ def fake_run(stdout="", stderr="", rc=0, calls=None):
 
 def test_probe_runs_one_look_of_observe_for_a_game_it_did_not_launch():
     calls = []
-    p = window_probes.GnomeProbe({"UITEST_STAGES": "/s"}, run=fake_run("stage observe: ...\n" + X11 + "\n", calls=calls))
+    p = gnome.GnomeProbe({"UITEST_STAGES": "/s"}, run=fake_run("stage observe: ...\n" + X11 + "\n", calls=calls))
     assert p.observe().framed == 1
     cmd, env = calls[0]
     assert cmd == ["/s/bin/stage.sh", "observe", "--wait", "0", "--settle", "0"] and env["UITEST_GAME_EXTERNAL"] == "1"
@@ -75,16 +76,16 @@ def test_probe_runs_one_look_of_observe_for_a_game_it_did_not_launch():
 
 def test_probe_reports_a_silent_or_hung_observe():
     with pytest.raises(ObserveError, match=r"printed nothing \(exit 1\): observe.sh: GNOME Shell is not answering"):
-        window_probes.GnomeProbe({}, run=fake_run(stderr="observe.sh: GNOME Shell is not answering", rc=1)).observe()
+        gnome.GnomeProbe({}, run=fake_run(stderr="observe.sh: GNOME Shell is not answering", rc=1)).observe()
 
     def hung(cmd, **kw): raise subprocess.TimeoutExpired(cmd, 30)
     with pytest.raises(ObserveError, match="did not answer in 30 s"):
-        window_probes.GnomeProbe({}, run=hung).observe()
+        gnome.GnomeProbe({}, run=hung).observe()
 
 
 def test_backend_finds_the_window_through_the_probe():
-    assert window_probes.GnomeBackend(window_probes.GnomeProbe({}, run=fake_run(OLD_NATIVE))).find_window() == 1
-    gone = window_probes.GnomeBackend(window_probes.GnomeProbe({}, run=fake_run(doc(win(), game=False), rc=1)))
+    assert gnome.GnomeBackend(gnome.GnomeProbe({}, run=fake_run(OLD_NATIVE))).find_window() == 1
+    gone = gnome.GnomeBackend(gnome.GnomeProbe({}, run=fake_run(doc(win(), game=False), rc=1)))
     assert gone.find_window() is None and gone.grab(1) is None
 
 
@@ -94,8 +95,8 @@ def test_window_shot_reads_the_png_observe_wrote(tmp_path):
     def run(cmd, **kw):
         png.write_png(cmd[cmd.index("--window-shot") + 1], 2, 1, b"\x01\x02\x03\x04\x05\x06")
         return subprocess.CompletedProcess(cmd, 0, X11, "")
-    assert window_probes.GnomeProbe({}, run=run).window_shot() == (2, 1, b"\x01\x02\x03\x04\x05\x06")
-    failed = window_probes.GnomeProbe({}, run=fake_run(X11, "observe.sh: the window screenshot failed", rc=1))
+    assert gnome.GnomeProbe({}, run=run).window_shot() == (2, 1, b"\x01\x02\x03\x04\x05\x06")
+    failed = gnome.GnomeProbe({}, run=fake_run(X11, "observe.sh: the window screenshot failed", rc=1))
     with pytest.raises(ObserveError, match="the window screenshot failed"): failed.window_shot()
 
 

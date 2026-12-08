@@ -6,11 +6,11 @@ per call took about 0.2 s, too slow for the tests that hold a key down while the
 import json
 import sys
 
-from . import window_probes
+from .probes import x11 as xprobe
 
 
 def observe(backend):
-    o = window_probes.X11Probe(backend).observe()
+    o = xprobe.X11Probe(backend).observe()
     return None if o is None else {"win": o.win, "framed": o.framed, "focused": o.focused, "outer": o.outer, "client": o.client,
                                    "fullscreen": o.fullscreen}
 
@@ -52,7 +52,7 @@ def serve(b, inp, out):
 
 def main(argv=None):
     a = sys.argv[1:] if argv is None else argv
-    b = window_probes.x_backend(None)
+    b = xprobe.x_backend(None)
     if a[:1] == ["serve"]: return serve(b, sys.stdin, sys.stdout.buffer)
     if a[:1] == ["observe"]: print(json.dumps(observe(b)))
     elif a[:1] == ["monitors"]: print(json.dumps(b.monitors()))

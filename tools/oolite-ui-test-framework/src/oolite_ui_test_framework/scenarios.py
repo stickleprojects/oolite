@@ -13,7 +13,7 @@ import dataclasses
 from dataclasses import dataclass
 
 from . import game_log, geometry
-from .window_probes import Obs
+from .probes.common import Obs
 
 
 @dataclass

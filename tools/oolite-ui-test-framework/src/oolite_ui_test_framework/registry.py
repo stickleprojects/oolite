@@ -4,11 +4,13 @@ import re
 import tomllib
 from dataclasses import dataclass, field
 
+from . import probes
+
 DEFAULT_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "environments.toml")
 SESSIONS = ("X11", "XWayland", "Wayland native", "live desktop")
 KINDS = ("x11", "wayland", "host", "stages")
-PROBES = ("x11", "kwin", "sway", "gnome", "weston", "ask", "none")
-WINDOW_PROBES = ("x11", "kwin", "sway", "gnome", "weston")   # probes that see the window's size and full-screen state, which F12 is judged by
+PROBES = probes.names()                       # one per module in probes/ (#111), plus "none"
+WINDOW_PROBES = probes.window_state_names()   # probes that see the window's size and full-screen state, which F12 is judged by
 
 
 class RegistryError(ValueError):
@@ -57,7 +59,7 @@ class Environment:
 
     @property
     def sees_window_state(self):
-        """A probe here reports the window's size and full-screen state (X11, KWin or sway), which the F12 tests are judged by."""
+        """A probe here reports the window's size and full-screen state, which the F12 tests are judged by."""
         return any(n in WINDOW_PROBES for n, _ in self.probe_specs)
 
     @property
