@@ -226,3 +226,33 @@ def test_splash_frame_is_na_without_a_size_change_or_any_frame_information():
 def test_splash_frame_is_kept_when_the_game_exits():
     rec = startup([(1.0, splash()), (4.0, FINAL)], present=False)
     assert rec["exited"] == 1 and rec["splash_frame"] == 0
+
+
+def test_libraries_loaded_names_the_decoration_plugin_and_whether_host_gtk_came_in():
+    """#98: the C libdecor with the host's GTK plugin loads host GTK into the game; libdecor-rs loads no plugin at all."""
+    ext = "/tmp/appimage_extracted_ab12/"
+    row = lambda path: "7f00-7f10 r-xp 00000000 08:01 42 %s" % path
+    host = "\n".join([row(ext + "lib/libdecor-0.so.0"), row("/usr/lib/x86_64-linux-gnu/libdecor/plugins-1/libdecor-gtk.so"),
+                      row("/usr/lib/x86_64-linux-gnu/libgtk-3.so.0.2400.41"), "7f20-7f30 rw-p 00000000 00:00 0"])
+    assert scenarios.libraries_loaded(["1"], read=lambda pid: host) == {"decor_plugin": "gtk:host", "host_gtk": 1}
+    bundled = "\n".join([row(ext + "lib/libdecor/plugins-1/libdecor-cairo.so"), row(ext + "lib/libgtk-3.so.0")])
+    assert scenarios.libraries_loaded(["1"], read=lambda pid: bundled) == {"decor_plugin": "cairo:bundled", "host_gtk": 0}
+    assert scenarios.libraries_loaded(["1", "2"], read=lambda pid: row(ext + "lib/libdecor-0.so.0")) == {"decor_plugin": "none", "host_gtk": 0}
+    def gone(pid): raise FileNotFoundError(pid)
+    assert scenarios.libraries_loaded(["1"], read=gone) == {"decor_plugin": None, "host_gtk": None}
+    assert scenarios.libraries_loaded([]) == {"decor_plugin": None, "host_gtk": None}
+
+
+def test_every_startup_records_what_the_game_loaded_for_decorations(monkeypatch):
+    """The pytest plugin calls run_startup, not record: the probe must be in run_startup, or Docker runs never record it (#98)."""
+    monkeypatch.setattr(scenarios, "libraries_loaded", lambda: {"decor_plugin": "cairo:bundled", "host_gtk": 0})
+    rec = startup([(1.0, splash()), (4.0, FINAL)])
+    assert (rec["decor_plugin"], rec["host_gtk"]) == ("cairo:bundled", 0)
+    assert "decor_plugin" not in startup([(1.0, splash()), (4.0, FINAL)], present=False)   # no game window: nothing to read
+
+
+def test_a_probe_that_breaks_records_unknown_and_never_fails_the_run(monkeypatch):
+    def boom(): raise RuntimeError("pgrep missing")
+    monkeypatch.setattr(scenarios, "libraries_loaded", boom)
+    rec = startup([(1.0, splash()), (4.0, FINAL)])
+    assert (rec["decor_plugin"], rec["host_gtk"]) == (None, None)

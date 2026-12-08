@@ -15,6 +15,7 @@ import io
 import json
 import datetime
 import os
+import stat
 import shutil
 import socket
 import re
@@ -99,7 +100,29 @@ def parse_build(b):
     """'label:path' -> (label, realpath), or exit 2."""
     label, _, path = b.partition(":")
     if not label or not path or not os.path.isfile(path): _die("AppImage not found or bad label:path '%s'" % b)
-    return label, os.path.realpath(path)
+    path = os.path.realpath(path)
+    bad = private_entries(os.path.dirname(path))
+    if bad: _die("the AppImage's folder %s has %s that other users cannot read. Each run copies that folder (game data may sit beside "
+                 "the AppImage), and the GNOME stages copy it as another user, so every test there would fail. Give the AppImage a folder "
+                 "of its own, or make the folder readable (chmod -R o+rX)" % (os.path.dirname(path), ", ".join(bad[:3]) + (" ..." if len(bad) > 3 else "")))
+    return label, path
+
+
+def private_entries(folder):
+    """What Game.start copies from an AppImage's folder (everything but *.AppImage) that other users cannot read: a file without o+r,
+    a folder without o+rx. Paths relative to the folder."""
+    bad = []
+    for n in sorted(os.listdir(folder)):
+        if n.endswith(".AppImage"): continue
+        top = os.path.join(folder, n)
+        for p in [top] + ([os.path.join(d, x) for d, ds, fs in os.walk(top) for x in ds + fs] if os.path.isdir(top) and not os.path.islink(top) else []):
+            try: m = os.lstat(p).st_mode
+            except OSError: continue
+            if stat.S_ISLNK(m): continue
+            if (stat.S_ISDIR(m) and (m & 0o005) != 0o005) or (not stat.S_ISDIR(m) and not m & 0o004):
+                bad.append(os.path.relpath(p, folder) + ("/" if stat.S_ISDIR(m) else ""))
+            if len(bad) > 3: return bad
+    return bad
 
 
 def parse_notes(a, labels):
@@ -196,9 +219,9 @@ class Runner:
         from . import stages
         try: stages.check_distro(e.cell[0]); stages.check_cell(*e.cell)
         except stages.StagesError as err: return "%s (environments.toml, env.%s)" % (err, e.name)
-        key = "stages:" + e.cell[0]
-        if key not in self.img_ok: self.img_ok[key] = stages.ensure_image(e.cell[0], say)
-        return "" if self.img_ok[key] else "Docker image %s could not be built" % stages.image_tag(e.cell[0])
+        key = "stages:" + stages.image_tag(e.cell[0], e.variant)
+        if key not in self.img_ok: self.img_ok[key] = stages.ensure_image(e.cell[0], say, e.variant)
+        return "" if self.img_ok[key] else "Docker image %s could not be built" % stages.image_tag(e.cell[0], e.variant)
 
     def stages_command(self, e, cname, mounts, extra, pytest_cmd):
         """docker run for a kind stages cell. Its image runs as `player`, which cannot write to /out on a host filesystem that ignores
@@ -213,7 +236,7 @@ class Runner:
         cell = ["-e", "UITEST_STAGES=/uitest/stages", "-e", "PATH=/uitest/stages/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "-e", "UITEST_DISTRO=" + e.cell[0], "-e", "UITEST_DESKTOP=" + e.cell[1], "-e", "UITEST_SESSION=" + e.cell[2],
                 # each GNOME key and click, with the focus and the key events GNOME Shell saw (uitest-shellinput, #45), next to the test logs
                 "-e", "UITEST_SHELLINPUT_LOG=/tmp/out/%s.logs/shellinput-%s.log" % (self.name, e.name)]
-        return (["docker", "run", "--rm", "--init", "--name", cname] + mounts + cell + list(extra) + [stages.image_tag(e.cell[0])]
+        return (["docker", "run", "--rm", "--init", "--name", cname] + mounts + cell + list(extra) + [stages.image_tag(e.cell[0], e.variant)]
                 + ["bash", "-c", script, "stages"] + pytest_cmd)
 
     def pytest_args(self, env, screen, part, app, python="python3", tests="/gametests", reg="/uitest/environments.toml", out="/out"):
@@ -625,8 +648,9 @@ def main(argv=None):
                             "--host-minruns", str(a.host_runs), "--tol", str(a.tol), "--registry", a.registry or registry.DEFAULT_PATH]
                            + (["--all-columns"] if a.all_columns else []))
     if a.list:
+        from . import stages
         envs, _ = registry.load(a.registry or None)
-        for n, e in envs.items(): say("%-20s %-8s %-15s %-8s image=%s" % (n, e.family, e.session, e.kind, e.image or "oolite-stages-" + e.cell[0]))
+        for n, e in envs.items(): say("%-20s %-8s %-15s %-8s image=%s" % (n, e.family, e.session, e.kind, e.image or stages.image_tag(e.cell[0], e.variant)))
         return 0
     if not a.builds: build_parser().print_usage(file=sys.stderr); return EXIT_ERROR
     if single and len(a.builds) != 1: print("uitest: error: `uitest run` takes exactly one LABEL:APPIMAGE (compare runs with `uitest compare`)", file=sys.stderr); return EXIT_ERROR

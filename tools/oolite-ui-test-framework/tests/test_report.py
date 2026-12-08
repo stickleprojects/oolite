@@ -219,3 +219,17 @@ def test_an_environment_that_never_ran_is_named_and_fails_the_run(tmp_path, caps
     raw.write_text("".join(ok % n for n in (1, 2, 3)))   # the same run without the hard failure still passes
     report.main([str(raw), str(tmp_path / "h.md"), "--control", "b", "--minruns", "1", "--registry", registry.DEFAULT_PATH])
     assert report.LAST["not_tested"] == [] and hostrun.exit_code(report.LAST, "h.md") == hostrun.EXIT_PASS
+
+
+def test_the_report_says_which_decoration_plugin_was_loaded_and_if_host_gtk_came_in(tmp_path):
+    raw = tmp_path / "d.raw"
+    rec = ("RESULT wm=gnome-wayland-native build=b screen=1920x1080 run=%d frame=1 focus=1 dx=0 dy=0 centred=1 exited=0 tol=40 "
+           "decor_plugin=%s host_gtk=%s\n")
+    raw.write_text(rec % (1, "gtk:host", 1) + rec % (2, "gtk:host", 1) + rec % (3, "none", 0)
+                   + "RESULT wm=openbox build=b screen=1920x1080 run=1 frame=1 focus=1 dx=0 dy=0 centred=1 exited=0 tol=40\n")
+    report.set_registry(registry.load(registry.DEFAULT_PATH)[0])
+    report.main([str(raw), str(tmp_path / "d.md"), "--control", "b", "--minruns", "1"])
+    md = (tmp_path / "d.md").read_text()
+    row = [l for l in md.split("## Window decorations loaded")[1].splitlines() if l.startswith("| gnome")][0]
+    assert "gtk:host (2), none (1)" in row and "yes, in 2 of 3 runs" in row
+    assert "| openbox" not in md.split("## Window decorations loaded")[1].split("\n## ")[0]   # no fields recorded: no row

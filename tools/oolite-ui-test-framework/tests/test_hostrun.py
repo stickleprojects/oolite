@@ -301,3 +301,18 @@ def test_tests_names_must_exist(tmp_path, capsys):
     assert hostrun.main(["run", "x:/nonexistent.AppImage", "--tests", "no_such_test"]) == hostrun.EXIT_ERROR
     err = capsys.readouterr().err
     assert "no test called test_no_such_test" in err and "splash_has_no_title_bar" in err      # names the real tests
+
+
+def test_an_appimage_folder_other_users_cannot_read_is_refused_before_docker_starts(tmp_path, capsys):
+    """Run 2 (#98): the folder held an extracted AppImage tree (mode 700); the GNOME stages copy the folder as another user and every
+    test there failed with a bare PermissionError. uitest now refuses it at once, naming the entry and the fix."""
+    app = tmp_path / "Oolite.AppImage"; app.write_bytes(b"\x7fELF"); app.chmod(0o755)
+    (tmp_path / "GameData").mkdir(); (tmp_path / "GameData" / "x.plist").write_text("{}")
+    assert hostrun.parse_build("b:%s" % app)[0] == "b"                       # a readable folder is fine
+    (tmp_path / "root").mkdir(); (tmp_path / "root").chmod(0o700)
+    (tmp_path / "other.AppImage").write_text(""); (tmp_path / "other.AppImage").chmod(0o600)   # other AppImages are never copied
+    assert hostrun.private_entries(str(tmp_path)) == ["root/"]
+    with pytest.raises(SystemExit):
+        hostrun.parse_build("b:%s" % app)
+    err = capsys.readouterr()
+    assert "root/" in err.out + err.err and "folder of its own" in err.out + err.err

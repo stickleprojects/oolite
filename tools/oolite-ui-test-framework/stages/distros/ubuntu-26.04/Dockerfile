@@ -8,6 +8,13 @@ RUN apt-get update && apt-get install -y ubuntu-desktop python3-dbusmock sudo &&
 # pytest: the framework's tests run in this image for the kind "stages" environments (environments.toml). Its own layer, so adding
 # it did not rebuild the desktop layer above.
 RUN apt-get update && apt-get install -y python3-pytest && rm -rf /var/lib/apt/lists/*
+# VARIANT=noplugins: the same desktop without libdecor's plugins, as on a host where they are not installed (#98). On such a host
+# a game that relies on the host's plugins gets no title bar on GNOME Wayland (#75). Last of the package layers, so both images
+# share the ones above. The check makes the build fail if a plugin is still there.
+ARG VARIANT=""
+RUN if [ "$VARIANT" = noplugins ]; then apt-get remove -y 'libdecor-0-plugin-1-*' && rm -rf /var/lib/apt/lists/* \
+      && ! ls /usr/lib/*/libdecor/plugins-1/*.so 2>/dev/null; \
+    elif [ -n "$VARIANT" ]; then echo "unknown VARIANT '$VARIANT': this Dockerfile knows noplugins" >&2; exit 1; fi
 RUN useradd -m -s /bin/bash player && echo 'player ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/player && chmod 440 /etc/sudoers.d/player
 # mutter (as player) makes XWayland's socket here
 RUN mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix

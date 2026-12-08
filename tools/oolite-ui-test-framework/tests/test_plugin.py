@@ -107,6 +107,14 @@ def test_raw_file_is_result_compatible_and_has_test_lines(project):
     assert os.path.exists(tmp / "j.xml")
 
 
+def test_every_test_line_records_its_screen_size(project):
+    """TEST lines carry screen=, as RESULT lines do, so the report can tell the sizes of one environment apart."""
+    pt, args, tmp = project
+    pt.runpytest(*args, "--ui-label", "x", "--ui-screen", "2560x1440")
+    tests = [l for l in open(tmp / "out.raw").read().splitlines() if l.startswith("TEST")]
+    assert tests and all(re.match(r"TEST wm=marco build=x screen=2560x1440 run=[12] test=", l) for l in tests)
+
+
 def test_a_runs_lines_are_written_as_soon_as_its_last_test_finishes(project):
     """Not batched at the end: while run 2 is going, run 1's RESULT and TEST lines are already in the raw file."""
     pt, args, tmp = project
@@ -116,7 +124,7 @@ import os
 def test_has_frame(launched_game): pass
 def test_raw_so_far(case):
     so_far = open(%r).read() if os.path.exists(%r) else ""
-    assert ("build=x run=1" in so_far and "test=test_has_frame" in so_far) == (case.run == 2)
+    assert ("build=x screen=3840x1080 run=1 test=test_has_frame" in so_far) == (case.run == 2)
 """ % (raw, raw))
     pt.runpytest(*args, "--ui-label", "x").assert_outcomes(passed=4)
     lines = open(raw).read().splitlines()

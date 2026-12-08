@@ -108,11 +108,11 @@ Every report and stages summary names the windows it measured: "Windows measured
 | build | tested | issue |
 |---|---|---|
 | Deployment AppImage (the release build, with libdecor-rs) | yes: every run | |
-| The same AppImage with the C libdecor 0.2.5 swapped in | by hand, to prove the libdecor-rs bugs (#45, #53) | OoliteProject/oolite#793 |
+| The same AppImage with the C libdecor 0.2.5 swapped in | by hand, to prove the libdecor-rs bugs (#45, #53). It passes only with the host's decoration plugin: without it (#98) the game window has no title bar | OoliteProject/oolite#793 |
 | QuickJS AppImage | no | #97 |
 | Flatpak | no | #97 |
 | Fedora-built AppImage | no | #67 |
-| A host without libdecor plugins | no: every image has them | #98 |
+| A host without libdecor plugins | yes: `gnome-wayland-native-noplugins` (GNOME Wayland only); every report says which decoration plugin the game loaded and whether host GTK came in | #98 |
 
 ## Operating systems and hardware
 

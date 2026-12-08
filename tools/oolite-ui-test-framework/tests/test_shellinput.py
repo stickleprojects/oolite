@@ -90,8 +90,8 @@ def test_fakeinput_picks_it_for_keys_shell():
     from oolite_ui_test_framework import fakeinput, registry
     envs, _ = registry.load()
     assert fakeinput.BINARIES["shell"] == "uitest-shellinput"
-    assert {n for n, e in envs.items() if e.keys == "shell"} == {"gnome-wayland-native", "gnome-wayland-x11", "mutter-native"}
-    assert not any(envs[n].keys_na for n in ("gnome-wayland-native", "gnome-wayland-x11", "mutter-native"))
+    assert {n for n, e in envs.items() if e.keys == "shell"} == {"gnome-wayland-native", "gnome-wayland-native-noplugins", "gnome-wayland-x11", "mutter-native"}
+    assert not any(envs[n].keys_na for n in ("gnome-wayland-native", "gnome-wayland-native-noplugins", "gnome-wayland-x11", "mutter-native"))
 
 
 def test_with_a_log_each_command_is_logged_with_what_the_shell_sees(tmp_path):

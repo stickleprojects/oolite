@@ -93,7 +93,7 @@ def pytest_configure(config):
 
 def cell_fields(env):
     """The RESULT fields of a kind stages environment: which distro, desktop, session and game mode it is (#80 plan, option B)."""
-    return {"distro": env.cell[0], "desktop": env.cell[1], "session": env.cell[2], "game": env.game}
+    return {"distro": env.cell[0], "desktop": env.cell[1], "session": env.cell[2], "game": env.game, **({"variant": env.variant} if env.variant else {})}
 
 
 def _env(config):
@@ -541,7 +541,7 @@ def _case_lines(key):
     for test, (o, why) in sorted(STATE.outcomes.get(key, {}).items()):
         start, secs = STATE.timing.get(key + (test,), (None, None))
         col, win = STATE.tags.get(key + (test,), (markers.Column.UNCLASSIFIED.value, markers.Window.MAIN.value))
-        lines.append("TEST wm=%s build=%s run=%d test=%s column=%s window=%s outcome=%s start=%s secs=%s reason=%s" % (key[0], key[1], key[2], test, col, win, o,
+        lines.append("TEST wm=%s build=%s screen=%s run=%d test=%s column=%s window=%s outcome=%s start=%s secs=%s reason=%s" % (key[0], key[1], STATE.screen, key[2], test, col, win, o,
                      raw_results.stamp(start) if start else "NA", "NA" if secs is None else round(secs, 1), why.replace("\n", " ")))
     return lines
 

@@ -213,6 +213,7 @@ def run_startup(session, game, opts=Opts(), clock=Clock):
                splash_frame=spl_dec if chg is not None else None)
     rec["client"] = geometry.fmt_geom(o.client) if o.client else None
     if o.asked: rec["asked"] = ",".join("%s:%s" % (k, v) for k, v in o.asked.items())
+    rec.update(probe_libraries())   # the game window is up: its decorations are loaded by now (#98)
     return rec
 
 
@@ -247,6 +248,37 @@ def run_toggle(session, game, opts=Opts(), clock=Clock, shoot=lambda stage: None
     else:
         t.update(t_frame=0, t_focus=0, t_dx=None, t_dy=None, t_centred=0)
     return t
+
+
+GAME_MARK = "appimage_extracted"   # the game runs from /tmp/appimage_extracted_<hash>/ (APPIMAGE_EXTRACT_AND_RUN=1, Game.start)
+
+
+def libraries_loaded(pids=None, read=None):
+    """What the running game loaded for window decorations, from /proc/<pid>/maps (#98): {decor_plugin, host_gtk}.
+    decor_plugin: the libdecor plugin(s) mapped, e.g. 'gtk:host' or 'cairo:bundled' ('none' if none; libdecor-rs has no plugins).
+    host_gtk: 1 if a GTK library from outside the AppImage is mapped, else 0. Both None when no game process could be read."""
+    if pids is None:
+        pids = subprocess.run(["pgrep", "-f", GAME_MARK], capture_output=True, text=True).stdout.split()
+    read = read or (lambda pid: open("/proc/%s/maps" % pid).read())
+    plugins, gtk, seen = set(), 0, False
+    for pid in pids:
+        try: maps = read(pid)
+        except OSError: continue
+        seen = True
+        for line in maps.splitlines():
+            path = line.split(None, 5)[5] if len(line.split(None, 5)) == 6 else ""
+            where = "bundled" if GAME_MARK in path else "host"
+            m = re.search(r"/libdecor/plugins-\d+/libdecor-(\w+)\.so", path)
+            if m: plugins.add("%s:%s" % (m[1], where))
+            if re.search(r"/libgtk-[34]\.so", path) and where == "host": gtk = 1
+    if not seen: return {"decor_plugin": None, "host_gtk": None}
+    return {"decor_plugin": ",".join(sorted(plugins)) or "none", "host_gtk": gtk}
+
+
+def probe_libraries():
+    """libraries_loaded(), never raising: a probe that cannot read the game says so (None) instead of failing the run."""
+    try: return libraries_loaded()
+    except Exception: return {"decor_plugin": None, "host_gtk": None}
 
 
 def record(session, game, wm, build, screen, run, opts=Opts(), clock=Clock):

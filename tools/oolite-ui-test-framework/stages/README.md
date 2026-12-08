@@ -4,7 +4,8 @@ Issue #80. Each step of a run is one bash script: start the desktop, launch the 
 Any stage can be run alone, in a container, for one build. `stages-run.py` (and `uitest stages run`) run the same scripts in order.
 
 Only one cell is covered so far: Ubuntu 26.04, GNOME, Wayland, with the game in `native` or `x11` mode.
-The framework's own tests (`tests/ui`) run on it too, through the environments `gnome-wayland-native` and `gnome-wayland-x11`
+The framework's own tests (`tests/ui`) run on it too, through the environments `gnome-wayland-native`, `gnome-wayland-native-noplugins`
+and `gnome-wayland-x11`
 (see [The test framework on the stages](#the-test-framework-on-the-stages)).
 
 ## Stages
@@ -128,6 +129,10 @@ it as not there yet. Real samples from GNOME 50 are in `tests/test_gnome_stages.
 - The framework starts the game itself (saved window size, key logging), not `launch-linux`. It sets `UITEST_GAME_EXTERNAL=1`, which
   tells `observe.sh` not to look for the `GAME_PID` that `launch-linux` would have saved.
 - The probe `gnome` runs `stage.sh observe --wait 0 --settle 0` for every look, and `--window-shot` for screenshots.
+- **Without libdecor plugins (#98):** `gnome-wayland-native-noplugins` is the same desktop with libdecor's decoration plugins
+  removed (`variant = "noplugins"`, image `oolite-stages-ubuntu-26.04-noplugins`, built with `--build-arg VARIANT=noplugins`; the
+  build fails if a plugin is left). An AppImage that borrows the host's plugin passes on `gnome-wayland-native` and loses its title
+  bar here. `uitest stages ... --variant noplugins` opens the same image by hand.
 - Keys and clicks go through `stages/bin/uitest-shellinput` (`keys = "shell"`, #45). It reads the same commands as the KWin and sway
   injectors (`press 88`, `move X Y`, `down 0x110` ...) and runs each through GNOME Shell's Eval, which makes Clutter virtual devices:
   GNOME offers clients no input protocol, and XTEST never reaches Wayland clients. It needs the `--unsafe-mode` that `start.sh` passes.

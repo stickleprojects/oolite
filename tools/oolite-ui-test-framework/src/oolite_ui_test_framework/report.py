@@ -413,6 +413,23 @@ def desktop_matrix(tests, builds, envs, never_ran, known=None, all_columns=None)
     return L, "\n\n".join(T)
 
 
+def decoration_table(cells, builds):
+    """'Window decorations loaded' (#98): per environment and build, the libdecor plugin the game mapped and in how many runs host GTK
+    was mapped into it (RESULT decor_plugin= host_gtk=). Only runs that recorded them; empty if none did."""
+    rows = []
+    for (wm, sc, b), rs in cells.items():
+        rec = [r for r in rs if r.get("decor_plugin", "NA") != "NA"]
+        if not rec or b not in builds: continue
+        plug = ", ".join("%s (%d)" % (p, n) for p, n in sorted({r["decor_plugin"]: sum(1 for x in rec if x["decor_plugin"] == r["decor_plugin"]) for r in rec}.items()))
+        gtk = sum(1 for r in rec if r.get("host_gtk") == "1")
+        rows.append((wm_info(wm)[0], "| %s | %s | %s | %s | %s |" % (wm_info(wm)[1], b, plug, "yes, in %d of %d runs" % (gtk, len(rec)) if gtk else "no", len(rec))))
+    if not rows: return []
+    return ["## Window decorations loaded", "",
+            "Which libdecor plugin the game had loaded once its window was up, with the number of runs, and whether a GTK library from the "
+            "host was loaded into the game (#98). `none`: no plugin (libdecor-rs has none). `:bundled` = from the AppImage, `:host` = from the system.", "",
+            "| environment | build | libdecor plugin (runs) | host GTK loaded | runs |", "|---|---|---|---|---|"] + [r for _, r in sorted(rows)] + [""]
+
+
 def cell_name(wm, sc, multi):
     return wm_info(wm)[1] + (" " + sc if multi and sc not in ("-", "host") and not wm.startswith("host") else "")
 
@@ -504,6 +521,7 @@ def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="",
     mx_envs = [w for w in uniq([t[0] for t in TESTS] + list(never)) if where(w) == "docker" or any(t[0] == w for t in TESTS)]
     ML, grid = desktop_matrix(TESTS, builds, mx_envs, never)
     if grid: L += ML
+    L += decoration_table(cells, builds)
     if WARNINGS:
         L += ["## Warnings", ""] + ["- %s %s run %s: %s (the game was relaunched before the next test)" % (w[0], w[1], w[2], w[3]) for w in WARNINGS] + [""]
     # ---- coverage table(s)
