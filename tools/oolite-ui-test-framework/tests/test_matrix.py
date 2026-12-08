@@ -19,7 +19,7 @@ def test_a_cell_counts_runs_passed_out_of_runs_measured():
     c = matrix.cell_for([(t, o, r) for _, _, t, o, r in runs("e", "has_frame", "passed", "failed", "passed")], ("test_has_frame",))
     assert (c.state, c.passed, c.runs) == (matrix.FAIL, 2, 3) and c.text() == "2/3 (FAIL)" and c.markdown() == "2/3 ❌"
     c = matrix.cell_for([(t, o, r) for _, _, t, o, r in runs("e", "has_frame", "passed", "passed", "passed")], ("test_has_frame",))
-    assert c.text() == "3/3 (PASS)" and c.markdown() == "3/3 ✅" and c.markdown(coverage=True) == "tested"
+    assert c.text() == "3/3 (PASS)" and c.markdown() == "3/3 ✅" and c.markdown(coverage=True) == "✅"
 
 
 def test_a_column_with_two_tests_pairs_them_run_by_run_and_names_the_one_that_failed():
@@ -87,7 +87,8 @@ def test_the_coverage_map_notes_only_what_cannot_be_tested():
     rows = _rows(); notes = matrix.number_notes(rows, KNOWN, coverage=True)
     assert rows[0].cells[Column.SPLASH_NO_TITLE_BAR].note == 0 and notes == [("NOT MEASURABLE: keyboard focus cannot be observed", "")]
     md = "\n".join(matrix.markdown(rows, notes, coverage=True))
-    assert md.startswith("**Key:** tested = ") and "| tested | tested |" in md and "❓ ¹" in md and "❌" not in md
+    assert md.startswith("**Key:** ✅ we run this check here") and "| ✅ | ✅ |" in md and "❓ ¹" in md
+    assert "| Arch | gnome-wayland-native | Wayland | ✅ | ✅ | ❌ |" in md   # a failed check still counts as run; ❌ = not run there
 
 
 def test_link_labels():
@@ -190,8 +191,8 @@ def test_coverage_writes_between_the_markers_and_a_later_file_wins(tmp_path):
     text = doc.read_text()
     assert text.startswith("# hand-written\n") and text.endswith("more hand-written\n") and "old table" not in text
     row = [l for l in text.splitlines() if l.startswith("| Arch | Openbox")][0]
-    assert row.split(" | ")[3:6] == ["not run", "not run", "❓ ¹"]           # 2.raw replaced 1.raw for openbox
-    assert "From: 1.raw, 2.raw." in text and "| Debian 12 | KWin | X11 | not run |" in text   # every environment gets a row
+    assert row.split(" | ")[3:6] == ["❌", "❌", "❓ ¹"]           # 2.raw replaced 1.raw for openbox
+    assert "From: 1.raw, 2.raw." in text and "| Debian 12 | KWin | X11 | ❌ |" in text   # every environment gets a row
     assert "KWin | XWayland" in text and text.count("| Arch | KWin | XWayland |") == 1      # the headed KWin has no row of its own
     assert "| F12 with window larger than screen |" in text and "unclassified" not in text   # every check column; unclassified only when a test is in it
 

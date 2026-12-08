@@ -6,7 +6,7 @@ markers.Column order; a test with no column goes in "unclassified". Old raw file
 the fixed mapping the matrix had before (with F12 split in two, and the launch and precondition tests in their new columns), and any
 other test in them is left out, as it was. The report prints the matrix with results (3/3 ✅, 0/3 ❌, ➖ not applicable, ❓ not
 measurable, "not run"), the terminal prints the same grid in plain text, and `uitest coverage RAW...` writes the same rows and columns
-into docs/coverage.md with what was tested in place of results. Known issues come from known_issues.toml next to environments.toml:
+into docs/coverage.md with what we run in place of results (✅ run, ❌ not run). Known issues come from known_issues.toml next to environments.toml:
 each one marks its cells with a numbered note under the table."""
 import os
 import tomllib
@@ -51,8 +51,9 @@ KEY_MD = ("**Key:** ✅ every run passed · ❌ at least one run failed · ➖ n
           "`3/3` = runs passed / runs measured · ¹ ² … = see the notes under the table")
 KEY_TEXT = ("Key: 3/3 (PASS) = runs passed / runs measured, every run passed; 0/3 (FAIL) = at least one run failed; "
             "N/A = not applicable there; N/M = not measurable (a gap in the test tools); [1] = see the notes below")
-KEY_COVERAGE = ("**Key:** tested = the check ran and its result counted · ➖ not applicable (not a feature there) · "
-                "❓ not measurable (a gap in the test tools) · not run: no data for it yet · ¹ ² … = see the notes under the table")
+KEY_COVERAGE = ("**Key:** ✅ we run this check here · ❌ we do not run it here yet · ➖ not applicable (not a feature there) · "
+                "❓ not measurable (a gap in the test tools) · ¹ ² … = see the notes under the table · results are in each run's report, "
+                "not here")
 
 
 class KnownIssuesError(ValueError):
@@ -71,8 +72,8 @@ class Cell:
 
     def markdown(self, coverage=False):
         sup = str(self.note).translate(SUPERSCRIPT) if self.note else ""
-        if self.state in (PASS, FAIL): body = "tested" if coverage else "%d/%d %s" % (self.passed, self.runs, SYMBOL[self.state])
-        else: body = SYMBOL.get(self.state, "not run")
+        if self.state in (PASS, FAIL): body = "✅" if coverage else "%d/%d %s" % (self.passed, self.runs, SYMBOL[self.state])
+        else: body = SYMBOL.get(self.state, "❌" if coverage else "not run")
         return body + (" " + sup if sup else "")
 
     def text(self):
