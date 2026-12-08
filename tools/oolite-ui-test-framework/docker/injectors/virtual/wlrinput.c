@@ -1,6 +1,6 @@
 /* uitest-wlrinput: keys and the mouse on wlroots compositors (sway) through the standard virtual-keyboard (zwp_virtual_keyboard_v1)
    and virtual-pointer (zwlr_virtual_pointer_v1) protocols: native Wayland has no X server for XTEST (issue #44). The same commands
-   and replies as uitest-fakeinput (docker/fakeinput.c), so fakeinput.py drives both.
+   and replies as uitest-fakeinput (docker/injectors/fakeinput/fakeinput.c), so fakeinput.py drives both.
    Commands come from the arguments, or with none, one per line on stdin, each answered "ok" once the compositor has it (or "error ...").
    A virtual device's held keys are released when the client disconnects, so a held key or button needs the stdin form, kept running.
      move X Y          pointer to output coordinates (X, Y) of the first output

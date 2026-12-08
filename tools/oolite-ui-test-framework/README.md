@@ -246,9 +246,9 @@ How much work it is depends on what you add. Each guide has a worked example.
 | To add | Work | Guide |
 |---|---|---|
 | a screen size | none: a command-line option | [docs/adding/screen-size.md](docs/adding/screen-size.md) |
-| an X11 window manager | one package, one table in `environments.toml` | [docs/adding/x11-window-manager.md](docs/adding/x11-window-manager.md) |
+| an X11 window manager | one package, two tables in `environments.toml` (its family and its environment) | [docs/adding/x11-window-manager.md](docs/adding/x11-window-manager.md) |
 | a Linux distribution | one Dockerfile, two tables | [docs/adding/distro.md](docs/adding/distro.md) |
-| a Wayland compositor | configuration for XWayland; for native Wayland, usually a probe, a backend and a key injector (code) | [docs/adding/wayland-compositor.md](docs/adding/wayland-compositor.md) |
+| a Wayland compositor | configuration for XWayland; for native Wayland, usually one probe module (code), and a key injector folder if it needs its own | [docs/adding/wayland-compositor.md](docs/adding/wayland-compositor.md) |
 | Windows or macOS | a new back end for the desktop, probe, input and screenshots | [docs/adding/other-os.md](docs/adding/other-os.md) (what it would take) |
 
 The guides share one list of terms: [docs/adding/terms.md](docs/adding/terms.md).

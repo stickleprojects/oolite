@@ -31,18 +31,56 @@ def test_probe_specs_with_field_restriction():
     assert envs["marco"].probe_specs == [("x11", None)]
 
 
-def test_adding_a_wm_is_one_entry():
+def test_adding_a_wm_is_a_family_table_and_an_environment_table():
     data = tomllib.load(open(TOML, "rb"))
     before = len(registry.parse(data)[0])
+    data["families"]["fvwm"] = {"name": "FVWM", "detect": ["fvwm"], "version_cmd": "fvwm --version"}
     data["env"]["fvwm"] = {"family": "fvwm", "session": "X11", "image": "arch", "kind": "x11", "start": ["fvwm"]}
     envs, _ = registry.parse(data)
     assert len(envs) == before + 1 and envs["fvwm"].settle == 4.0 and envs["fvwm"].probes == ["x11"]
+    assert envs["fvwm"].version_cmd == "fvwm --version" and registry.families(envs)["fvwm"].name == "FVWM"
+
+
+def test_an_environment_without_its_family_table_says_what_to_add():
+    data = tomllib.load(open(TOML, "rb"))
+    data["env"]["fvwm"] = {"family": "fvwm", "session": "X11", "image": "arch", "kind": "x11", "start": ["fvwm"]}
+    with pytest.raises(registry.RegistryError, match=r"env.fvwm: family 'fvwm' has no \[families.fvwm\] table") as e: registry.parse(data)
+    assert '[families.fvwm]\n  name = "Fvwm"' in str(e.value)
+
+
+@pytest.mark.parametrize("table,msg", [({}, "missing 'name'"), ({"name": "F", "detect": "f"}, "detect must be a list"),
+                                       ({"name": "F", "colour": "red"}, "unknown key"), ({"name": ""}, "missing 'name'")])
+def test_family_validation_errors(table, msg):
+    data = tomllib.load(open(TOML, "rb")); data["families"]["f"] = table
+    with pytest.raises(registry.RegistryError, match="families.f: " + msg): registry.parse(data)
+
+
+def test_a_family_table_no_environment_uses_is_refused():
+    data = tomllib.load(open(TOML, "rb")); data["families"]["fvwm"] = {"name": "FVWM"}
+    with pytest.raises(registry.RegistryError, match='families.fvwm: no environment has family = "fvwm"'): registry.parse(data)
+
+
+def test_environments_inherit_the_family_version_and_can_override_it():
+    envs, _ = registry.load(TOML)
+    assert {e.version_cmd for n, e in envs.items() if e.family == "openbox"} == {"openbox --version"}
+    assert envs["kwin-native"].version_cmd == "kwin_wayland --version" and envs["kwin"].version_cmd == "kwin_x11 --version"
+    assert envs["mutter-xwayland"].version_cmd == "mutter --version" and envs["mutter-native"].version_cmd == "gnome-shell --version"
+    assert all(e.version_re == r"[0-9][0-9.]+" for e in envs.values())
+
+
+def test_every_family_has_a_table_with_a_name_and_every_desktop_family_has_detect_names():
+    envs, _ = registry.load(TOML)
+    fams = registry.families(envs)
+    assert set(fams) == {e.family for e in envs.values()}
+    assert all(f.name for f in fams.values())
+    assert all(f.detect and f.version_cmd for k, f in fams.items() if k != "host")   # host: the live desktop, detected as one of the others
+    assert list(fams).index("muffin") < list(fams).index("mutter")   # Cinnamon's window manager is "Mutter (Muffin)": muffin must win
 
 
 @pytest.mark.parametrize("patch,msg", [({"session": "Mir"}, "session"), ({"kind": "vm"}, "kind"), ({"image": "nope"}, "unknown image"),
                                         ({"probes": ["telepathy"]}, "unknown probe"), ({"bogus": 1}, "unknown key"), ({"start": []}, "start command")])
 def test_validation_errors(patch, msg):
-    data = tomllib.load(open(TOML, "rb"))
+    data = tomllib.load(open(TOML, "rb")); data["families"]["f"] = {"name": "F"}
     e = {"family": "f", "session": "X11", "image": "arch", "kind": "x11", "start": ["f"]}; e.update(patch)
     data["env"]["bad"] = e
     with pytest.raises(registry.RegistryError, match=msg):
@@ -63,8 +101,8 @@ def test_every_environment_has_an_os_from_its_distro_or_its_image():
     with pytest.raises(registry.RegistryError, match="images.arch: missing 'os'"):
         registry.parse({"images": {"arch": {"dockerfile": "d"}}, "env": {}})
     with pytest.raises(registry.RegistryError, match="unknown key"):   # set by parse, never by an [env] table
-        registry.parse({"images": {"arch": {"os": "Arch"}}, "env": {"x": {"family": "f", "session": "X11", "image": "arch", "kind": "x11",
-                                                                          "start": ["f"], "os_name": "Mars"}}})
+        registry.parse({"images": {"arch": {"os": "Arch"}}, "families": {"f": {"name": "F"}},
+                        "env": {"x": {"family": "f", "session": "X11", "image": "arch", "kind": "x11", "start": ["f"], "os_name": "Mars"}}})
 
 
 def test_mouse_is_not_available_where_keys_need_fake_input():

@@ -343,7 +343,7 @@ class Runner:
                 self.run_container(env, sc, extra)
 
     def host(self):
-        st = os.environ.get("XDG_SESSION_TYPE", "unknown"); h = envinfo.detect_host()
+        st = os.environ.get("XDG_SESSION_TYPE", "unknown"); h = envinfo.detect_host(self.envs)
         self.add("HOSTENV " + " ".join("%s=%s" % kv for kv in h.items()))
         say("== host: session=%s desktop=%s DISPLAY=%s WAYLAND_DISPLAY=%s" % (st, h["desktop"], os.environ.get("DISPLAY", "unset"), os.environ.get("WAYLAND_DISPLAY", "unset")))
         say("WARNING: host mode opens real Oolite windows on THIS desktop (about 20 s each), presses keys and moves the pointer.\n"

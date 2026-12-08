@@ -4,8 +4,11 @@ import glob
 import os
 import platform
 import re
+import shlex
 import shutil
 import subprocess
+
+from . import registry
 
 
 def _run(cmd, timeout=5):
@@ -64,17 +67,18 @@ def screen_size():
     return "unknown" if not m else m[0] if len(m) == 1 else "%dheads:%s" % (len(m), "+".join(m))
 
 
-def detect_host():
-    """{desktop, session, wm, version} of the live desktop, for the HOSTENV raw line."""
+def detect_host(envs):
+    """{desktop, session, wm, version} of the live desktop, for the HOSTENV raw line. envs: registry.load()'s; their families are tried
+    in order, and the first whose `detect` names appear in the X window manager's name or XDG_CURRENT_DESKTOP is the desktop (#121).
+    Its version comes from the version command of that family's environment for this session (kwin_x11 on X11, kwin_wayland on
+    Wayland), else the family's. None matching: wm is the X window manager's own name, version unknown."""
     st = os.environ.get("XDG_SESSION_TYPE", "unknown"); desk = os.environ.get("XDG_CURRENT_DESKTOP", "unknown")
-    wm = ""; ver = ""
-    if st == "wayland" and "kde" in desk.lower():
-        wm = "kwin_wayland"; ver = (re.search(r"[0-9][0-9.]+", _run(["kwin_wayland", "--version"])) or [""])[0] if shutil.which("kwin_wayland") else ""
-    else:
-        hay = (x_wm_name() + " " + desk).lower()
-        for c in ("mutter", "sway", "marco", "xfwm4", "openbox", "muffin", "kwin_x11"):
-            if c.split("_")[0] in hay:
-                wm = c
-                if shutil.which(c): ver = (re.search(r"[0-9][0-9.]+", _run([c, "--version"])) or [""])[0]
-                break
+    hay = (x_wm_name() + " " + desk).lower()
+    fam = next((f for f in registry.families(envs).values() if any(d in hay for d in f.detect)), None)
+    wm = fam.key if fam else ""; ver = ""
+    if fam:
+        live = "X11" if st == "x11" else "Wayland native"
+        cmd, rx = next(((e.version_cmd, e.version_re) for e in envs.values() if e.family == fam.key and e.session == live and e.version_cmd),
+                       (fam.version_cmd, fam.version_re))
+        if cmd and shutil.which(shlex.split(cmd)[0]): ver = (re.search(rx, _run(shlex.split(cmd))) or [""])[0]
     return {"desktop": desk.replace(" ", "_"), "session": st, "wm": (wm or x_wm_name() or "unknown").replace(" ", "_"), "version": ver or "unknown"}

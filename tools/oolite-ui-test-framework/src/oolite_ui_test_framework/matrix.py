@@ -39,8 +39,6 @@ def group_heads(cols):
     """The group row over the columns: the group's name over its first column, '' over the rest of it."""
     return [c.group if i == 0 or cols[i - 1].group != c.group else "" for i, c in enumerate(cols)]
 
-FAMILY_NAMES = {"gnome": "GNOME", "kwin": "KWin", "xfwm4": "Xfwm4", "openbox": "Openbox", "marco": "Marco", "muffin": "Muffin",
-                "mutter": "Mutter", "sway": "Sway", "weston": "Weston"}
 SESSION_NAMES = {"Wayland native": "Wayland"}
 SESSION_ORDER = ("X11", "XWayland", "Wayland", "live desktop")
 
@@ -97,9 +95,10 @@ class Row:
         return (self.os.lower(), self.wm.lower(), s, self.env)
 
 
-def wm_name(family, version=""):
-    """'kwin', '5.27.5' -> 'KWin 5.27.5'."""
-    name = FAMILY_NAMES.get(family, family[:1].upper() + family[1:])
+def wm_name(family, version="", names=None):
+    """'kwin', '5.27.5', {'kwin': 'KWin'} -> 'KWin 5.27.5'. names: family -> its name in the report, from environments.toml's
+    [families.*] tables (#121); a family not in it (an old raw file's) is shown capitalised."""
+    name = (names or {}).get(family) or family[:1].upper() + family[1:]
     return ("%s %s" % (name, version)).strip() if version and version not in ("?", "unknown") else name
 
 

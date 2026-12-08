@@ -43,7 +43,8 @@ There are two ways to bring in a distribution:
         os = "<Distribution> <version>"   # the desktop matrix's OS column
 
 3. **Add an environment on it.** Copy `[env.openbox-fedora]` and change the name, `image` and `distro`. For another window
-   manager, change `family`, `start` and `version_cmd` too, as in [How to add an X11 window manager](x11-window-manager.md).
+   manager, change `family` and `start` too, and add its `[families.*]` table if it has none, as in
+   [How to add an X11 window manager](x11-window-manager.md).
 
    > **Why openbox is the usual choice.** Every image has openbox, so an openbox row on a new distribution differs from the
    > Arch openbox row only in the distribution. A failure that shows there is about the AppImage on that distribution's
@@ -84,10 +85,10 @@ change was three files:
         image = "fedora"
         kind = "x11"
         start = ["openbox"]
-        version_cmd = "openbox --version"
-        version_re = "[0-9][0-9.]+"
         probes = ["x11"]
         distro = "Fedora 44"
+
+  (In #74 the table also had openbox's `version_cmd` and `version_re`; since #121 it takes them from `[families.openbox]`.)
 
 - the `distro` key itself, which was new then: it puts the distribution in the report's rows.
 

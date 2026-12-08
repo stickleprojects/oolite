@@ -1,4 +1,4 @@
-"""uitest-vncinput (docker/vncinput.py, #53): the RFB messages it sends, the screenshot it reads back, and its command loop, against a
+"""uitest-vncinput (docker/injectors/vnc/vncinput.py, #53): the RFB messages it sends, the screenshot it reads back, and its command loop, against a
 fake socket. The login itself (VeNCrypt over TLS) was checked against weston 15.0.1 with neatvnc 1.0.3 in the wayland image."""
 import importlib.util
 import io
@@ -9,7 +9,7 @@ import pytest
 
 from oolite_ui_test_framework import fakeinput
 
-PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docker", "vncinput.py")
+PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docker", "injectors", "vnc", "vncinput.py")
 spec = importlib.util.spec_from_file_location("vncinput", PATH)
 vi = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(vi)

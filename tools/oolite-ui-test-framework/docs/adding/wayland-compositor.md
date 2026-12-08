@@ -17,7 +17,15 @@ New to a term here? See [Terms used in these guides](terms.md).
 ## Part 1: the XWayland session
 
 1. **Install it.** Add the package to `docker/Dockerfile.wayland`. Every headless compositor runs in this one Arch image.
-2. **Describe it.** Add a table to `environments.toml`, next to the other compositors:
+2. **Describe it.** Add two tables to `environments.toml`. The first names the compositor's family, after the other
+   `[families.*]` tables; both its sessions share it:
+
+        [families.<name>]
+        name = "<Name>"                  # what the report calls it, e.g. "labwc"
+        detect = ["<name>"]              # host mode: recognises it on a live desktop (XDG_CURRENT_DESKTOP or the X window manager's name)
+        version_cmd = "<name> --version" # the version shown in the report
+
+   The second is the environment, next to the other compositors:
 
         [env.<name>-xwayland]
         family = "<name>"
@@ -25,8 +33,6 @@ New to a term here? See [Terms used in these guides](terms.md).
         image = "wayland"
         kind = "wayland"
         start = ["<command that starts it headless at {w}x{h}>"]
-        version_cmd = "<name> --version"
-        version_re = "[0-9][0-9.]+"
         probes = ["x11"]
 
    The `start` command must do three things:
@@ -86,10 +92,15 @@ Test the parser on a saved sample of the compositor's real output, as `tests/tes
 is tested without starting the compositor. `tests/test_probe_plugins.py` checks the new `PLUGIN` by itself, and
 `tests/test_plan.py` asks you to record the new environment's answers (its docstring says how).
 
-**The key injector** is needed only if `keys = "virtual"` does not work.
-- It is a program that reads one command per line (`press 28`, `move 100 200`, `click`) and answers `ok`. The full list is at the
-  top of `docker/wlrinput.c`.
-- Build it in `docker/Dockerfile.wayland`, and name it in the plugin's `injectors`.
+**The key injector** is needed only if `keys = "virtual"` does not work. It is one new folder, `docker/injectors/<keys mode>/`,
+named after the `keys` value the environment will use (#121):
+- The program reads one command per line (`press 28`, `move 100 200`, `click`) and answers `ok`. The full list is at the top of
+  `docker/injectors/virtual/wlrinput.c`.
+- Its folder holds its source and a `build.sh`, which `docker/Dockerfile.wayland` runs from that folder. `build.sh` installs any
+  packages it needs, builds the program, installs it in `/usr/local/bin`, and ends with `test -x` on it, so that a failed build
+  stops the image build. Copy `docker/injectors/virtual/build.sh`.
+- Name the binary in the plugin's `injectors`, e.g. `{"<keys mode>": "uitest-<name>input"}`. `tests/test_probe_plugins.py` checks
+  that every keys mode a plugin declares has its folder, and that its `build.sh` installs the binary the plugin names.
 
 > **Watch out: the first key.** A new fake keyboard can lose its first key press while the compositor sets it up. `uitest-wlrinput`
 > taps Shift when it starts for this reason; a new injector needs the same. Also turn key repeat off in the compositor's settings,
@@ -117,9 +128,14 @@ sway's XWayland session needed configuration only:
     post_start = ["ln -sf $XDG_RUNTIME_DIR/wayland-1 $XDG_RUNTIME_DIR/wl0"]
     files = { "/tmp/sway.conf" = "output * resolution {w}x{h}\nxwayland enable\nfor_window [shell=\".*\"] floating enable\n" }
     env = { WLR_BACKENDS = "headless", WLR_RENDERER = "pixman", WLR_LIBINPUT_NO_DEVICES = "1" }
-    version_cmd = "sway --version"
-    version_re = "[0-9][0-9.]+"
     probes = ["sway:framed,focused", "x11"]
+
+with its family, shared with `[env.sway-native]`:
+
+    [families.sway]
+    name = "Sway"
+    detect = ["sway"]
+    version_cmd = "sway --version"
 
 - sway names its own socket `wayland-1`, so `post_start` links it to `wl0`.
 - `floating enable`: sway tiles by default and stretches every window to fill the output, so the game would never get the size
@@ -134,7 +150,8 @@ sway offers the virtual keyboard and pointer, and screenshots through `grim`. It
 - **Backend:** `SwayBackend`, a `CaptureBackend` with `grim_capture` for screenshots. The plugin's
   `backend_applies=lambda env, render_ok: native_wayland(env)` makes the session use it for a native Wayland environment with the
   `sway` probe.
-- **Key injector:** `docker/wlrinput.c`, built as `uitest-wlrinput`, declared in the plugin as `injectors={"virtual": "uitest-wlrinput"}`.
+- **Key injector:** `docker/injectors/virtual/`, whose `build.sh` builds `wlrinput.c` as `uitest-wlrinput`, declared in the plugin
+  as `injectors={"virtual": "uitest-wlrinput"}`.
   It speaks the same commands as KWin's injector.
 
 All of it is in `probes/sway.py`, which ends:

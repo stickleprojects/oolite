@@ -54,7 +54,11 @@ def test_rows_name_os_window_manager_and_session_sorted_and_an_environment_that_
 
 
 def test_names_of_window_managers_and_sessions():
-    assert matrix.wm_name("kwin", "5.27.5") == "KWin 5.27.5" and matrix.wm_name("gnome", "?") == "GNOME" and matrix.wm_name("newwm") == "Newwm"
+    names = {k: f.name for k, f in registry.families(registry.load()[0]).items()}   # [families.*] in environments.toml (#121)
+    assert matrix.wm_name("kwin", "5.27.5", names) == "KWin 5.27.5" and matrix.wm_name("gnome", "?", names) == "GNOME"
+    assert matrix.wm_name("newwm", "", names) == "Newwm" and matrix.wm_name("kwin") == "Kwin"   # no table: capitalised, as old raw files had it
+    assert [matrix.wm_name(f, "", names) for f in ("xfwm4", "openbox", "marco", "muffin", "mutter", "sway", "weston")] == [
+        "Xfwm4", "Openbox", "Marco", "Muffin", "Mutter", "Sway", "Weston"]   # as the names the report showed before #121
     assert matrix.session_name("Wayland native") == "Wayland" and matrix.session_name("XWayland") == "XWayland"
 
 

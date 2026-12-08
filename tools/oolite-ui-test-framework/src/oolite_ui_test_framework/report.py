@@ -76,9 +76,11 @@ def flaky(rs):
     return any(0 < f[c][0] < f[c][1] for c in CRIT)
 
 REG = {}   # raw wm id -> {family, session, where} from environments.toml (set by set_registry); else ids are parsed by name
+FAMILY_NAMES = {}   # family -> its name in the report, from environments.toml's [families.*] tables (#121)
 
 def set_registry(envs):
-    REG.clear()
+    REG.clear(); FAMILY_NAMES.clear()
+    FAMILY_NAMES.update({k: f.name for k, f in registry.families(envs).items()})
     for n, e in envs.items(): REG[n] = {"family": e.family, "session": e.session, "where": e.where, "probes": list(e.probes), "image": e.image, "distro": e.distro,
                                         "random_placement": e.random_placement, "os": e.os_name}
 
@@ -212,7 +214,6 @@ def host_section(cells, minruns_h):
                     else:
                         status = "measured"
                         if any(r.get("source") == "compositor" for r in rs): why += "; compositor probe"
-                        if any(r.get("xcheck") == "kwin" for r in rs): why += "; cross-checked with KWin D-Bus"
             L.append("| host | %s | %s | %s | %s | %s |" % (ses, sdl, chk, status, why))
     return L
 
@@ -393,8 +394,8 @@ def describe(wm):
     fam, ses, host = parse_wm(wm)
     ver = VERS.get(wm) or FALLBACK.get(wm, "")
     if host:
-        return (HOSTENV.get("os", "this computer"), matrix.wm_name(HOSTENV.get("wm", fam), HOSTENV.get("version", "")), matrix.session_name(ses))
-    return REG.get(wm, {}).get("os") or "?", matrix.wm_name(fam, ver), matrix.session_name(ses)
+        return (HOSTENV.get("os", "this computer"), matrix.wm_name(HOSTENV.get("wm", fam), HOSTENV.get("version", ""), FAMILY_NAMES), matrix.session_name(ses))
+    return REG.get(wm, {}).get("os") or "?", matrix.wm_name(fam, ver, FAMILY_NAMES), matrix.session_name(ses)
 
 
 def desktop_matrix(tests, builds, envs, never_ran, known=None, all_columns=None):

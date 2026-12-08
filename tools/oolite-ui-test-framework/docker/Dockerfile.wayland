@@ -2,30 +2,14 @@ FROM archlinux:base-20251019.0.436919
 RUN (pacman -Sy --noconfirm archlinux-keyring && pacman-key --init && pacman-key --populate archlinux && pacman -Su --noconfirm --needed xorg-xwayland xorg-xwininfo xorg-xprop xdotool xorg-xrandr procps-ng libcap xorg-xauth mesa libglvnd dbus weston sway grim jq wayland-utils wlr-randr python python-pytest python-xlib tesseract tesseract-data-eng python-pillow ttf-dejavu) >/tmp/pacman.log 2>&1 || (tail -25 /tmp/pacman.log; false)
 RUN for p in kwin mutter; do pacman -S --noconfirm --needed $p >/dev/null 2>&1 && echo "OK $p" || echo "MISSING $p"; done | tee /wl-packages.txt
 ENV LIBGL_ALWAYS_SOFTWARE=1 PYTHONPATH=/uitest PYTHONDONTWRITEBYTECODE=1
-COPY docker/fakeinput.c docker/wlrinput.c docker/virtual-keyboard-unstable-v1.xml /tmp/
+# Key injectors (#121): one folder per keys mode in docker/injectors/, each with a build.sh that installs the binary its probe plugin
+# names. Adding one is adding a folder; nothing here changes. gcc and pkgconf are here for all of them and removed afterwards.
+# Each build.sh ends by checking its binary exists, and a failed one stops the image build: a failed compile once still gave an
+# image without the injectors (#45).
 # -Syu, not -S: the package list from the first layer is cached by Docker and goes stale; a plain -S then asked mirrors for
 # package versions Arch had already replaced (404, pkgconf 3.0.10 on 2026-12-07)
-RUN pacman -Syu --noconfirm --needed gcc pkgconf wayland-protocols plasma-wayland-protocols wlr-protocols >/dev/null && cd /tmp \
- && wayland-scanner client-header /usr/share/plasma-wayland-protocols/fake-input.xml fake-input-client-protocol.h \
- && wayland-scanner private-code /usr/share/plasma-wayland-protocols/fake-input.xml fake-input-protocol.c \
- && gcc -O2 -o /usr/local/bin/uitest-fakeinput fakeinput.c fake-input-protocol.c -I. $(pkg-config --cflags --libs wayland-client) \
- && wayland-scanner client-header virtual-keyboard-unstable-v1.xml virtual-keyboard-unstable-v1-client-protocol.h \
- && wayland-scanner private-code virtual-keyboard-unstable-v1.xml virtual-keyboard-protocol.c \
- && wayland-scanner client-header /usr/share/wlr-protocols/unstable/wlr-virtual-pointer-unstable-v1.xml wlr-virtual-pointer-unstable-v1-client-protocol.h \
- && wayland-scanner private-code /usr/share/wlr-protocols/unstable/wlr-virtual-pointer-unstable-v1.xml virtual-pointer-protocol.c \
- && gcc -O2 -o /usr/local/bin/uitest-wlrinput wlrinput.c virtual-keyboard-protocol.c virtual-pointer-protocol.c -I. \
-    $(pkg-config --cflags --libs wayland-client xkbcommon) \
- && pacman -Rns --noconfirm gcc >/dev/null && rm -f /tmp/fake* /tmp/wlr* /tmp/virtual*
-# the key and mouse injectors must exist: a failed compile above once still gave an image without them (#45)
-RUN test -x /usr/local/bin/uitest-fakeinput && test -x /usr/local/bin/uitest-wlrinput
-# weston's VNC backend (#53): headless, but each VNC client is a seat with a keyboard and a pointer. uitest-vncinput is that client.
-# weston's VNC login needs TLS and a PAM user: a self-signed certificate made here, and a password for root, the user weston runs as.
-# Both exist only in this throwaway test image. The test containers do not publish port 5900 or use the host network, so the VNC
-# server can be reached only from this machine, through the container's own network, while a test runs.
-RUN pacman -Syu --noconfirm --needed neatvnc >/dev/null && pacman -Q neatvnc \
- && mkdir -p /etc/uitest && openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj /CN=uitest \
-    -keyout /etc/uitest/vnc-key.pem -out /etc/uitest/vnc-cert.pem 2>/dev/null \
- && echo root:uitest | chpasswd
-COPY docker/vncinput.py /usr/local/bin/uitest-vncinput
-RUN chmod 755 /usr/local/bin/uitest-vncinput && test -s /etc/uitest/vnc-cert.pem && python -c "import PIL"
+COPY docker/injectors/ /tmp/injectors/
+RUN pacman -Syu --noconfirm --needed gcc pkgconf >/dev/null \
+ && for b in /tmp/injectors/*/build.sh; do echo "== $b"; (cd "${b%/build.sh}" && bash ./build.sh) || { echo "FAILED: $b"; exit 1; }; done \
+ && pacman -Rns --noconfirm gcc >/dev/null && rm -rf /tmp/injectors
 RUN setcap -r /usr/bin/kwin_wayland; setcap -r /usr/bin/sway; getcap -r /usr/bin

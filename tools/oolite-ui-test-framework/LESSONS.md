@@ -28,7 +28,7 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
 | weston VNC (#53): weston aborted (exit 134) as soon as a client picked the Apple Remote Desktop login | neatvnc 1.0.3 `crypto_derive_public_key` copies the DH prime into a key it never `mpz_init`s, and GMP divides by zero | Use VeNCrypt (username and password inside TLS, Python's `ssl`): weston started with `--vnc-tls-cert`/`--vnc-tls-key`, from a test-only certificate in the image | #53 |
 | F12 not tested on any native Wayland session | The F12 tests were gated on an X11 probe, from when F12 was judged by window size. Since #42 it is judged by full-screen state, which the KWin and sway probes report too | Gate `needs_window_probe` (X11, KWin or sway). kwin-native: both F12 tests pass 3/3 (1280x720 -> 3840x1080 -> 1280x720). sway-, mutter- and weston-native set `keys_na`: they have no way to inject keys (no X server, no fake-input), which the old gate had hidden | #43 |
 | A partial run with only the F12 tests reported `centred` failing | Both F12 tests share one record per run, so the RESULT line took the oversized-window launch's geometry. The TEST lines were right | Recorded | #55 |
-| sway-native: no keys, clicks or screenshots | No X server for XTEST or for the X11 grab | `uitest-wlrinput` (`docker/wlrinput.c`), the standard virtual-keyboard and virtual-pointer protocols, `keys = "virtual"`; screenshots with `grim` cropped to the client area from sway's tree (`window_rect`); `repeat_rate 0` for the virtual keyboard. Verified 3 runs: title menu, keys, clicks and F12 pass | #44 |
+| sway-native: no keys, clicks or screenshots | No X server for XTEST or for the X11 grab | `uitest-wlrinput` (`docker/injectors/virtual/wlrinput.c`), the standard virtual-keyboard and virtual-pointer protocols, `keys = "virtual"`; screenshots with `grim` cropped to the client area from sway's tree (`window_rect`); `repeat_rate 0` for the virtual keyboard. Verified 3 runs: title menu, keys, clicks and F12 pass | #44 |
 | sway-native: keys test failed in run 1 only ("the game logged no key presses") | The first key from a new virtual keyboard makes it the seat's keyboard and sends the game its keymap; that key was lost. Later runs reuse the running injector | `uitest-wlrinput` taps Shift once when it starts | #44 |
 | sway-native: F12 with a saved window larger than the screen fails `centred` in run 1 only | Not known. The window is 4096x1336 in every run; sway's tree after the round trip reports 4100x1338 in run 1 and 3844x1082 later | Open | #57 |
 | stages (#80): `gnome-shell` never answers on the session bus, `dbus-launch: command not found` | Ubuntu 26.04 has no `dbus-launch` (it is in `dbus-x11`, which `ubuntu-desktop` does not pull in) | `dbus-daemon --session --fork --print-address --print-pid` gives the address and pid | #80 |
@@ -128,6 +128,14 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
   tests keep it that way: `test_plan.py` pins which probes, backend, hooks and injector every environment gets (recorded before the
   move, unchanged after), and `test_probe_plugins.py` fails if shared code chooses by a compositor's name. The old backend chain
   (sway's backend subclassing KWin's, weston's subclassing sway's) became one `CaptureBackend`, so no module imports another.
+- **Adding a desktop edits no shared code (#121).** After #111 three shared places still had to change for a new desktop: the
+  report's display names (`FAMILY_NAMES` in `matrix.py`; a family not listed showed capitalised, "Icewm"), host mode's desktop list
+  in `envinfo.py`, and the injector builds in `Dockerfile.wayland`. Each family is now a `[families.<name>]` table in
+  `environments.toml` (name, host-mode `detect` names, `version_cmd`, inherited by its environments), and each injector a folder
+  `docker/injectors/<keys mode>/` with a `build.sh` the Dockerfile runs. `test_probe_plugins.py` fails if `matrix.py`, `envinfo.py`
+  or `report.py` names a family, if `Dockerfile.wayland` names an injector, or if a plugin's injector has no folder. Proof that
+  nothing moved: run 4's report re-rendered the same apart from its title (the file name), and all 23 environments keep their version command.
+  Found on the way: the report's "cross-checked with KWin D-Bus" line read a raw field (`xcheck`) nothing has written since #3; removed.
 
 ## Coverage write-ups
 
