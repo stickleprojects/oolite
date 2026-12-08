@@ -3,6 +3,8 @@
 # - ui-tests: the game's UI tests, headless in Docker, against the Linux AppImage built by "Build Oolite package for various
 #   platforms" (built on Arch): automatically after a successful run of that workflow on master, or by hand (Actions > UI tests
 #   > Run workflow) for any run. That workflow only uploads the deployment AppImage; its Ubuntu AppImage is not kept.
+#   When that run skipped the platform builds because nothing the game uses changed (#116), the newest AppImage built on
+#   the same branch is tested instead.
 #   Headed KWin and host mode need a desktop and a GPU, so they cannot run here.
 name: UI tests
 on:
@@ -101,6 +103,9 @@ jobs:
 
       - name: Find the build to test
         id: build
+        env:
+          INPUT_RUN_ID: ${{ inputs.build_run_id }}
+          BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
         run: |
           ID="${{ github.event.workflow_run.id || inputs.build_run_id }}"
           WF=build-all.yaml; ART=oolite-linux-appimage-$FLAVOUR; LABEL=release-$FLAVOUR
@@ -108,6 +113,17 @@ jobs:
             ID=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$WF" --branch "$GITHUB_REF_NAME" --status success -L 1 --json databaseId --jq '.[0].databaseId')
           fi
           [ -n "$ID" ] || { echo "No successful $WF run found for $GITHUB_REF_NAME" >&2; exit 1; }
+          # A run whose change touched only .claude/, Markdown or the UI-test framework skips the platform builds (#116) and
+          # uploads no AppImage. The game is unchanged, so test the newest AppImage built on the same branch. A run ID given
+          # by hand is never swapped: if it has no AppImage, the download fails and says so.
+          has_appimage() { gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1/artifacts?name=$ART" --jq '[.artifacts[] | select(.expired | not)] | length'; }
+          if [ -z "$INPUT_RUN_ID" ] && [ "$(has_appimage "$ID")" = 0 ]; then
+            NEWEST=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$ART&per_page=100" \
+              --jq "[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == \"$BRANCH\")][0].workflow_run.id // empty")
+            [ -n "$NEWEST" ] || { echo "Run $ID built no AppImage, and no unexpired $ART artifact exists on $BRANCH" >&2; exit 1; }
+            echo "Run $ID skipped the platform builds (no game change), so testing the newest AppImage on $BRANCH, from run $NEWEST"
+            ID=$NEWEST
+          fi
           echo "Testing the $SOURCE AppImage ($ART) from $WF run $ID"
           { echo "id=$ID"; echo "artifact=$ART"; echo "label=$LABEL"; } >> "$GITHUB_OUTPUT"
 
