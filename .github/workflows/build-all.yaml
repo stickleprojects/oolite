@@ -11,6 +11,43 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Decides whether anything the build uses changed (#116). PRs that touch only .claude/, Markdown or the
+  # UI-test framework skip the platform builds; a skipped job counts as passing if a check is ever required.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.diff.outputs.build }}
+    steps:
+      - name: Checkout Oolite
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: List changed files outside the non-build paths
+        id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then base="$PR_BASE"
+          elif [ "$EVENT" = push ]; then base="$PUSH_BEFORE"
+          else base=""; fi
+          # workflow_dispatch, a new branch (before is all zeros) or an unknown base: build everything.
+          if [ -z "$base" ] || [ "$base" = 0000000000000000000000000000000000000000 ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "No usable base ($EVENT, '$base'): building."
+            echo build=true >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          other=$(git diff --name-only "$base" HEAD -- . \
+            ':(exclude).claude/**' ':(exclude)**/*.md' ':(exclude)*.md' \
+            ':(exclude)tools/oolite-ui-test-framework/**' ':(exclude)tests/ui/**')
+          if [ -n "$other" ]; then
+            echo "Build inputs changed:"; echo "$other" | head -50
+            echo build=true >> "$GITHUB_OUTPUT"
+          else
+            echo "Only .claude/, Markdown or UI-test framework files changed: skipping the platform builds."
+            echo build=false >> "$GITHUB_OUTPUT"
+          fi
+
   clang-format-check:
     runs-on: ubuntu-latest
     steps:
@@ -28,6 +65,8 @@ jobs:
         run: PYTHONPATH=tools/oolite-ui-test-framework/src python3 -m oolite_ui_test_framework.git_modes
 
   build-github-pages:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -69,7 +108,8 @@ jobs:
         uses: actions/deploy-pages@v5
 
   build-appimage:
-    needs: clang-format-check
+    needs: [changes, clang-format-check]
+    if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
     container:
       image: archlinux:latest
@@ -134,7 +174,8 @@ jobs:
           retention-days: 5
 
   build-ubuntu:
-    needs: clang-format-check
+    needs: [changes, clang-format-check]
+    if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
     container:
       image: ubuntu:26.04
@@ -187,7 +228,8 @@ jobs:
           ./mk.sh pkg-appimage dev
 
   build-fedora:
-    needs: clang-format-check
+    needs: [changes, clang-format-check]
+    if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
     container:
       image: fedora:latest
@@ -233,9 +275,9 @@ jobs:
           ./mk.sh test test
 
   build-flatpak:
-    needs: clang-format-check
+    needs: [changes, clang-format-check]
     # Only the release job uses the Flatpak, and that runs only in OoliteProject/oolite; forks can still build it by hand.
-    if: github.repository == 'OoliteProject/oolite' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.build == 'true' && (github.repository == 'OoliteProject/oolite' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     container:
       image: ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-25.08
@@ -270,7 +312,8 @@ jobs:
           retention-days: 5
 
   build-windows:
-    needs: clang-format-check
+    needs: [changes, clang-format-check]
+    if: needs.changes.outputs.build == 'true'
     runs-on: windows-latest
     steps:
       ## This is for debugging only and helps developing the workflow.
@@ -340,7 +383,8 @@ jobs:
           retention-days: 5
 
   build-macos:
-    needs: clang-format-check
+    needs: [changes, clang-format-check]
+    if: needs.changes.outputs.build == 'true'
     runs-on: macos-latest
     env:
       HOMEBREW_NO_AUTO_UPDATE: 1
