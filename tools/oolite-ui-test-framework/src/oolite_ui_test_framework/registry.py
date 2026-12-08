@@ -1,4 +1,5 @@
-"""Environment registry: environments.toml -> Environment objects. One table per window manager / compositor."""
+"""Environment registry: environments.toml -> Environment objects. One [families.<name>] table per window manager / compositor
+(its display name, how host mode recognises it, its version command), one [env.<name>] table per way of running it."""
 import os
 import re
 import tomllib
@@ -15,6 +16,19 @@ WINDOW_PROBES = probes.window_state_names()   # probes that see the window's siz
 
 class RegistryError(ValueError):
     pass
+
+
+@dataclass(frozen=True)
+class Family:
+    """A window manager or compositor, whichever session it runs in: what the report calls it, and how to find it on a live desktop."""
+    key: str                       # the [families.<key>] name; an environment's family = <key>
+    name: str                      # what the report shows, e.g. "KWin"
+    detect: tuple = ()             # host mode: names that, found in the X window manager's name or XDG_CURRENT_DESKTOP, identify it
+    version_cmd: str = ""          # the command whose output holds the version; every environment of the family inherits it
+    version_re: str = r"[0-9][0-9.]+"
+
+
+FAMILY_KEYS = {"name", "detect", "version_cmd", "version_re"}
 
 
 @dataclass
@@ -47,6 +61,7 @@ class Environment:
     game: str = ""                 # kind stages: native (SDL picks the video driver) | x11 (SDL_VIDEODRIVER=x11)
     variant: str = ""              # kind stages: a variant of the distro's image, its Dockerfile's VARIANT build argument, e.g. noplugins (#98)
     os_name: str = field(default="", init=False)   # set by parse(): distro if given, else the image's os ("Debian 12"); the desktop matrix's OS column
+    family_info: Family = field(default=None, init=False, repr=False)   # set by parse(): the [families.<family>] table
 
     @property
     def probe_specs(self):
@@ -68,8 +83,30 @@ class Environment:
         return self.keys_na
 
 
+def parse_families(data):
+    """[families.*] tables -> {key: Family}."""
+    out = {}
+    for key, f in data.get("families", {}).items():
+        extra = set(f) - FAMILY_KEYS
+        if extra: raise RegistryError("families.%s: unknown key(s) %s (a family takes %s)" % (key, ", ".join(sorted(extra)), ", ".join(sorted(FAMILY_KEYS))))
+        if not isinstance(f.get("name"), str) or not f["name"]:
+            raise RegistryError("families.%s: missing 'name', what the report calls it, e.g. name = \"KWin\"" % key)
+        detect = f.get("detect", [])
+        if not (isinstance(detect, list) and all(isinstance(d, str) and d for d in detect)):
+            raise RegistryError("families.%s: detect must be a list of names, e.g. detect = [\"kwin\", \"kde\"]" % key)
+        out[key] = Family(key=key, name=f["name"], detect=tuple(d.lower() for d in detect), version_cmd=f.get("version_cmd", ""),
+                          version_re=f.get("version_re", Family.version_re))
+    return out
+
+
+def families(envs):
+    """{key: Family} of these environments, in the order they first appear (host mode tries the families in that order)."""
+    return {e.family_info.key: e.family_info for e in envs.values() if e.family_info}
+
+
 def parse(data):
     """dict from tomllib -> ({name: Environment}, {image name: {dockerfile, tag}}). Validates every entry."""
+    fams = parse_families(data)
     images = data.get("images", {})
     for iname, img in images.items():
         if not isinstance(img.get("os"), str) or not img.get("os"):
@@ -93,14 +130,22 @@ def parse(data):
         elif "variant" in e: raise RegistryError("env.%s: variant is for kind stages only (a variant of a stages distro image)" % name)
         elif e["image"] not in images: raise RegistryError("env.%s: unknown image '%s'" % (name, e["image"]))
         if e["kind"] not in ("host", "stages") and not e.get("start"): raise RegistryError("env.%s: needs a start command" % name)
+        if e["family"] not in fams:
+            raise RegistryError("env.%s: family '%s' has no [families.%s] table: add one with its name in the report, e.g.\n"
+                                "  [families.%s]\n  name = \"%s\"\n  detect = [\"%s\"]   # host mode\n  version_cmd = \"%s --version\""
+                                % (name, e["family"], e["family"], e["family"], e["family"].capitalize(), e["family"], e["family"]))
+        fam = fams[e["family"]]
+        e = dict({k: getattr(fam, k) for k in ("version_cmd", "version_re") if k not in e}, **e)   # the environment's own wins
         known = {n for n, f in Environment.__dataclass_fields__.items() if f.init}
         extra = set(e) - known
         if extra: raise RegistryError("env.%s: unknown key(s) %s" % (name, ", ".join(sorted(extra))))
         env = Environment(name=name, **e)
-        env.os_name = env.distro or images.get(env.image, {}).get("os", "")
+        env.os_name = env.distro or images.get(env.image, {}).get("os", ""); env.family_info = fam
         for n, _ in env.probe_specs:
             if n not in PROBES: raise RegistryError("env.%s: unknown probe '%s'" % (name, n))
         envs[name] = env
+    unused = [k for k in fams if k not in {e.family for e in envs.values()}]
+    if unused: raise RegistryError("families.%s: no environment has family = \"%s\" (the report and host mode see a family through its environments)" % (unused[0], unused[0]))
     return envs, images
 
 

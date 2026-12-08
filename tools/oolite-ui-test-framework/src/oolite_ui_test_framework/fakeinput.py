@@ -1,10 +1,10 @@
 """Keys and the mouse for compositors where XTEST (xdotool) events never reach clients: one process, fed commands on stdin, kept running
 because the compositor releases whatever a client still holds when it disconnects. Three injectors, with the
 same commands (`keys` in environments.toml picks one):
-  fakeinput  uitest-fakeinput, KWin's fake-input protocol (docker/fakeinput.c): headless KWin
-  virtual    uitest-wlrinput, the standard virtual-keyboard and virtual-pointer protocols (docker/wlrinput.c): sway (native Wayland)
+  fakeinput  uitest-fakeinput, KWin's fake-input protocol (docker/injectors/fakeinput/): headless KWin
+  virtual    uitest-wlrinput, the standard virtual-keyboard and virtual-pointer protocols (docker/injectors/virtual/): sway (native Wayland)
   shell      uitest-shellinput, Clutter virtual devices made through GNOME Shell's Eval (stages/bin): the GNOME stages (#45)
-  vnc        uitest-vncinput, a client of weston's VNC backend, whose seat has a real keyboard and pointer (docker/vncinput.py): headless
+  vnc        uitest-vncinput, a client of weston's VNC backend, whose seat has a real keyboard and pointer (docker/injectors/vnc/): headless
              weston (#53). It also takes `shot PATH`, the only screenshot path on weston-native."""
 import subprocess
 import time

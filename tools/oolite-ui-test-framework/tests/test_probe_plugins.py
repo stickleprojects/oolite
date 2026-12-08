@@ -1,5 +1,7 @@
 """The probe plugins (probes/, #111): each module declares a valid PLUGIN, the framework finds them by itself, no shared module
-chooses by a compositor's name, and `python -m oolite_ui_test_framework.probes observe` prints observe.sh's format."""
+chooses by a compositor's name, and `python -m oolite_ui_test_framework.probes observe` prints observe.sh's format. Also the rest of
+"adding a desktop edits no shared code" (#121): no shared module names a family from environments.toml, and every key injector a
+plugin names is built from its own folder in docker/injectors/, which Dockerfile.wayland does not name."""
 import ast
 import os
 
@@ -11,8 +13,11 @@ from oolite_ui_test_framework.probes.common import NullProbe, Obs, Plugin, Probe
 from oolite_ui_test_framework.probes.gnome import parse_observe
 
 PKG = os.path.dirname(os.path.dirname(probes.__file__))
-SHARED = ("registry.py", "session.py", "fakeinput.py", "scenarios.py", "preconditions.py", "xtool.py", "hostrun.py")
-BASE = ("x11", "none")   # the X display and "measure nothing" are not compositors: shared code may name them
+ROOT = os.path.dirname(os.path.dirname(PKG))   # tools/oolite-ui-test-framework
+SHARED = ("registry.py", "session.py", "fakeinput.py", "scenarios.py", "preconditions.py", "xtool.py", "hostrun.py",
+          "matrix.py", "envinfo.py", "report.py")
+BASE = ("x11", "none", "host")   # the X display, "measure nothing" and the live desktop are not compositors: shared code may name them
+INJECTORS = os.path.join(ROOT, "docker", "injectors")
 
 
 def test_every_module_is_a_plugin_named_after_its_file():
@@ -67,7 +72,7 @@ def _string_literals(path):
 
 @pytest.mark.parametrize("module", SHARED)
 def test_shared_code_names_no_compositor(module):
-    names = [n for n in probes.plugins() if n not in BASE]
+    names = [n for n in list(probes.plugins()) + list(registry.families(registry.load()[0])) if n not in BASE]
     path = os.path.join(PKG, module); src = open(path).read()
     hits = [(line, s) for line, s in _string_literals(path) if s in names]
     imports = [n for n in names if "probes.%s" % n in src or "probes import %s" % n in src]
@@ -94,3 +99,37 @@ def test_observe_command(monkeypatch, capsys):
     with pytest.raises(SystemExit, match="no probe 'nosuch'"): observe_cmd.main(["observe", "nosuch"], env={})
     with pytest.raises(SystemExit, match="UITEST_SCREEN is not WxH"): observe_cmd.main(["observe", "none"], env={})
     assert isinstance(NullProbe().observe(), Obs)
+
+
+def _declared_injectors():
+    return {mode: binary for p in probes.plugins().values() for mode, binary in p.injectors.items()}
+
+
+def test_every_injector_a_plugin_names_is_built_from_its_own_folder():
+    """A keys mode's binary comes from docker/injectors/<mode>/build.sh (the Wayland image), or ships ready-made in stages/bin (the
+    stage images, which do not use Dockerfile.wayland), and nowhere else."""
+    for mode, binary in _declared_injectors().items():
+        build = os.path.join(INJECTORS, mode, "build.sh")
+        staged = os.path.join(ROOT, "stages", "bin", binary)
+        assert os.path.exists(build) or os.path.exists(staged), \
+            "keys mode %r: add docker/injectors/%s/build.sh that installs /usr/local/bin/%s" % (mode, mode, binary)
+        if os.path.exists(build):
+            text = open(build).read()
+            assert "/usr/local/bin/%s" % binary in text and "test -x /usr/local/bin/%s" % binary in text, \
+                "docker/injectors/%s/build.sh must install /usr/local/bin/%s and end by checking it (test -x)" % (mode, binary)
+            assert os.access(build, os.X_OK), "docker/injectors/%s/build.sh is not executable" % mode
+
+
+def test_every_injector_folder_belongs_to_a_keys_mode_a_plugin_declares():
+    folders = sorted(f for f in os.listdir(INJECTORS) if os.path.isdir(os.path.join(INJECTORS, f)))
+    assert folders and set(folders) <= set(_declared_injectors()), \
+        "docker/injectors/ has %s, but the plugins declare keys modes %s" % (folders, sorted(_declared_injectors()))
+
+
+def test_the_wayland_image_names_no_injector():
+    """Dockerfile.wayland runs every docker/injectors/*/build.sh: adding an injector is adding a folder (#121)."""
+    text = open(os.path.join(ROOT, "docker", "Dockerfile.wayland")).read()
+    names = set(_declared_injectors().values()) | {f for d in os.listdir(INJECTORS) for f in os.listdir(os.path.join(INJECTORS, d))
+                                                  if f != "build.sh"}
+    hits = sorted(n for n in names if n in text)
+    assert not hits, "Dockerfile.wayland names %s: build it from its docker/injectors/<mode>/build.sh instead" % hits

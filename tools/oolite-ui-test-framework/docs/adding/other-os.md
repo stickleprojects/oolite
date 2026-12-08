@@ -13,7 +13,7 @@ Each test needs four things from the system around the game, and the framework g
 |---|---|
 | a desktop to run in, started fresh for each environment | a Docker container with an X server or a headless Wayland compositor |
 | a way to see the window: where it is, its title bar, focus and full-screen state | the X11 tools, or the compositor's own interface (the probes) |
-| a way to send keys and clicks | XTEST, or a Wayland injector (`docker/*input*`) |
+| a way to send keys and clicks | XTEST, or a Wayland injector (`docker/injectors/<keys mode>/`) |
 | screenshots of the window | python-xlib, grim, KWin's or weston's own method |
 
 None of these exist on Windows or macOS in the same form. Docker there runs Linux containers, not a Windows or macOS desktop.

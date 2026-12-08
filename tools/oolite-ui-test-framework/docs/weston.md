@@ -29,7 +29,7 @@ keys on weston-xwayland worked only because XTEST put them straight into XWaylan
 weston-native had no way in at all.
 
 The **VNC backend** is just as headless, but each VNC client is a seat with a keyboard and a pointer. `uitest-vncinput`
-(`docker/vncinput.py`) is that client. It reads the same commands as the other injectors (`fakeinput.py`) and also takes `shot PATH`,
+(`docker/injectors/vnc/vncinput.py`) is that client. It reads the same commands as the other injectors (`fakeinput.py`) and also takes `shot PATH`,
 a screenshot of the whole output, which is how weston-native gets screenshots. `keys = "vnc"` in `environments.toml` selects it.
 
 - **Login.** weston's VNC needs TLS and a PAM user. The image has a self-signed certificate in `/etc/uitest/` and a password for root

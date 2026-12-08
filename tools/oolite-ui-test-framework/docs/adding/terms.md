@@ -7,6 +7,7 @@ The guides in this folder use these words with these meanings.
 | **backend** | the part that finds the game window and takes screenshots of it. |
 | **compositor** | the Wayland equivalent of a window manager; it also draws the screen (sway, weston, GNOME's mutter). |
 | **environment** | one desktop the tests run in, such as openbox on Fedora. Each one is an `[env.<name>]` table in `environments.toml` and a row in the report's desktop matrix. |
+| **family** | one window manager or compositor, whichever session or image it runs in: the three openbox environments are one family. Each one is a `[families.<name>]` table in `environments.toml`, which gives the name the report shows, how host mode recognises it, and the command that prints its version. |
 | **headless** | runs without a monitor; every environment in Docker is headless. |
 | **image** | the Docker image an environment runs in: a Linux distribution with an X server or compositor, the window manager and the test tools. Each one is an `[images.<name>]` table and a Dockerfile in `docker/`. |
 | **IPC** | a compositor's own command interface for other programs, such as `swaymsg`. |
