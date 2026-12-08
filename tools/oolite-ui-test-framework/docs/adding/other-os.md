@@ -36,7 +36,7 @@ None of these exist on Windows or macOS in the same form. Docker there runs Linu
 | screenshots | `BitBlt` or `PrintWindow` on the window | `CGWindowListCreateImage`, which needs the Screen Recording permission |
 | the build under test | the Windows installer or zip, not an AppImage | the `.app` bundle |
 
-The framework already has a place for each piece: a probe and a backend in `window_probes.py`, an input path like `fakeinput.py`,
+The framework already has a place for each piece: a probe and a backend as one module in `probes/` (the `Plugin` contract in `probes/common.py`, #111), an input path like `fakeinput.py`,
 and an environment kind in `registry.py` that starts no container (`host` is the nearest existing kind, since it also tests a
 desktop the framework did not start). `hostrun.py` would need to launch the Windows or macOS build instead of an AppImage.
 

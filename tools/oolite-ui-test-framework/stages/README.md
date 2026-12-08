@@ -87,7 +87,7 @@ stage.sh tidyup --all
 ## observe.sh output
 
 One JSON line on stdout, the last line of the output. Every desktop's `observe.sh` prints this format, and
-`window_probes.parse_observe` reads it; anything else is an error that names the field.
+`probes.gnome.parse_observe` reads it; anything else is an error that names the field.
 
 ```
 {"screen": [1920, 1080], "game": true,

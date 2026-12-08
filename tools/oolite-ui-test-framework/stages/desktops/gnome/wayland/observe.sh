@@ -1,6 +1,6 @@
 #!/bin/bash
 # observe.sh [--wait SECONDS] [--settle SECONDS] [--splash] [--screenshot PATH] [--window-shot PATH]: GNOME's view of the game's windows, as one JSON line.
-# The format is fixed (stages/README.md, "observe.sh output"; window_probes.parse_observe reads it):
+# The format is fixed (stages/README.md, "observe.sh output"; probes.gnome.parse_observe reads it):
 #   {"screen": [w, h], "game": true|false,
 #    "windows": [{"id", "title", "client": "wayland"|"x11", "decorated", "frame": [x, y, w, h], "buffer": [x, y, w, h],
 #                 "content": [x, y, w, h], "title_bar", "focus", "fullscreen", "maximized"}],
@@ -81,7 +81,7 @@ echo "$out"
 [ -n "$shot" ] && { shell_screenshot "$shot" || echo "observe.sh: screenshot failed" >&2; }
 if [ -n "$wshot" ]; then
     [ $found = 1 ] || die "no game window to take a --window-shot of: is the game running?"
-    # the content rectangle of the focused game window, else the first (as window_probes.parse_observe picks it)
+    # the content rectangle of the focused game window, else the first (as probes.gnome.parse_observe picks it)
     area=$(python3 -c 'import json, sys
 ws = json.loads(sys.argv[1])["windows"]; w = next((w for w in ws if w["focus"]), ws[0]); print(*w["content"])' "$out") ||
         die "cannot read the game window's content rectangle from the JSON above"

@@ -66,22 +66,30 @@ This decides how much code you write. Start the compositor in the image and run 
 
 ### Then write the pieces it lacks
 
-**The probe** reports what the window looks like.
-- Write a `Probe` class in `src/oolite_ui_test_framework/window_probes.py`. Its `observe()` returns an `Obs` with the window's
-  position, title bar, focus and full-screen state.
-- Register its name in `make_probe` (same file) and in `PROBES` in `registry.py`. Add it to `WINDOW_PROBES` too if it reports
-  the window's size and full-screen state: the F12 checks need both.
-- Test its parser on a saved sample of the compositor's real output, as `tests/test_window_probes.py` does for sway. Then the
-  parser is tested without starting the compositor.
+Everything the native session needs from the compositor goes in **one new file**, `src/oolite_ui_test_framework/probes/<name>.py`,
+named after the compositor. The framework finds it by itself: no shared file changes (#111). Copy `probes/sway.py`, the smallest
+complete one. The file holds:
 
-**The backend** finds the window and takes its screenshots.
-- Subclass `KWinBackend` in `window_probes.py` and give it a capture function, such as `grim_capture`.
-- Pick it in `Session.start` in `session.py`, by the probe's name.
+- **The probe**, which reports what the window looks like. A `Probe` subclass whose `observe()` returns an `Obs` with the window's
+  position, title bar, focus and full-screen state.
+- **The backend**, which finds the window and takes its screenshots. A subclass of `CaptureBackend` (in `probes/common.py`) with a
+  capture function, such as sway's `grim_capture`.
+- **`PLUGIN = Plugin(...)`** at the end, which tells the framework how to use them. The fields are explained in `class Plugin` in
+  `probes/common.py`. The ones a compositor sets:
+  - `name`: the file's name, used in `environments.toml` as `probes = ["<name>"]`;
+  - `make_probe` and `make_backend`;
+  - `backend_applies`: when to use the backend, usually `native_wayland(env)`;
+  - `sees_window_state=True` if the probe reports the window's size and full-screen state: the F12 checks need both;
+  - `injectors`, if the compositor needs its own key injector (below), e.g. `{"virtual": "uitest-wlrinput"}`.
+
+Test the parser on a saved sample of the compositor's real output, as `tests/test_window_probes.py` does for sway. Then the parser
+is tested without starting the compositor. `tests/test_probe_plugins.py` checks the new `PLUGIN` by itself, and
+`tests/test_plan.py` asks you to record the new environment's answers (its docstring says how).
 
 **The key injector** is needed only if `keys = "virtual"` does not work.
 - It is a program that reads one command per line (`press 28`, `move 100 200`, `click`) and answers `ok`. The full list is at the
   top of `docker/wlrinput.c`.
-- Build it in `docker/Dockerfile.wayland` and add its `keys` name to `BINARIES` in `fakeinput.py`.
+- Build it in `docker/Dockerfile.wayland`, and name it in the plugin's `injectors`.
 
 > **Watch out: the first key.** A new fake keyboard can lose its first key press while the compositor sets it up. `uitest-wlrinput`
 > taps Shift when it starts for this reason; a new injector needs the same. Also turn key repeat off in the compositor's settings,
@@ -123,10 +131,18 @@ sway's XWayland session needed configuration only:
 sway offers the virtual keyboard and pointer, and screenshots through `grim`. Its window list
 (`swaymsg -t get_tree`) was already read by `SwayProbe` for Part 1, so the probe was done. #44 (PR #58) added the rest:
 
-- **Backend:** `SwayBackend` subclasses `KWinBackend` with `grim_capture` for screenshots. `Session.start` picks it for a native
-  Wayland environment with the `sway` probe.
-- **Key injector:** `docker/wlrinput.c`, built as `uitest-wlrinput`, the `"virtual"` entry in `fakeinput.BINARIES`. It speaks the
-  same commands as KWin's injector.
+- **Backend:** `SwayBackend`, a `CaptureBackend` with `grim_capture` for screenshots. The plugin's
+  `backend_applies=lambda env, render_ok: native_wayland(env)` makes the session use it for a native Wayland environment with the
+  `sway` probe.
+- **Key injector:** `docker/wlrinput.c`, built as `uitest-wlrinput`, declared in the plugin as `injectors={"virtual": "uitest-wlrinput"}`.
+  It speaks the same commands as KWin's injector.
+
+All of it is in `probes/sway.py`, which ends:
+
+    PLUGIN = Plugin(
+        name="sway", make_probe=lambda env, backend, **kw: SwayProbe(env), sees_window_state=True,
+        make_backend=SwayBackend, backend_applies=lambda env, render_ok: native_wayland(env),
+        injectors={"virtual": "uitest-wlrinput"})
 - **Two fixes the first runs found:** keys failed in run 1 only, because the first key was lost (the Shift tap above), and key
   repeat had to be turned off with `input type:keyboard repeat_rate 0` in `sway.conf`.
 
