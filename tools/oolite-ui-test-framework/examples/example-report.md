@@ -39,7 +39,12 @@ PASS (or a passing count) means only that these tests passed, in these environme
 
 ## Desktop matrix
 
-**Key:** ✅ every run passed · ❌ at least one run failed · ➖ not applicable (not a feature there) · ❓ not measurable (a gap in the test tools) · not run: the environment or the test did not run · `3/3` = runs passed / runs measured · ¹ ² … = see the notes under the table
+| Key | |
+|---|---|
+| ✅ every run passed | ❌ at least one run failed |
+| ➖ not applicable (not a feature there) | ❓ not measurable (a gap in the test tools) |
+| not run: the environment or the test did not run | `3/3` = runs passed / runs measured |
+| ¹ ² … = see the notes under the table |  |
 
 | OS | Window manager | Session | start |  |  | splash |  | game window |  |  |  |  |  |  |  |
 |---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -62,20 +67,34 @@ PASS (or a passing count) means only that these tests passed, in these environme
 | Ubuntu 26.04 | GNOME 50.1 | Wayland | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 0/3 ❌ ⁹ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 0/3 ❌ ¹⁰ | 0/3 ❌ ¹⁰ |
 | Ubuntu 26.04 | Openbox 3.6.1 | X11 | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ | 3/3 ✅ |
 
-**Columns:** prereqs = the test tools work in this environment · launch = the AppImage runs and the game starts · renders = the game draws its title screen · splash no title bar = the splash has no title bar · splash centred = the splash is centred · game window title bar = the game window has a title bar · game window centred = the game window is centred · game window focus = the game window gets keyboard focus · game window size = the saved window size is restored · game window keys = the title menu responds to keys · game window click = a title menu item can be clicked · game window F12 = full screen and back · game window F12 big = F12 with a saved window larger than the screen
-
 **Notes**
 
 ¹ NOT MEASURABLE: keyboard focus cannot be observed in this environment  
 ² NOT MEASURABLE: no screenshot support in this environment  
-³ Splash has a title bar on Weston Wayland, as on GNOME Wayland. Swapping in the C libdecor fixes it here too. ([OoliteProject/oolite#793](https://github.com/OoliteProject/oolite/issues/793))  
+³ Splash has a title bar on Weston Wayland, as on GNOME Wayland. It passes with the C libdecor and the host's decoration plugin (#98). ([OoliteProject/oolite#793](https://github.com/OoliteProject/oolite/issues/793))  
 ⁴ Weston places each new native Wayland window at random and the game cannot choose its position, so centring is not a feature there (see docs/weston.md).  
 ⁵ NOT MEASURABLE: injected keys do not reach the game in weston-native  
 ⁶ NOT MEASURABLE: injected mouse clicks do not reach the game in weston-native  
-⁷ F12 does not return to a window on Weston Wayland, as on GNOME Wayland. Swapping in the C libdecor fixes it (3/3). ([OoliteProject/oolite#793](https://github.com/OoliteProject/oolite/issues/793))  
+⁷ F12 does not return to a window on Weston Wayland, as on GNOME Wayland. It passes 3/3 with the C libdecor and the host's decoration plugin (#98). ([OoliteProject/oolite#793](https://github.com/OoliteProject/oolite/issues/793))  
 ⁸ A click on KWin X11 sometimes leaves the highlight where it was (1 run in 3). ([#106](https://github.com/stickleprojects/oolite/issues/106))  
-⁹ Splash has a title bar on GNOME Wayland: the bundled libdecor-rs ignores the request to hide the splash window's frame. Proven: with only libdecor swapped for the C libdecor 0.2.5 it passes 3/3. Workaround: SDL_VIDEODRIVER=x11 (the XWayland row). ([OoliteProject/oolite#793](https://github.com/OoliteProject/oolite/issues/793))  
-¹⁰ F12 does not return to a window on GNOME Wayland: on the second F12 mutter keeps the window full screen. The cause is libdecor-rs, proven by the same swap (3/3 with the C libdecor). Workaround: SDL_VIDEODRIVER=x11. ([OoliteProject/oolite#793](https://github.com/OoliteProject/oolite/issues/793))  
+⁹ Splash has a title bar on GNOME Wayland: the bundled libdecor-rs ignores the request to hide the splash window's frame. Proven: with libdecor-rs replaced by the C libdecor 0.2.5 it passes 3/3, but that build loaded the host's own decoration plugin, so it is not yet a fix the AppImage can ship (#98). Workaround: SDL_VIDEODRIVER=x11 (the XWayland row). ([OoliteProject/oolite#793](https://github.com/OoliteProject/oolite/issues/793))  
+¹⁰ F12 does not return to a window on GNOME Wayland: on the second F12 mutter keeps the window full screen. The cause is libdecor-rs, proven the same way (3/3 with the C libdecor and the host's decoration plugin). Workaround: SDL_VIDEODRIVER=x11. ([OoliteProject/oolite#793](https://github.com/OoliteProject/oolite/issues/793))  
+
+| Column | What it checks |
+|---|---|
+| prereqs | the test tools work in this environment |
+| launch | the AppImage runs and the game starts |
+| renders | the game draws its title screen |
+| splash no title bar | the splash has no title bar |
+| splash centred | the splash is centred |
+| game window title bar | the game window has a title bar |
+| game window centred | the game window is centred |
+| game window focus | the game window gets keyboard focus |
+| game window size | the saved window size is restored |
+| game window keys | the title menu responds to keys |
+| game window click | a title menu item can be clicked |
+| game window F12 | full screen and back |
+| game window F12 big | F12 with a saved window larger than the screen |
 
 Generated by uitest + verdict (python3 stdlib, deterministic). Centring tolerance 40 px, MINRUNS 3 (live desktop: 3). Rows: WM / compositor family A-Z, then version, then session; live desktop last.
 

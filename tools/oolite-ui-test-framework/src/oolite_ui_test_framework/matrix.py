@@ -50,14 +50,13 @@ SUPERSCRIPT = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
 PASS, FAIL, NA, NM, NOT_RUN = "pass", "fail", "na", "nm", "not run"
 SYMBOL = {PASS: "✅", FAIL: "❌", NA: "➖", NM: "❓"}
 WORD = {PASS: "PASS", FAIL: "FAIL", NA: "N/A", NM: "N/M"}
-KEY_MD = ("**Key:** ✅ every run passed · ❌ at least one run failed · ➖ not applicable (not a feature there) · "
-          "❓ not measurable (a gap in the test tools) · not run: the environment or the test did not run · "
-          "`3/3` = runs passed / runs measured · ¹ ² … = see the notes under the table")
+KEY_MD = ("✅ every run passed", "❌ at least one run failed", "➖ not applicable (not a feature there)",
+          "❓ not measurable (a gap in the test tools)", "not run: the environment or the test did not run", "`3/3` = runs passed / runs measured",
+          "¹ ² … = see the notes under the table")
 KEY_TEXT = ("Key: 3/3 (PASS) = runs passed / runs measured, every run passed; 0/3 (FAIL) = at least one run failed; "
             "N/A = not applicable there; N/M = not measurable (a gap in the test tools); [1] = see the notes below")
-KEY_COVERAGE = ("**Key:** ✅ we run this check here · ❌ we do not run it here yet · ➖ not applicable (not a feature there) · "
-                "❓ not measurable (a gap in the test tools) · ¹ ² … = see the notes under the table · results are in each run's report, "
-                "not here")
+KEY_COVERAGE = ("✅ we run this check here", "❌ we do not run it here yet", "➖ not applicable (not a feature there)",
+                "❓ not measurable (a gap in the test tools)", "¹ ² … = see the notes under the table")
 
 
 class KnownIssuesError(ValueError):
@@ -234,17 +233,23 @@ def columns_of(rows):
     return list(rows[0].cells) if rows else []
 
 
+def key_table(items):
+    """The key as a two-column table, two entries a row."""
+    items = list(items) + [""] * (len(items) % 2)
+    return ["| Key | |", "|---|---|"] + ["| %s | %s |" % (items[i], items[i + 1]) for i in range(0, len(items), 2)]
+
+
 def markdown(rows, notes, coverage=False):
     """The table with its key above and the notes below, as markdown lines."""
     cols = columns_of(rows)
     # Markdown has no two-row header: the group (start, splash, game window) is the header, the column's own name is the first row.
-    L = [KEY_COVERAGE if coverage else KEY_MD, "",
+    L = key_table(KEY_COVERAGE if coverage else KEY_MD) + ["",
          "| OS | Window manager | Session | " + " | ".join(group_heads(cols)) + " |", "|---|---|---|" + ":-:|" * len(cols),
          "| | | | " + " | ".join("**%s**" % c.label for c in cols) + " |"]
     L += ["| %s | %s | %s | %s |" % (r.os, r.wm, r.session, " | ".join(r.cells[c].markdown(coverage) for c in cols)) for r in rows]
-    L += ["", "**Columns:** " + " · ".join("%s = %s" % (c.full_name, c.description) for c in cols)]
     if notes: L += ["", "**Notes**", ""] + ["%s %s%s  " % (str(i).translate(SUPERSCRIPT), n, " ([%s](%s))" % (link_label(k), k) if k else "")
                                               for i, (n, k) in enumerate(notes, 1)]
+    L += ["", "| Column | What it checks |", "|---|---|"] + ["| %s | %s |" % (c.full_name, c.description) for c in cols]
     return L + [""]
 
 

@@ -11,7 +11,11 @@ Which checks we run on which desktop. Whether they passed is in each run's repor
 
 From: uitest-20261207-220631-rel264.raw, uitest-20261207-234835-rel264.raw, uitest-20261208-075642-rel264.raw.
 
-**Key:** ✅ we run this check here · ❌ we do not run it here yet · ➖ not applicable (not a feature there) · ❓ not measurable (a gap in the test tools) · ¹ ² … = see the notes under the table · results are in each run's report, not here
+| Key | |
+|---|---|
+| ✅ we run this check here | ❌ we do not run it here yet |
+| ➖ not applicable (not a feature there) | ❓ not measurable (a gap in the test tools) |
+| ¹ ² … = see the notes under the table |  |
 
 | OS | Window manager | Session | start |  |  | splash |  | game window |  |  |  |  |  |  |  |
 |---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -35,11 +39,25 @@ From: uitest-20261207-220631-rel264.raw, uitest-20261207-234835-rel264.raw, uite
 | Ubuntu 26.04 | GNOME 50.1 | Wayland | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Ubuntu 26.04 | Openbox 3.6.1 | X11 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
-**Columns:** prereqs = the test tools work in this environment · launch = the AppImage runs and the game starts · renders = the game draws its title screen · splash no title bar = the splash has no title bar · splash centred = the splash is centred · game window title bar = the game window has a title bar · game window centred = the game window is centred · game window focus = the game window gets keyboard focus · game window size = the saved window size is restored · game window keys = the title menu responds to keys · game window click = a title menu item can be clicked · game window F12 = full screen and back · game window F12 big = F12 with a saved window larger than the screen
-
 **Notes**
 
 ¹ Weston places each new native Wayland window at random and the game cannot choose its position, so centring is not a feature there (see docs/weston.md).  
+
+| Column | What it checks |
+|---|---|
+| prereqs | the test tools work in this environment |
+| launch | the AppImage runs and the game starts |
+| renders | the game draws its title screen |
+| splash no title bar | the splash has no title bar |
+| splash centred | the splash is centred |
+| game window title bar | the game window has a title bar |
+| game window centred | the game window is centred |
+| game window focus | the game window gets keyboard focus |
+| game window size | the saved window size is restored |
+| game window keys | the title menu responds to keys |
+| game window click | a title menu item can be clicked |
+| game window F12 | full screen and back |
+| game window F12 big | F12 with a saved window larger than the screen |
 
 <!-- desktop-matrix:end -->
 

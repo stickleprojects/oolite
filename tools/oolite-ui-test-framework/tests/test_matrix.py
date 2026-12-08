@@ -77,7 +77,7 @@ def test_notes_come_from_the_known_issues_then_the_skip_reason_and_never_mark_a_
     assert w.cells[Column.SPLASH_NO_TITLE_BAR].note == 0            # a failure with no known issue gets no note: it is news
     assert g.cells[Column.TITLE_BAR].note == 0 and g.cells[Column.FOCUS].note == 0   # a pass, and a cell that did not run
     md = "\n".join(matrix.markdown(rows, notes))
-    assert md.startswith("**Key:** ✅ every run passed") and "| Arch | gnome-wayland-native | Wayland | 0/2 ❌ ¹ | 2/2 ✅ |" in md
+    assert md.startswith("| Key | |\n|---|---|\n| ✅ every run passed | ❌ at least one run failed |") and "| Arch | gnome-wayland-native | Wayland | 0/2 ❌ ¹ | 2/2 ✅ |" in md
     assert "¹ libdecor-rs ([OoliteProject/oolite#793](https://github.com/OoliteProject/oolite/issues/793))" in md and "² NOT MEASURABLE" in md
     txt = matrix.text(rows, notes)
     assert "0/2 (FAIL) [1]" in txt and "N/M [2]" in txt and "[1] libdecor-rs (OoliteProject/oolite#793)" in txt and "✅" not in txt
@@ -87,7 +87,7 @@ def test_the_coverage_map_notes_only_what_cannot_be_tested():
     rows = _rows(); notes = matrix.number_notes(rows, KNOWN, coverage=True)
     assert rows[0].cells[Column.SPLASH_NO_TITLE_BAR].note == 0 and notes == [("NOT MEASURABLE: keyboard focus cannot be observed", "")]
     md = "\n".join(matrix.markdown(rows, notes, coverage=True))
-    assert md.startswith("**Key:** ✅ we run this check here") and "| ✅ | ✅ |" in md and "❓ ¹" in md
+    assert md.startswith("| Key | |\n|---|---|\n| ✅ we run this check here | ❌ we do not run it here yet |") and "| ✅ | ✅ |" in md and "❓ ¹" in md
     assert "| Arch | gnome-wayland-native | Wayland | ✅ | ✅ | ❌ |" in md   # a failed check still counts as run; ❌ = not run there
 
 
@@ -195,7 +195,7 @@ def test_coverage_writes_between_the_markers_and_a_later_file_wins(tmp_path):
     assert (cell[Column.TITLE_BAR], cell[Column.FOCUS]) == ("❌", "❓ ¹")    # 2.raw replaced 1.raw for openbox
     assert "From: 1.raw, 2.raw." in text and "| Debian 12 | KWin | X11 | ❌ |" in text   # every environment gets a row
     assert "KWin | XWayland" in text and text.count("| Arch | KWin | XWayland |") == 1      # the headed KWin has no row of its own
-    assert "| **F12 big** |" in text and "game window F12 big = F12 with a saved window larger than the screen" in text and "unclassified" not in text   # every check column; unclassified only when a test is in it
+    assert "| **F12 big** |" in text and "| game window F12 big | F12 with a saved window larger than the screen |" in text and "unclassified" not in text   # every check column; unclassified only when a test is in it
 
 
 def test_coverage_without_markers_or_raw_files_says_what_to_do(tmp_path, capsys):
