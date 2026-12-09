@@ -569,16 +569,25 @@ def exit_code(L, md, quiet=False, strict=False, failed=None):
     if L.get("not_tested"):   # an environment that never ran is not a pass (#105)
         if not quiet: print("NOT TESTED: " + "; ".join(L["not_tested"]))
         return EXIT_FAIL
-    if L["regressed"] or (strict and (L["suspect"] or L["still_broken"])): return EXIT_FAIL
-    if failed:
-        if not quiet: print("FAILED TESTS: " + "; ".join(failed))
-        return EXIT_FAIL
+    if failed and not quiet: print("FAILED TESTS: " + "; ".join(failed))   # named even when a failed run already fails the set (#124)
+    if L["regressed"] or (strict and (L["suspect"] or L["still_broken"])) or failed: return EXIT_FAIL
     return EXIT_PASS
 
 
-def finish(rc, md, quiet):
-    if quiet and rc != EXIT_ERROR: print("PASS" if rc == EXIT_PASS else "FAIL")
-    elif not quiet: print({EXIT_PASS: "PASS (only what 'What a pass covers' lists)", EXIT_FAIL: "FAIL", EXIT_ERROR: "ERROR (could not run)"}[rc] + "  report: " + md)   # #68
+def unproven(L):
+    """'' or why a comparison with nothing REGRESSED is still no pass: SUSPECT cells, where a candidate failed and the control passed but
+    there were too few runs to be sure. A plain PASS there would read as "no regression" (#124). Cells that merely need more runs (nothing
+    failed) are counted on the FINAL line, not here: with a few runs every cell is one."""
+    return "%d SUSPECT: the candidate failed where the control passed; rerun with more runs (--runs); --strict fails on SUSPECT" % L["suspect"] if L.get("suspect") else ""
+
+
+def finish(rc, md, quiet, unsure=""):
+    """Print the last line: PASS / FAIL / ERROR, or NOT PROVEN when nothing failed but the runs cannot show there is no regression
+    (`unsure`, from unproven()). The exit code is unchanged: NOT PROVEN exits 0, as PASS does, unless --strict."""
+    word = "NOT PROVEN" if rc == EXIT_PASS and unsure else None
+    if quiet and rc != EXIT_ERROR: print(word or ("PASS" if rc == EXIT_PASS else "FAIL"))
+    elif not quiet: print((word + " (%s)" % unsure if word else {EXIT_PASS: "PASS (only what 'What a pass covers' lists)", EXIT_FAIL: "FAIL",
+                                                                 EXIT_ERROR: "ERROR (could not run)"}[rc]) + "  report: " + md)   # #68
     return rc
 
 
@@ -592,7 +601,7 @@ def compare_main(argv):
     with contextlib.redirect_stdout(io.StringIO()) if a.quiet else contextlib.nullcontext():
         report.main([raw, md, "--control", control, "--candidates", ",".join(cands), "--minruns", str(a.minruns), "--host-minruns", str(a.host_minruns),
                      "--tol", str(a.tol), "--equiv", a.equiv, "--header", stem + "-env.txt", "--registry", a.registry or registry.DEFAULT_PATH])
-    return finish(exit_code(report.LAST, md, a.quiet, a.strict), md, a.quiet)
+    return finish(exit_code(report.LAST, md, a.quiet, a.strict), md, a.quiet, unproven(report.LAST))
 
 
 def run_one(a, build, name=None, note=""):
@@ -689,4 +698,4 @@ def main(argv=None):
         return e.code if isinstance(e.code, int) else EXIT_ERROR
     finally:
         _QUIET = False
-    return finish(rc, md, a.quiet)
+    return finish(rc, md, a.quiet, unproven(report.LAST))   # single-build runs have no candidate cells, so never NOT PROVEN
