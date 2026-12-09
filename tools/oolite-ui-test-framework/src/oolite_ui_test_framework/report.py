@@ -491,6 +491,12 @@ def cell_name(wm, sc, multi):
     return wm_info(wm)[1] + (" " + sc if multi and sc not in ("-", "host") and not wm.startswith("host") else "")
 
 
+def regressions_line(n, what):
+    """The regressions count in words a reader cannot misread: plain "no regressions"
+    when there are none, the capitalised verdict only when something did regress."""
+    return "%d %s REGRESSED" % (n, what) if n else "no regressions"
+
+
 def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="", host_minruns=None, brief=False):
     cells, order = load(raw, int(float(tol)) if str(tol).replace(".", "").isdigit() else geometry.DEFAULT_TOL)
     ran = uniq(k[0] for k in order); scs = uniq(k[1] for k in order); builds = uniq(k[2] for k in order)
@@ -620,7 +626,7 @@ def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="",
     L += host_section(cells, host_minruns)
     if single and SKIPS:   # a single-build set has no comparison table, so say here what was not tested and why
         L += ["", "## Not tested", ""] + ["- %s %s: **NOT TESTED** (%s)" % (w_, sc_, why) for w_, sc_, b_, why in SKIPS if not w_.startswith("host")]
-    L += ["", "## Machine-readable outcomes", "", "```"] + vs + ["```", "", "Candidates REGRESSED: %d" % len(bad)]
+    L += ["", "## Machine-readable outcomes", "", "```"] + vs + ["```", "", regressions_line(len(bad), "Candidate cells")]
     open(outp, "w").write("\n".join(L) + "\n")
     print("\n".join(HL))
     if grid: print(grid)
@@ -629,7 +635,7 @@ def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="",
         nt = len(LAST["not_tested"])
         print("Result: %d passed" % (n - bad_runs) + (", %d failed" % bad_runs if bad_runs else "")   # pytest style: counts, no "X of Y"
               + (", %d environment(s) not tested" % nt if nt else ""))
-    else: print("FINAL: %d candidate cell(s) REGRESSED, %d SUSPECT, %d NEEDS MORE RUNS" % (len(bad), LAST["suspect"], LAST["more_runs"]))
+    else: print("FINAL: %s, %d SUSPECT, %d NEEDS MORE RUNS" % (regressions_line(len(bad), "candidate cell(s)"), LAST["suspect"], LAST["more_runs"]))
     print(scope_line)
     return 1 if bad else 0
 

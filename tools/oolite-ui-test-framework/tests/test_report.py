@@ -264,7 +264,7 @@ def test_a_test_only_check_that_regresses_is_suspect_not_a_clean_pass(tmp_path, 
     head = md.split("## Environment")[0]
     assert "SUSPECT: marco" in head and "game window click failed in 3 of 3 runs, control in none of 3" in head
     assert "**cand**: **PASS**" not in head and report.LAST["suspect"] == 1
-    assert "FINAL: 0 candidate cell(s) REGRESSED, 1 SUSPECT" in capsys.readouterr().out
+    assert "FINAL: no regressions, 1 SUSPECT" in capsys.readouterr().out
 
 
 def test_a_test_only_check_that_regresses_with_enough_runs_is_regressed(tmp_path):
@@ -308,3 +308,9 @@ def test_each_candidate_matrix_is_labelled_and_shows_only_what_it_ran(tmp_path):
     c1, c2 = parts[6], parts[9]
     row = lambda part: [l for l in part.splitlines() if l.startswith("| Arch")]
     assert row(c1) == ["| Arch | Marco | X11 | 1/1 ✅ |"] and row(c2) == ["| Arch | Openbox | X11 | 1/1 ✅ |"]   # no rows of "not run"
+
+
+def test_the_regressions_count_says_no_regressions_in_plain_words_when_there_are_none():
+    # A capitalised "0 ... REGRESSED" read as an alarm in a morning summary (#108).
+    assert report.regressions_line(0, "candidate cell(s)") == "no regressions"
+    assert report.regressions_line(2, "candidate cell(s)") == "2 candidate cell(s) REGRESSED"

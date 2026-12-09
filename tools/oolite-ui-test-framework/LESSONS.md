@@ -158,6 +158,18 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
   measurement). Two checks keep the scripts honest: offline, every environment's script must name its `probes`; live, the
   precondition `observe_stage_agrees` runs the script beside the tests' probes. Screenshots stay refused on weston: a second VNC
   client would stop it (#53, #80).
+- **CI reads the desktops from environments.toml, and checks every input before it runs.** The old workflow listed its 12
+  desktops by hand, tested only the AppImage just built, and ran by itself after every build, which cost build minutes, so it was
+  turned off (2026-12-07). Its last run had failed on one test (sway-xwayland keys, 1 run) while its report said "4 passed" (#124).
+  Now `uitest ci-plan` turns a selection into one job per Docker image, `uitest fetch` takes any build (run, release, URL), and
+  `uitest merge` joins the jobs' result sets into one desktop matrix. A test of the merge compares the whole matrix section with
+  one run's: its first version compared the section's heading only, and passed for that reason (#108).
+- **A workflow matrix from JSON holds `include` and lists, nothing else.** The first CI trial (run 48356663003, 2026-12-10)
+  planned its jobs, then never started one: `ci-plan` also printed `"skipped": {name: reason}`, GitHub read that key as a matrix
+  variable, and a variable must be a list ("Error when evaluating 'strategy' ... A mapping was not expected"). The error was shown
+  only on the run's web page; the jobs API and the annotations did not list the job at all, and `summary` failed with "no job
+  kept a result set". The left-out environments now go to stderr only, and a test checks the printed JSON is a matrix GitHub
+  accepts. shellcheck and a YAML parse cannot see this: the matrix exists only at run time (#108).
 - **Whatever makes a probe closes it, on every way out.** A kwin probe starts `dbus-monitor` (and loads a watcher script into
   KWin) as soon as it is made. `probes observe` (#80) and a plugin test never closed theirs: each kwin `observe.sh` call left both
   running for the rest of the session, and each host run of the test left a `dbus-monitor` on the desktop's session bus, orphaned to
@@ -205,6 +217,14 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
 - **A pass is only what was tested.** "PASS" or "2 passed" is a statement about the tests and environments listed under
   *What a pass covers* in the report (and on the `Scope:` line), never "the build works". Say what passed, and where, when quoting a result.
   Lesson of upstream #777/#778: a green CI step was reported as a working fix and the AppImage it built did not work (#67, #68).
+- **Say "no regressions" when there are none.** A capitalised `0 candidate cell(s) REGRESSED` in a morning summary read as an alarm, and it
+  took a while to see the count was zero. The report and its FINAL line now say "no regressions" and keep the capitalised verdict for real regressions (#108).
+- **GitHub's hosted runners have no `udmabuf`.** They are Azure VMs whose base kernel modules leave it out, so KWin had no render device and
+  the whole Wayland job stopped at `modprobe`. The workflow now installs `linux-modules-extra-$(uname -r)` when `modprobe` fails, and if the
+  device still is not there it warns and carries on, so KWin fails its `render_device` precondition by name and the other desktops run (#108).
+- **Test the desktops that differ, not every desktop, by default.** For an SDL game the X11 window managers behave alike (every one passed
+  every run), while Wayland compositors differ in who draws the title bar, which is where the libdecor bugs were. The CI default, `standard`,
+  keeps one X11 desktop, the players' distributions (packaging), GNOME XWayland and every native Wayland compositor; `all` keeps the rest (#108).
 - **Software rendering hides timing**: every headless environment uses llvmpipe; frame times are not what users see (#48).
 
 ## Still open
