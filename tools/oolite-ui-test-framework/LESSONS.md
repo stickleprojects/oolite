@@ -217,6 +217,11 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
 - **A pass is only what was tested.** "PASS" or "2 passed" is a statement about the tests and environments listed under
   *What a pass covers* in the report (and on the `Scope:` line), never "the build works". Say what passed, and where, when quoting a result.
   Lesson of upstream #777/#778: a green CI step was reported as a working fix and the AppImage it built did not work (#67, #68).
+- **Say "no regressions" when there are none.** A capitalised `0 candidate cell(s) REGRESSED` in a morning summary read as an alarm, and it
+  took a while to see the count was zero. The report and its FINAL line now say "no regressions" and keep the capitalised verdict for real regressions (#108).
+- **GitHub's hosted runners have no `udmabuf`.** They are Azure VMs whose base kernel modules leave it out, so KWin had no render device and
+  the whole Wayland job stopped at `modprobe`. The workflow now installs `linux-modules-extra-$(uname -r)` when `modprobe` fails, and if the
+  device still is not there it warns and carries on, so KWin fails its `render_device` precondition by name and the other desktops run (#108).
 - **Software rendering hides timing**: every headless environment uses llvmpipe; frame times are not what users see (#48).
 
 ## Still open

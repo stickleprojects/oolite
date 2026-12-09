@@ -175,4 +175,4 @@ Tests an environment cannot measure, from this run's skip reasons (NOT TESTED, a
 ```
 ```
 
-Candidates REGRESSED: 0
+no regressions

@@ -131,7 +131,19 @@ jobs:
 
       - name: Render device for KWin without a GPU (/dev/udmabuf, KDE 527906)
         if: contains(matrix.devices, '/dev/udmabuf')
-        run: sudo modprobe udmabuf && sudo chmod 666 /dev/udmabuf && ls -l /dev/udmabuf
+        # The hosted runner's Azure kernel leaves udmabuf out of its base modules; it lives in
+        # linux-modules-extra. If neither gives the device, carry on: KWin's environments then
+        # fail their render_device precondition by name, and the other desktops in the job still run.
+        run: |
+          if ! sudo modprobe udmabuf; then
+            sudo apt-get update -q
+            sudo apt-get install -y -q "linux-modules-extra-$(uname -r)" && sudo modprobe udmabuf || true
+          fi
+          if [ -e /dev/udmabuf ]; then
+            sudo chmod 666 /dev/udmabuf && ls -l /dev/udmabuf
+          else
+            echo "::warning::No /dev/udmabuf on kernel $(uname -r): the KWin Wayland environments in this job cannot run"
+          fi
 
       - name: Download the builds
         working-directory: tools/oolite-ui-test-framework
