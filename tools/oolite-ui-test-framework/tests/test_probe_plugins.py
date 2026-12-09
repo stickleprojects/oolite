@@ -25,7 +25,9 @@ def test_every_module_is_a_plugin_named_after_its_file():
     assert sorted(n for n in probes.plugins() if n != "none") == files
     for name, p in probes.plugins().items():
         assert isinstance(p, Plugin) and p.name == name
-        assert isinstance(p.make_probe(None, None) if name not in ("x11", "gnome") else Probe(), Probe)
+        probe = p.make_probe(None, None) if name not in ("x11", "gnome") else Probe()
+        try: assert isinstance(probe, Probe)
+        finally: probe.close()   # a kwin probe starts dbus-monitor on the session bus: left open, it outlived the test run (#134)
 
 
 def test_registry_and_injectors_come_from_the_plugins():

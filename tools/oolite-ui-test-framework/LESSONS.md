@@ -158,6 +158,12 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
   measurement). Two checks keep the scripts honest: offline, every environment's script must name its `probes`; live, the
   precondition `observe_stage_agrees` runs the script beside the tests' probes. Screenshots stay refused on weston: a second VNC
   client would stop it (#53, #80).
+- **Whatever makes a probe closes it, on every way out.** A kwin probe starts `dbus-monitor` (and loads a watcher script into
+  KWin) as soon as it is made. `probes observe` (#80) and a plugin test never closed theirs: each kwin `observe.sh` call left both
+  running for the rest of the session, and each host run of the test left a `dbus-monitor` on the desktop's session bus, orphaned to
+  systemd. Six were found from three old worktrees, one of which `tidy-worktrees` could not remove because of them. `probes
+  observe` now closes its probes in a `finally`, and those made before a later spec fails; the real-probe test runs its own
+  `dbus-daemon`, so it neither touches the desktop's bus nor passes because `dbus-monitor` had no bus to stay up on (#134).
 - **Is it ours or a library's? Use the guide and its scripts,** [docs/investigating.md](docs/investigating.md) and `investigate/`.
   On 2026-12-09 the libdecor-rs 0.1.3 check was done by hand: `gh run download` refused the CI artifact with a false "path
   traversal", the control AppImage (one library swapped) was built with a dozen commands, and the weston diagnostic was a throwaway

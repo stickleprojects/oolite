@@ -292,3 +292,63 @@ def test_agreement_does_not_apply_where_observe_sh_is_the_tests_own_probe_or_the
     def never(*a, **kw): raise AssertionError("must not run")
     assert pre.observe_stage_agrees(FakeSession("gnome-wayland-native", WIN), never) is None
     assert pre.observe_stage_agrees(FakeSession("host-x11", WIN), never) is None
+
+
+# --- nothing left running (#134) -----------------------------------------------------------------------------------------------
+
+def closing(name, obs, closed, **kw):
+    """fake(), whose probe records its close() in `closed`."""
+    import dataclasses
+    pl = fake(name, obs, **kw); make = pl.make_probe
+    def make_probe(env, backend, **k):
+        probe = make(env, backend); probe.close = lambda: closed.append(name); return probe
+    return dataclasses.replace(pl, make_probe=make_probe)
+
+
+@pytest.mark.parametrize("argv,outcome", [
+    (["p", "--wait", "0", "--settle", "0"], None),                                   # printed the window
+    (["p", "--wait", "0"], "no game window"),                                          # none: exit 1
+    (["p", "--wait", "0", "--settle", "0", "--screenshot", "SHOT"], "no screenshots here"),   # refused screenshot
+])
+def test_probes_observe_closes_its_probes_on_every_way_out(found, capsys, tmp_path, argv, outcome):
+    closed = []; win = None if outcome == "no game window" else Obs(outer=(0, 0, 8, 6))
+    found(p=closing("p", win, closed, outside_shots="no grab here" if outcome == "no screenshots here" else ""))
+    argv = [str(tmp_path / "s.png") if x == "SHOT" else x for x in argv]
+    if outcome:
+        with pytest.raises(SystemExit, match=outcome): observe_cmd.main(["observe"] + argv, env=SCREEN)
+    else:
+        observe_cmd.main(["observe"] + argv, env=SCREEN)
+    assert closed == ["p"]
+
+
+def test_a_probe_made_before_a_later_spec_fails_is_closed():
+    closed = []
+    found = {"k": closing("k", None, closed), "x": Plugin(name="x", make_probe=lambda env, backend, **_: Probe(), x_backend=lambda env: object())}
+    with pytest.raises(SystemExit, match="needs an X display"): observe_cmd.make_probes(["k", "x"], {}, found)
+    assert closed == ["k"]
+
+
+@pytest.fixture
+def private_bus():
+    """A session bus of the test's own (dbus-daemon), so dbus-monitor stays up until someone stops it, and nothing reaches the desktop's."""
+    import shutil
+    if not all(shutil.which(t) for t in ("dbus-daemon", "dbus-monitor", "dbus-send")):
+        pytest.skip("NOT MEASURABLE here: dbus-daemon, dbus-monitor or dbus-send missing (the Docker suite image has them)")
+    d = subprocess.Popen(["dbus-daemon", "--session", "--nofork", "--print-address"], stdout=subprocess.PIPE, text=True)
+    try: yield d.stdout.readline().strip()
+    finally: d.terminate(); d.wait(timeout=5)
+
+
+def test_a_real_kwin_probe_leaves_no_dbus_monitor_behind(private_bus):
+    """The real probe: the dbus-monitor it starts is still running until probes observe stops it."""
+    import unittest.mock as mock
+    from oolite_ui_test_framework.probes import kwin
+    made = []
+    class Recording(kwin.KWinProbe):
+        def __init__(self, *a, **k):
+            super().__init__(*a, **k); made.append(self)
+            assert self.proc.poll() is None, "dbus-monitor did not stay up: the test would prove nothing"
+    env = dict(os.environ, UITEST_SCREEN="800x600", DBUS_SESSION_BUS_ADDRESS=private_bus)
+    with mock.patch.object(kwin, "KWinProbe", Recording), pytest.raises(SystemExit, match="no game window"):
+        observe_cmd.main(["observe", "kwin", "--wait", "0"], env=env)
+    assert len(made) == 1 and made[0].proc.wait(timeout=5) is not None

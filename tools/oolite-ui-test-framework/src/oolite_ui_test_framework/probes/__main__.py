@@ -46,15 +46,24 @@ def make_probes(specs, env, found=None):
     """SPECs -> ([(name, probe, fields or None)], X backend or None). Probes that need an X display share one backend."""
     found = plugins() if found is None else found
     backend = None; out = []
-    for spec in specs:
-        name, _, f = spec.partition(":")
-        p = found.get(name)
-        if p is None: raise ObserveFailed("no probe %r (have: %s)" % (name, ", ".join(found)))
-        if p.x_backend is not None and backend is None:
-            if not env.get("DISPLAY"): raise ObserveFailed("probe %s needs an X display, and DISPLAY is not set" % name)
-            backend = p.x_backend(env)
-        out.append((name, p.make_probe(env, backend), tuple(f.split(",")) if f else None))
+    try:
+        for spec in specs:
+            name, _, f = spec.partition(":")
+            p = found.get(name)
+            if p is None: raise ObserveFailed("no probe %r (have: %s)" % (name, ", ".join(found)))
+            if p.x_backend is not None and backend is None:
+                if not env.get("DISPLAY"): raise ObserveFailed("probe %s needs an X display, and DISPLAY is not set" % name)
+                backend = p.x_backend(env)
+            out.append((name, p.make_probe(env, backend), tuple(f.split(",")) if f else None))
+    except BaseException:
+        close(out, backend); raise   # the ones made so far: a kwin probe already runs dbus-monitor (#134)
     return out, backend
+
+
+def close(probes, backend=None):
+    """Stop what the probes started (kwin: dbus-monitor and its watcher script in KWin), so no call leaves anything running (#134)."""
+    for _, p, _ in probes: p.close()
+    if hasattr(backend, "close"): backend.close()
 
 
 def look(probes):
@@ -128,6 +137,11 @@ def main(argv=None, env=None):
         if path and not (os.path.isdir(folder) and os.access(folder, os.W_OK)):
             raise ObserveFailed("cannot save the screenshot: folder %s does not exist or is not writable" % folder)
     probes, backend = make_probes(a.specs, env)
+    try: observe(a, env, probes, backend)
+    finally: close(probes, backend)
+
+
+def observe(a, env, probes, backend):
     o = wait_for_window(probes, a.wait, a.settle)
     screen = screen_size(o, env, backend)
     print(to_observe_json(o, screen, "x11" if any(n == "x11" for n, _, _ in probes) else "wayland"), flush=True)
