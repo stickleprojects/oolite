@@ -640,6 +640,14 @@ def main(argv=None):
         try: return compare_main(argv[1:])
         except SystemExit as e: return e.code if isinstance(e.code, int) else EXIT_ERROR
     if argv[:1] == ["tests"]: return list_tests(argv[1:])
+    if argv[:1] == ["fetch"]:
+        from . import fetch
+        try: return fetch.main(argv[1:])
+        except SystemExit as e: return e.code if isinstance(e.code, int) else EXIT_ERROR
+    if argv[:1] == ["ci-plan"]:
+        from . import ci
+        try: return ci.main(argv[1:])
+        except SystemExit as e: return e.code if isinstance(e.code, int) else EXIT_ERROR
     single = argv[:1] == ["run"]
     a = build_parser().parse_args(argv[1:] if single else argv)
     if a.quick:
