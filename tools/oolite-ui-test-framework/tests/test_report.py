@@ -314,3 +314,23 @@ def test_the_regressions_count_says_no_regressions_in_plain_words_when_there_are
     # A capitalised "0 ... REGRESSED" read as an alarm in a morning summary (#108).
     assert report.regressions_line(0, "candidate cell(s)") == "no regressions"
     assert report.regressions_line(2, "candidate cell(s)") == "2 candidate cell(s) REGRESSED"
+
+
+def test_desktops_not_asked_for_are_named_once_not_shown_as_not_tested_rows(tmp_path):
+    # #138: every Docker desktop the run did not select showed as a row of NOT TESTED ("kwin ? (XWayland)" for kwin-xwayland-headed)
+    rc, md = render(tmp_path, "matrix2-arch.raw", candidates="opt1")
+    ran = set(re.findall(r"^RESULT wm=(\S+)", open(os.path.join(DATA, "matrix2-arch.raw")).read(), re.M))
+    assert ran
+    assert "not requested" not in md and "| kwin ?" not in md
+    line = [l for l in md.splitlines() if l.startswith("- Not in this run (not asked for): ")][0]
+    assert "kwin-xwayland-headed" in line and "weston-native" in line and "host-x11" not in line
+    assert not any(n in line.split(": ", 1)[1].split(", ") for n in ran)
+
+
+def test_final_counts_each_cell_once_as_the_headline_does(tmp_path, capsys):
+    # #138: a SUSPECT cell whose other checks NEED MORE RUNS was counted under both in FINAL, so FINAL's total passed the cells tested
+    compare_raw(tmp_path, click_raw(tmp_path, "failed"))
+    out = capsys.readouterr().out
+    head = re.search(r"\*\*cand\*\*: \*\*[A-Z ]+\*\* \(([^)]*)\)", out).group(1)
+    counts = {o: int(n) for n, o in re.findall(r"(\d+) ([A-Z][A-Z ]+[A-Z])", head)}
+    assert "FINAL: no regressions, %d SUSPECT, %d NEEDS MORE RUNS" % (counts.get("SUSPECT", 0), counts.get("NEEDS MORE RUNS", 0)) in out
