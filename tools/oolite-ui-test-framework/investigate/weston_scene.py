@@ -1,12 +1,8 @@
 #!/usr/bin/env python3
-"""weston_scene.py DIR: one line per game window in each `weston-debug scene-graph` sample (sg-NN.txt) that
-investigate/weston-scene.sh saved in DIR (docs/investigating.md, #123).
+"""weston_scene.py DIR
 
-For each sample: the game's top-level windows (surface ID, title, position) and, under each, the subsurfaces the same client has
-there, which is what libdecor draws (title bar, borders, the invisible resize border), each with its position, whether weston has it
-mapped ("unmapped" = hidden: libdecor-rs 0.1.3 hides a frame this way, #126) and whether it has a buffer attached ("no buffer" =
-nothing drawn). Last, what the weston probe makes of the sample
-(probes.weston.parse_weston_scene: framed, outer, client), so a probe result can be checked against the dump it came from."""
+Summarise the samples weston-scene.sh saved in DIR: for each, the game's windows, the subsurfaces libdecor drew under each (title
+bar, borders) with whether each is mapped and drawn, and what the weston probe read from that sample (docs/investigating.md)."""
 import glob
 import os
 import re

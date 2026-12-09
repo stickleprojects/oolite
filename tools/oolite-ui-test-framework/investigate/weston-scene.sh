@@ -1,21 +1,17 @@
 #!/bin/bash
 # weston-scene.sh LABEL APPIMAGE [SECONDS] [--screen WxH] [--out DIR]
 #
-# Look inside weston while the game starts (docs/investigating.md, #123): weston-native exactly as environments.toml starts it, the
-# game, then weston's scene graph (weston-debug scene-graph) and a screenshot through its VNC seat every 0.5 s. Use it when a weston
-# check's result contradicts what you or a library's authors see: the scene graph is what the weston probe reads.
+# Record what weston shows while the game starts: its scene graph (what the weston probe reads) and a screenshot every 0.5 s. Use it
+# to check a weston test result against what weston really had (docs/investigating.md).
 #
-#   LABEL        names this look, e.g. up266 (letters, digits, . _ -); the output goes in <DIR>/<LABEL>/
+#   LABEL        names the output folder, e.g. up266
 #   APPIMAGE     the game to start
-#   SECONDS      how long to sample (default 20: 40 samples, enough for the splash and the title screen)
-#   --screen WxH weston's screen (default 1920x1080)
-#   --out DIR    where the LABEL folder goes (default: results/weston-scene/ in this framework, which git ignores)
+#   SECONDS      how long to record (default 20)
+#   --screen WxH weston's screen size (default 1920x1080)
+#   --out DIR    where the LABEL folder goes (default: results/weston-scene/)
 #
-# Output: sg-NN.txt (scene graph) and shot-NN.png (screenshot) per sample, weston.log, game.log, and summary.txt from
-# investigate/weston_scene.py: per sample, the game's windows, their subsurfaces (the title bar and borders libdecor draws, and
-# whether each is mapped) and what the weston probe makes of the sample.
-# Runs in the oolite-uitest-wayland image (build it with docker/build-images.sh or any `uitest run --env weston-native`).
-# It keeps a CPU busy for the sampling time plus about 20 s: on a shared machine, run one at a time.
+# Weston starts as environments.toml starts weston-native. Output: sg-NN.txt and shot-NN.png per sample, the weston and game logs,
+# and summary.txt (see weston_scene.py). Needs the oolite-uitest-wayland image (any `uitest run --env weston-native` builds it).
 set -euo pipefail
 FRAMEWORK=$(cd "$(dirname "$0")/.." && pwd); HERE=$(cd "$(dirname "$0")" && pwd)
 die() { echo "weston-scene.sh: $*" >&2; exit 2; }

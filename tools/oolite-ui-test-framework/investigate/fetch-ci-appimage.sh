@@ -1,22 +1,16 @@
 #!/bin/bash
 # fetch-ci-appimage.sh REPO RUN_ID [ARTIFACT] [--out DIR]
 #
-# Download the AppImage a GitHub Actions run built, ready for `uitest run` (docs/investigating.md, #123), and say what it bundles.
+# Download the AppImage a GitHub Actions run built, and print what it bundles (docs/investigating.md).
 #
 #   REPO      owner/name, e.g. OoliteProject/oolite
-#   RUN_ID    the run's number, from its URL: .../actions/runs/<RUN_ID>
-#   ARTIFACT  the artifact's name (default oolite-linux-appimage-deployment; the quickjs build is oolite-linux-appimage-deployment-quickjs)
-#   --out DIR where the AppImage's folder goes (default: work/scratch/ in this framework, which git ignores)
+#   RUN_ID    from the run's URL: .../actions/runs/<RUN_ID>
+#   ARTIFACT  default oolite-linux-appimage-deployment
+#   --out DIR where the AppImage's folder goes (default: work/scratch/)
 #
-# The AppImage ends up alone in <DIR>/ci-<RUN_ID>-<ARTIFACT>/, because `uitest run` copies everything next to an AppImage.
-# It fetches the artifact's zip through the API rather than `gh run download`, which refused this artifact with a false
-# "would result in path traversal" (2026-12-09). The zip must hold exactly one .AppImage at its top level, or nothing is unpacked.
-# Then it prints what the build bundles, with the evidence for each line:
-#   - the libraries under lib/ whose names say their version (libSDL3.so.0.x.y);
-#   - lines from the run's AppImage job logs that name a libdecor package and version (the AppImages bundle libdecor-rs, whose
-#     library has no version string);
-#   - the SHA-256 of the bundled libdecor's code (.text section), to compare with a package's: `investigate/text-sha.sh FILE`.
-# The AppImage is never run. Needs: gh (logged in), unzip, python3, unsquashfs, objcopy.
+# It prints the versioned library names, the libdecor package lines from the build logs (libdecor-rs has no version string) and the
+# bundled libdecor's code hash (see text-sha.sh). It downloads through the API because `gh run download` refuses some artifacts with
+# a false "path traversal" error. The AppImage is never run. Needs gh (logged in), unzip, python3, squashfs-tools and objcopy.
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 FRAMEWORK=$(cd "$(dirname "$0")/.." && pwd); HERE=$(cd "$(dirname "$0")" && pwd)

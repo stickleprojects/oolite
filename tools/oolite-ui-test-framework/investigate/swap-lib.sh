@@ -1,18 +1,16 @@
 #!/bin/bash
-# swap-lib.sh APPIMAGE PATH_IN_APPIMAGE=REPLACEMENT [PATH_IN_APPIMAGE=REPLACEMENT ...] --label LABEL [--out DIR]
+# swap-lib.sh APPIMAGE PATH_IN_APPIMAGE=REPLACEMENT [...] --label LABEL [--out DIR]
 #
-# A control build for "is this bug ours or a library's?" (docs/investigating.md, #123): the same AppImage with only the named files
-# replaced, so a test that changes result between the two can only be those files.
+# Make a copy of an AppImage with only the named files replaced: a control build, to tell whether a bug comes from those files
+# (docs/investigating.md).
 #
-#   PATH_IN_APPIMAGE  a file inside the AppImage, as `unsquashfs -l` lists it without the squashfs-root/ prefix, e.g. lib/libdecor-0.so.0
+#   PATH_IN_APPIMAGE  a file inside the AppImage, e.g. lib/libdecor-0.so.0 (list them: unsquashfs -l)
 #   REPLACEMENT       the file to put there instead
-#   --label LABEL     names the change (letters, digits, . _ -), e.g. libdecor-rs-0.1.3; the result is <AppImage stem>+<LABEL>.AppImage
-#   --out DIR         where the result's folder goes (default: work/scratch/ in this framework, which git ignores)
+#   --label LABEL     names the change, e.g. libdecor-rs-0.1.3; the copy is <AppImage stem>+<LABEL>.AppImage
+#   --out DIR         where the copy's folder goes (default: work/scratch/)
 #
-# The result is alone in its own folder, <DIR>/<stem>+<LABEL>/, because `uitest run` copies everything next to an AppImage into the
-# game's folder. The AppImage is never run: its runtime's length comes from its ELF header, and unsquashfs reads the files.
-# Every swapped file is read back from the new AppImage and compared byte for byte; any difference is an error.
-# Needs: python3, unsquashfs and mksquashfs (squashfs-tools 4.4 or later, for -o).
+# The copy goes in a folder of its own, since `uitest run` takes everything next to an AppImage. Each swapped file is read back and
+# compared. The AppImage is never run. Needs python3 and squashfs-tools 4.4 or later.
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 FRAMEWORK=$(cd "$(dirname "$0")/.." && pwd)
