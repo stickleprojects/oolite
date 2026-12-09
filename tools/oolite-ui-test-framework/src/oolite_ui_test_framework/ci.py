@@ -13,8 +13,10 @@ Some environments cannot run on a GitHub runner: the live desktop (kind host), a
 and GPU), and, until #108 phase 2, the GNOME stages. `all`, a session and a set leave them out and say so; naming one fails.
 
 The plan is one job per Docker image, so each job builds (or restores from cache) only its own image. Printed as one JSON line,
-{"include": [{"image", "envs", "devices"}], "skipped": {name: reason}}, for a workflow's matrix (`strategy.matrix: fromJSON(...)`);
-a summary goes to stderr. Adding an environment to environments.toml adds it to the plan: no workflow change."""
+{"include": [{"image", "envs", "devices"}]}, for a workflow's matrix (`strategy.matrix: fromJSON(...)`); the jobs and the
+environments left out, with the reason, go to stderr. Nothing else may go in that JSON: GitHub reads every other top-level key
+as a matrix variable, which must be a list, and fails the job before it starts ("A mapping was not expected").
+Adding an environment to environments.toml adds it to the plan: no workflow change."""
 import argparse
 import json
 import sys
@@ -116,5 +118,5 @@ def main(argv):
     jobs = plan(names, envs)
     for j in jobs: print("job %-8s %s%s" % (j["image"], j["envs"], " (devices: %s)" % ", ".join(j["devices"]) if j["devices"] else ""), file=sys.stderr)
     for n, why in skipped.items(): print("left out %s: %s" % (n, why), file=sys.stderr)
-    print(json.dumps({"include": jobs, "skipped": skipped}))
+    print(json.dumps({"include": jobs}))
     return 0

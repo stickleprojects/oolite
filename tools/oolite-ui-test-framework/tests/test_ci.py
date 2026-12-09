@@ -89,3 +89,15 @@ def test_ubuntu_wayland_is_the_gnome_stages_which_wait_for_phase_2():
         ci.select("ubuntu+wayland", ENVS, {})
     names, skipped = ci.select("ubuntu", ENVS, {})
     assert names == ["openbox-ubuntu"] and "gnome-wayland-x11" in skipped
+
+
+def test_the_printed_json_is_a_matrix_github_accepts(capsys):
+    # GitHub reads every top-level key but include/exclude as a matrix variable, which must be a list: a mapping there failed
+    # the first CI trial's desktops job before it started ("A mapping was not expected", run 48356663003).
+    assert hostrun.main(["ci-plan", "all"]) == 0
+    out = capsys.readouterr()
+    matrix = json.loads(out.out)
+    assert matrix["include"]
+    for key, value in matrix.items():
+        assert key in ("include", "exclude") or isinstance(value, list), "%s is not a list: %r" % (key, value)
+    assert "left out gnome-wayland-native: " in out.err
