@@ -88,6 +88,11 @@ complete one. The file holds:
   - `sees_window_state=True` if the probe reports the window's size and full-screen state: the F12 checks need both;
   - `injectors`, if the compositor needs its own key injector (below), e.g. `{"virtual": "uitest-wlrinput"}`.
 
+**Its observe stage** is a second new file, `stages/desktops/<name>/wayland/observe.sh`: copy `stages/desktops/sway/wayland/observe.sh`
+and change the two probe lists, the one for a native game and the one for an X11 game (`""` if none applies). They must be the
+`probes` of the new environments in `environments.toml`; `tests/test_observe_command.py` fails, naming the script, until they are.
+In the run, the precondition `observe_stage_agrees` checks that the script sees the window as the tests do (#80).
+
 Test the parser on a saved sample of the compositor's real output, as `tests/test_window_probes.py` does for sway. Then the parser
 is tested without starting the compositor. `tests/test_probe_plugins.py` checks the new `PLUGIN` by itself, and
 `tests/test_plan.py` asks you to record the new environment's answers (its docstring says how).

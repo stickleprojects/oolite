@@ -40,6 +40,11 @@ def test_window_fits_screen(launched_game, env_session):
     pre.require("window_fits_screen", pre.window_fits_screen((w, h), env_session.primary))
 
 
+def test_observe_stage_agrees(launched_game, env_session):
+    """The desktop's observe.sh, which a person debugging by hand runs, sees the game window as the tests do (#80)."""
+    pre.require("observe_stage_agrees", pre.observe_stage_agrees(env_session))
+
+
 def test_window_size_as_requested(launched_game):
     """The window manager gave the game window the size it asked for. The game maps the pointer with the size it asked for, so the click
     tests rely on this (and check it again before they click): sway tiling stretched the window and clicks selected the wrong rows (#42)."""

@@ -151,6 +151,13 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
   REGRESSED with enough), a run's TEST lines count in its pass or fail, a SUSPECT cell ends the comparison NOT PROVEN instead of
   PASS, and each build's matrix is labelled control or candidate and shows only what that build ran. The same reproduction now
   reports click on mutter-native as SUSPECT for both candidates (#124).
+- **Every desktop has an observe stage that sees what the tests see.** Before #80 step 2c only GNOME had `observe.sh`; on kwin,
+  sway, weston and the X11 window managers, checking a window by hand meant a throwaway script, whose view could differ from the
+  probes'. Each one's `observe.sh` is now two probe lists passed to `python -m oolite_ui_test_framework.probes observe`, which merges
+  them as the tests do and prints null for a field no probe measured (the old command printed false or 0, which read as a
+  measurement). Two checks keep the scripts honest: offline, every environment's script must name its `probes`; live, the
+  precondition `observe_stage_agrees` runs the script beside the tests' probes. Screenshots stay refused on weston: a second VNC
+  client would stop it (#53, #80).
 - **Is it ours or a library's? Use the guide and its scripts,** [docs/investigating.md](docs/investigating.md) and `investigate/`.
   On 2026-12-09 the libdecor-rs 0.1.3 check was done by hand: `gh run download` refused the CI artifact with a false "path
   traversal", the control AppImage (one library swapped) was built with a dozen commands, and the weston diagnostic was a throwaway

@@ -9,7 +9,8 @@ adding a compositor is one new module here, its tests and its table in environme
   ask     asks the user y/n questions for whatever is still unknown (interactive, host mode)
   none    measures nothing (compositors with no outside view); built in
 
-`python -m oolite_ui_test_framework.probes observe NAME` prints one observation in observe.sh's JSON format (__main__.py, #80)."""
+`python -m oolite_ui_test_framework.probes observe SPEC ...` prints the game window as observe.sh's JSON line: every desktop's
+observe.sh but GNOME's calls it (__main__.py, #80)."""
 import importlib
 import pkgutil
 

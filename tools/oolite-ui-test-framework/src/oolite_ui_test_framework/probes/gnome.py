@@ -21,6 +21,7 @@ OBSERVE_FLAGS = ("decorated", "focus", "fullscreen", "maximized")
 
 def _rect(w, key, i):
     v = w.get(key)
+    if v is None and key != "frame": return None   # unknown (python -m ...probes observe prints null for what no probe measured)
     if not (isinstance(v, list) and len(v) == 4 and all(isinstance(n, int) and not isinstance(n, bool) for n in v)):
         raise ObserveError("windows[%d].%s is %r, not [x, y, w, h] in whole pixels" % (i, key, v))
     return tuple(v)
@@ -30,6 +31,7 @@ def _rect(w, key, i):
 def parse_observe(text):
     """observe.sh's JSON line -> Obs of the game window, or None when there is no game window ("game": false) or it has no size yet
     (GNOME lists a new window as 0x0 at 0,0 before it is placed). With several game windows, the focused one, else the first.
+    Every field but frame may be null (not measured): it becomes None in the Obs. Framed is title_bar > 0, else decorated.
     Raises ObserveError, naming the field, for anything that is not the documented format."""
     try: d = json.loads(text)
     except ValueError as e: raise ObserveError("not JSON (%s): %r" % (e, text[:200]))
@@ -48,14 +50,21 @@ def parse_observe(text):
         if not isinstance(w, dict): raise ObserveError("windows[%d] is %r, not an object" % (i, w))
         if w.get("client") not in ("wayland", "x11"): raise ObserveError("windows[%d].client is %r, not \"wayland\" or \"x11\"" % (i, w.get("client")))
         for k in OBSERVE_FLAGS:
-            if not isinstance(w.get(k), bool): raise ObserveError("windows[%d].%s is %r, not true or false" % (i, k, w.get(k)))
-        tb = w.get("title_bar")
-        if not isinstance(tb, int) or isinstance(tb, bool) or tb < 0: raise ObserveError("windows[%d].title_bar is %r, not a whole number >= 0" % (i, tb))
+            if k not in w or not (w[k] is None or isinstance(w[k], bool)):
+                raise ObserveError("windows[%d].%s is %r, not true, false or null" % (i, k, w.get(k)))
+        tb = w.get("title_bar", "missing")
+        if tb is not None and (not isinstance(tb, int) or isinstance(tb, bool) or tb < 0):
+            raise ObserveError("windows[%d].title_bar is %r, not a whole number >= 0 or null" % (i, tb))
         wins.append((w, {k: _rect(w, k, i) for k in OBSERVE_RECTS}))
     w, r = next((x for x in wins if x[0]["focus"]), wins[0])
     if r["frame"][2] <= 0 or r["frame"][3] <= 0: return None
-    return Obs(framed=int(w["title_bar"] > 0), focused=int(w["focus"]), outer=r["frame"], client=r["content"], mon=(0, 0, sc[0], sc[1]),
-               fullscreen=int(w["fullscreen"]), source="compositor")
+    framed = w["decorated"] if w["title_bar"] is None else w["title_bar"] > 0
+    return Obs(framed=_known(framed), focused=_known(w["focus"]), outer=r["frame"], client=r["content"], mon=(0, 0, sc[0], sc[1]),
+               fullscreen=_known(w["fullscreen"]), source="compositor")
+
+
+def _known(flag):
+    return None if flag is None else int(flag)
 
 
 

@@ -78,6 +78,19 @@ class Environment:
         return any(n in WINDOW_PROBES for n, _ in self.probe_specs)
 
     @property
+    def stage_cell(self):
+        """(distro, desktop, session) as the stages/ folders name them, so stage scripts (observe.sh) resolve here too: a stages
+        environment's cell, else (image, family, x11 | wayland). None on the live desktop (kind host), which has no stage scripts."""
+        if self.cell: return tuple(self.cell)
+        if self.kind == "host": return None
+        return (self.image, self.family, "x11" if self.session == "X11" else "wayland")
+
+    @property
+    def game_mode(self):
+        """How the game runs, as launch-linux's --game names it (the stage scripts' GAME_MODE): native | x11."""
+        return self.game or ("native" if self.session == "Wayland native" else "x11")
+
+    @property
     def mouse_na(self):
         """No way to inject mouse events: the mouse goes the same way as the keys (XTEST, or KWin fake-input)."""
         return self.keys_na

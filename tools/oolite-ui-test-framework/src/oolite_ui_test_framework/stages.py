@@ -243,9 +243,11 @@ def ensure_image(distro: str, say: Callable[[str], None] = print, variant: str =
 
 
 def docker_cmd(a: argparse.Namespace, app: str, outdir: str, interactive: bool) -> list[str]:
-    """The docker run command. app and outdir are absolute host paths."""
+    """The docker run command. app and outdir are absolute host paths. The framework's code is mounted too, read-only, for the
+    observe.sh of desktops whose probes are the framework's (probes_observe in stages/common/lib.sh, #80)."""
     cmd = ["docker", "run", "--rm", "--init"] + (["-it"] if interactive else [])
-    cmd += ["-v", "%s:/stages:ro" % STAGES, "-v", "%s:/app/oolite.AppImage:ro" % app, "-v", "%s:/out" % outdir,
+    cmd += ["-v", "%s:/stages:ro" % STAGES, "-v", "%s:/uitest/src:ro" % os.path.join(hostrun.PKG, "src"),
+            "-v", "%s:/app/oolite.AppImage:ro" % app, "-v", "%s:/out" % outdir, "-e", "PYTHONPATH=/uitest/src",
             "-e", "UITEST_DISTRO=" + a.distro, "-e", "UITEST_DESKTOP=" + a.desktop, "-e", "UITEST_SESSION=" + a.session.value,
             image_tag(a.distro, getattr(a, "variant", ""))]
     return cmd
