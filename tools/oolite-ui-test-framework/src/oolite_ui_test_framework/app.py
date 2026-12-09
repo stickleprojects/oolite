@@ -13,6 +13,7 @@ import time
 
 from . import game_log, png, preconditions, render_check, screen
 from .ui import pages
+from .ui.components import crosshair
 
 
 class ScenarioFailed(AssertionError):
@@ -120,6 +121,7 @@ class App:
         self._check_window_size()
         self.session.mouse_move(x + 1, y); self.session.mouse_move(x, y)     # two moves: the game ignores the first motion after it warps the pointer
         self.clock.sleep(settle)
+        self._check_pointer_reaches_game(x, y)
         t0 = self.clock.monotonic()
         self.session.mouse_down()
         try:
@@ -129,6 +131,20 @@ class App:
                 self.clock.sleep(poll)
         finally:
             self.session.mouse_up()
+
+    def _check_pointer_reaches_game(self, x, y, tries=3, wait=0.5):
+        """Fails as PRECONDITION pointer_reaches_game when the game's crosshair is still at the window centre after the pointer moved to
+        (x, y), looking `tries` times `wait` seconds apart (a slow frame may not show the move yet). In some headless GNOME sessions the
+        virtual pointer never reaches the game (#128); that is the environment, not a click that went wrong."""
+        reason = None
+        for i in range(tries):
+            s = self.screenshot()
+            if s is None: return
+            centre = (s.w // 2, s.h // 2)
+            reason = preconditions.pointer_reaches_game(crosshair.at(s, x, y), crosshair.at(s, *centre), (x, y), centre)
+            if reason is None: return
+            if i < tries - 1: self.clock.sleep(wait)
+        preconditions.check("pointer_reaches_game", reason)
 
     def _check_window_size(self):
         """The game maps the pointer with the window size it asked for, so a window the window manager resized gets clicks in the wrong place (#42)."""

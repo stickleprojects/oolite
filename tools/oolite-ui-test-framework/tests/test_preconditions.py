@@ -171,3 +171,13 @@ def test_the_wlroots_injector_is_checked_like_fake_input_without_the_kwin_hint()
     why = pre.fake_input_offered(env(keys="virtual"), run=done(3, "missing zwp_virtual_keyboard_manager_v1"))
     assert why == "missing zwp_virtual_keyboard_manager_v1"
     assert pre.fake_input_offered(env(keys="xtest"), run=done(3)) is None
+
+
+def test_pointer_reaches_game():
+    f = pre.pointer_reaches_game
+    assert f(True, False, (642, 645), (640, 360)) is None        # the crosshair followed the pointer
+    assert f(False, False, (642, 645), (640, 360)) is None       # no crosshair anywhere: nothing to judge by
+    assert f(True, True, (650, 370), (640, 360)) is None         # both: the point is at the centre
+    assert f(False, True, (650, 370), (640, 360)) is None        # too close to the centre to tell
+    why = f(False, True, (642, 645), (640, 360))
+    assert "stayed at the window centre (640, 360)" in why and "(642, 645)" in why and "#128" in why

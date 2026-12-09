@@ -4,6 +4,7 @@ import pytest
 
 from oolite_ui_test_framework import app as appmod, screen
 from oolite_ui_test_framework.ui import pages
+from oolite_ui_test_framework.ui.components import crosshair
 
 
 class Clock:
@@ -267,3 +268,45 @@ def test_settled_item_waits_for_a_highlight_that_is_still_moving():
     assert a.title_menu.wait_until_displayed().settled_item() == "Start New Commander"
     a = make([with_bar(1280, 720, 2), with_bar(1280, 720, 3)] + [with_bar(1280, 720, 4)] * 12)
     assert a.title_menu.settled_item() == "Game Options"
+
+
+
+def with_crosshair(s, x, y):
+    """s with the game's crosshair drawn at (x, y): four 2 x 8 arms around an 8 x 8 gap, 64 pixels (ui.components.crosshair)"""
+    rgb = bytearray(s.rgb); c = bytes(crosshair.COLOUR)
+    arms = [(x + dx, y + dy) for dx in (0, 1) for dy in list(range(-12, -4)) + list(range(5, 13))] + \
+           [(x + dx, y + dy) for dy in (0, 1) for dx in list(range(-12, -4)) + list(range(5, 13))]
+    for px, py in arms: rgb[3 * (py * s.w + px):3 * (py * s.w + px) + 3] = c
+    return screen.Shot(s.w, s.h, bytes(rgb))
+
+
+class PointerSession(MouseSession):
+    """MouseSession whose game draws its crosshair: at the window centre until the pointer reaches it (`follows`), then at the pointer,
+    `lag` screenshots after the move (a slow frame)"""
+    def __init__(self, backend, follows=True, lag=0):
+        super().__init__(backend, works=follows); self.follows = follows; self.lag = lag
+        self.still = with_crosshair(with_bar(1280, 720, 1), 640, 360); backend.frames = [self.still]
+    def mouse_move(self, x, y):
+        super().mouse_move(x, y)
+        if self.follows:
+            moved = with_crosshair(with_bar(1280, 720, 1), x, y)
+            self.backend.frames = [self.still] * self.lag + [moved]; self.backend.i = 0
+
+
+def test_a_pointer_that_never_reaches_the_game_is_a_precondition_not_a_click_failure():
+    a = appmod.App(PointerSession(Backend([]), follows=False), Game(), clock=Clock())
+    with pytest.raises(appmod.preconditions.PreconditionFailed, match="pointer_reaches_game: the game's crosshair stayed at the window centre"):
+        a.title_menu.select("Game Options")
+    assert a.session.clicks == []                                 # judged before the button goes down
+
+
+def test_a_pointer_the_game_follows_clicks_the_row():
+    a = appmod.App(PointerSession(Backend([])), Game(), clock=Clock())
+    a.title_menu.select("Game Options")
+    assert len(a.session.clicks) == 1
+
+
+def test_a_slow_frame_gets_another_look_before_the_precondition_fails():
+    a = appmod.App(PointerSession(Backend([]), lag=2), Game(), clock=Clock())
+    a.title_menu.select("Game Options")
+    assert len(a.session.clicks) == 1

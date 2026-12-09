@@ -15,6 +15,8 @@ precondition holds, else the reason; checks that do not apply in an environment 
   point_on_screen     a click target outside the visible screen (native kwin showed the game taller than the output)
   window_size_as_requested  the window manager gave the window another size than the game asked for (sway tiling stretched it to the
                       output): the game still maps the pointer with the size it asked for, so clicks select the wrong rows (#42)
+  pointer_reaches_game  the game's crosshair stayed at the window centre after the pointer moved: in some headless GNOME 51 sessions
+                      the virtual pointer never reaches the game, for the whole session, with any build (#128)
 """
 import os
 import re
@@ -152,3 +154,13 @@ def point_on_screen(x, y, screen):
     sx, sy, sw, sh = screen
     if sx <= x < sx + sw and sy <= y < sy + sh: return None
     return "the point to click (%d, %d) is off the %dx%d screen (the game window does not fit on it)" % (x, y, sw, sh)
+
+
+def pointer_reaches_game(at_point, at_centre, point, centre, apart=32):
+    """at_point, at_centre: whether the game's crosshair is drawn at the point the pointer was moved to, and at the window centre where
+    it starts (ui.components.crosshair). Fails only when it is still at the centre and not at the point. No crosshair at either (another
+    screen) or a point within `apart` pixels of the centre (the two cannot be told apart) says nothing, so it holds."""
+    if at_point or not at_centre: return None
+    if abs(point[0] - centre[0]) <= apart and abs(point[1] - centre[1]) <= apart: return None
+    return ("the game's crosshair stayed at the window centre %s after the pointer moved to %s: the pointer does not reach the game, "
+            "so no click can work (headless GNOME's virtual pointer does this in some sessions, #128)" % (tuple(centre), tuple(point)))
