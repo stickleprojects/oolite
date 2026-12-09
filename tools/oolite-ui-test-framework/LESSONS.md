@@ -70,6 +70,11 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
 - **A held key moves a menu once per frame**, so fixed holds (1 s, 1.5 s) moved 0 rows or several depending on the frame rate. Selecting
   by clicking the row is steadier where the mouse works (#26, #28).
 - **The first mouse motion after the game warps the pointer is ignored**, so a click moves twice (x+1, then x) and settles first (#28).
+- **The game draws its crosshair where it thinks the pointer is,** starting at the window centre. In some headless GNOME 51 sessions the
+  virtual pointer never reaches the game, for the whole session and with either libdecor-rs version (264 worked in 3 of 4 sessions, 266
+  in 1 of 4). It first looked like a libdecor-rs 0.1.3 regression: a 0/3 against 3/3 comparison of separate runs, and a bisection
+  whose control also failed. Rerun the unchanged control alternately with the candidate before blaming a build. Before each click the
+  harness checks the crosshair has left the centre; if not, the click fails as PRECONDITION pointer_reaches_game (#128).
 - **The game's log is evidence that input arrived, never the verdict.** In #773 the game logged nothing wrong while it had no title
   bar and no focus. Wait on what the window manager and the screenshot show; read the log to explain a failure ("the game logged 0 key
   presses") or to decide whether to send a fallback F12. The log is written about every 2 s (#42, `game_log.py`).
