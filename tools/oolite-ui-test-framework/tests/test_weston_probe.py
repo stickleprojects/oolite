@@ -115,3 +115,27 @@ def test_session_connects_the_one_vnc_seat_and_logs_keyboard_focus(monkeypatch, 
     monkeypatch.setattr(fakeinput, "send", refused)
     import pytest
     with pytest.raises(sessmod.SessionError, match="cannot connect to weston's VNC backend"): s._connect_vnc_seat()
+
+
+def test_hidden_frame_is_not_a_title_bar():
+    """libdecor-rs 0.1.3 hides the splash's frame by unmapping its subsurfaces; weston still lists them, 0x0 and unmapped (#126).
+    Recorded with upstream 1.93.1-266 (libdecor-rs 0.1.3) as above."""
+    o = weston.parse_weston_scene(dump("splash-hidden-frame"))
+    assert o.client == (487, 78, 768, 768) and o.win == 33 and o.framed == 0
+    assert o.outer == o.client
+    assert scenarios.decorated(o) == 0
+
+
+def test_unmapped_subsurface_with_a_size_is_left_out():
+    """The unmapped marker alone hides a subsurface, whatever size weston gives it."""
+    text = dump("splash").replace("\t[view is under parent view layer]", "\t[view is not mapped!]\n\t[view is under parent view layer]")
+    o = weston.parse_weston_scene(text)
+    assert o.framed == 0 and o.outer == o.client
+
+
+def test_zero_size_subsurface_is_left_out():
+    """A 0x0 subsurface is hidden even without the unmapped marker."""
+    text = dump("splash-hidden-frame").replace("\t[view is not mapped!]\n", "")
+    assert "view is not mapped" not in text
+    o = weston.parse_weston_scene(text)
+    assert o.framed == 0

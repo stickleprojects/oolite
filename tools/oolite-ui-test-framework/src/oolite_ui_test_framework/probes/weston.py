@@ -35,9 +35,7 @@ class WestonBackend(CaptureBackend):
 
 
 WESTON_VIEW = re.compile(r"^\s*View \d+ \(role (\S+), PID (\d+), surface ID (\d+), (.*), 0x[0-9a-f]+\):\s*$")
-
-
-WESTON_VIEW = re.compile(r"^\s*View \d+ \(role (\S+), PID (\d+), surface ID (\d+), (.*), 0x[0-9a-f]+\):\s*$")
+WESTON_UNMAPPED = re.compile(r"^\s*\[view is not mapped!\]")   # a hidden surface (libdecor-rs 0.1.3 hides its frame this way, #126)
 WESTON_POS = re.compile(r"^\s*position: \((-?\d+), (-?\d+)\) -> \((-?\d+), (-?\d+)\)")
 
 
@@ -54,12 +52,6 @@ def _encloses(a, b):
 
 
 WESTON_LAYER = re.compile(r"^Layer \d+ \(pos (0x[0-9a-f]+)\):")
-
-
-WESTON_LAYER = re.compile(r"^Layer \d+ \(pos (0x[0-9a-f]+)\):")
-WESTON_FULLSCREEN_LAYER = 0xb0000000   # desktop-shell's fullscreen layer (WESTON_LAYER_POSITION_FULLSCREEN); normal windows are in 0x50000000
-
-
 WESTON_FULLSCREEN_LAYER = 0xb0000000   # desktop-shell's fullscreen layer (WESTON_LAYER_POSITION_FULLSCREEN); normal windows are in 0x50000000
 WESTON_KEYBOARD = re.compile(r"client 0x[0-9a-f]+ \(PID (\d+)\) ev wl_keyboard@\d+\.(enter|leave)\(\d+, wl_surface@(\d+)")
 
@@ -69,8 +61,9 @@ def parse_weston_scene(text):
     """`weston-debug scene-graph` -> Obs of the newest game window, or None (#45). The game window is an xdg_toplevel view whose
     label names oolite ("top-level window '<title>' of <app id>"); its client area is that view. The wl_subsurface views of the same
     PID listed after it are what libdecor draws: title bar and borders, plus one invisible surface around everything (resize grips),
-    which is left out of the frame. framed = it has decoration subsurfaces. fullscreen = the view is in desktop-shell's fullscreen layer
-    (#53; None in a dump without layer lines). The dump has no keyboard focus: weston_keyboard_focus() adds it from the protocol log.
+    which is left out of the frame. Subsurfaces weston marks "[view is not mapped!]", or with no size, are hidden and left out too:
+    libdecor-rs 0.1.3 hides a frame by unmapping its subsurfaces, which stay listed (#126). framed = it has visible decoration
+    subsurfaces. fullscreen = the view is in desktop-shell's fullscreen layer (#53; None in a dump without layer lines). The dump has no keyboard focus: weston_keyboard_focus() adds it from the protocol log.
     win is the surface ID (the splash and the game window differ); pid is kept for that match."""
     mon = None; wins = []; cur = None; want_pos = None; layer = None
     for line in text.splitlines():
@@ -88,11 +81,12 @@ def parse_weston_scene(text):
             else:
                 cur = None; want_pos = None
             continue
+        if want_pos == "sub" and WESTON_UNMAPPED.match(line): want_pos = None; continue
         pm = WESTON_POS.match(line)
         if pm:
             if mon is None and not line.startswith("\t\t"): mon = _wrect(pm)
             elif want_pos == "client": cur["client"] = _wrect(pm)
-            elif want_pos == "sub": cur["subs"].append(_wrect(pm))
+            elif want_pos == "sub" and _wrect(pm)[2] > 0 and _wrect(pm)[3] > 0: cur["subs"].append(_wrect(pm))
             want_pos = None
     wins = [w for w in wins if w["client"] and w["client"][2] > 0 and w["client"][3] > 0]
     if not wins: return None

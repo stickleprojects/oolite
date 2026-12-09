@@ -15,9 +15,6 @@ class ObserveError(ValueError):
 
 
 OBSERVE_RECTS = ("frame", "buffer", "content")
-
-
-OBSERVE_RECTS = ("frame", "buffer", "content")
 OBSERVE_FLAGS = ("decorated", "focus", "fullscreen", "maximized")
 
 
