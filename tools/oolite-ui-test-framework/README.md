@@ -25,7 +25,8 @@ pinned Docker images. `uitest` is plain stdlib Python, so it can later be hooked
 | `src/oolite_ui_test_framework/` | the framework itself (see its README) |
 | `tests/` | the framework's own offline tests (see its README) |
 | `examples/` | an example report |
-| `docs/` | investigations the tests were built for, e.g. [`773-splash-window-investigation.md`](docs/773-splash-window-investigation.md) (upstream PR #774), and coverage write-ups, e.g. [`weston.md`](docs/weston.md) |
+| `docs/` | investigations the tests were built for, e.g. [`773-splash-window-investigation.md`](docs/773-splash-window-investigation.md) (upstream PR #774), coverage write-ups, e.g. [`weston.md`](docs/weston.md), and [`investigating.md`](docs/investigating.md): is this bug ours or a library's? |
+| `investigate/` | the scripts that guide uses: fetch a CI AppImage, swap one library in an AppImage, look inside weston while the game starts |
 | `results/` | where runs write their results (not in git) |
 
 The tests of the game are in [`tests/ui/`](../../tests/ui/) at the repo root.

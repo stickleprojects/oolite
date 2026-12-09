@@ -151,6 +151,13 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
   REGRESSED with enough), a run's TEST lines count in its pass or fail, a SUSPECT cell ends the comparison NOT PROVEN instead of
   PASS, and each build's matrix is labelled control or candidate and shows only what that build ran. The same reproduction now
   reports click on mutter-native as SUSPECT for both candidates (#124).
+- **Is it ours or a library's? Use the guide and its scripts,** [docs/investigating.md](docs/investigating.md) and `investigate/`.
+  On 2026-12-09 the libdecor-rs 0.1.3 check was done by hand: `gh run download` refused the CI artifact with a false "path
+  traversal", the control AppImage (one library swapped) was built with a dozen commands, and the weston diagnostic was a throwaway
+  script. Two of its three findings were wrong at first: a probe bug (#126) and a GNOME startup race (#128) both looked like
+  libdecor-rs bugs. The scripts make each step one command (`swap-lib.sh` rebuilt that control identical to the hand-built one), and
+  the guide puts the two lessons first: a same-day baseline run alternately with the candidate, and a look inside the desktop
+  (`weston-scene.sh`) before trusting a probe (#123).
 
 ## Coverage write-ups
 
