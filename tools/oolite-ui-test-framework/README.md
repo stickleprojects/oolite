@@ -164,9 +164,22 @@ The `plan` job checks both selections first (`uitest ci-plan`, `uitest fetch --c
 build fails in seconds, naming what exists. Then one job per Docker image runs its desktops, and `summary` merges every job's
 results (`uitest merge`) into one desktop matrix, in the run's summary page and in the `ui-results-summary` artifact.
 
-Not on a GitHub runner: the live desktop, headed KWin, and (until #108 phase 2) the GNOME stages. `all` leaves them out and the
-plan says so; naming one fails. `ubuntu+wayland` is only GNOME, so it runs on the laptop for now:
-`./uitest.py run mine:/path/Oolite.AppImage --env gnome-wayland-native,gnome-wayland-x11 --runs 3 --toggle --desc "..."`.
+Not on a GitHub runner: the live desktop and headed KWin. `all` leaves them out and the plan says so; naming one fails.
+
+**The GNOME desktops** (`gnome-wayland-native`, `gnome-wayland-native-noplugins`, `gnome-wayland-x11`, `mutter-native`: the
+`stages` environments) have a pipeline of their own, `.github/workflows/ui-tests-gnome.yaml` (#140): **Actions > UI tests (GNOME)
+> Run workflow**. Each GNOME image is about 5 GB and takes 10-20 minutes to build, and GNOME takes about 6 minutes a run, so it runs
+one job per desktop. Its inputs are the same as above; `desktops` defaults to `all`, every GNOME desktop, and takes the same
+selections (`ubuntu+wayland`, `arch`, names). The main pipeline leaves the GNOME desktops out, naming the GNOME one.
+
+```
+# the branch's newest CI build on every GNOME desktop
+gh workflow run ui-tests-gnome.yaml --ref my-branch
+# the latest release against the branch, native GNOME Wayland on Ubuntu only
+gh workflow run ui-tests-gnome.yaml --ref my-branch -f builds="rel=release:latest mine=run:latest" -f desktops=ubuntu+wayland -f control=rel
+```
+
+`./uitest.py ci-plan --gnome all` shows its jobs.
 
 The same commands run locally: `./uitest.py ci-plan arch+xwayland` shows the jobs a selection makes, `./uitest.py fetch
 rel=release:latest --out work/scratch/builds` downloads a build, and `./uitest.py merge results/all results/a results/b` joins one

@@ -20,7 +20,7 @@ def test_all_is_every_environment_a_runner_can_run_and_says_what_it_left_out():
     assert names == [n for n, e in ENVS.items() if not ci.not_in_ci(e)]
     assert set(skipped) == {n for n, e in ENVS.items() if ci.not_in_ci(e)}
     assert {e.kind for n, e in ENVS.items() if n in names} <= {"x11", "wayland"} and not any(ENVS[n].headed for n in names)
-    assert "phase 2" in skipped["gnome-wayland-native"] and "host" in skipped["host-x11"] and "headed" in skipped["kwin-xwayland-headed"]
+    assert "ui-tests-gnome.yaml" in skipped["gnome-wayland-native"] and "host" in skipped["host-x11"] and "headed" in skipped["kwin-xwayland-headed"]
 
 
 def test_sessions_select_by_session_and_names_mix_with_them_in_registry_order():
@@ -35,15 +35,15 @@ def test_sessions_select_by_session_and_names_mix_with_them_in_registry_order():
     ("ubuntu+", "\\+ joins two selections"),
     ("", "no selection"),
     (" , ", "no selection"),
-    ("host-x11", "host-x11 cannot run in CI: the live desktop"),
-    ("gnome-wayland-native", "cannot run in CI: a GNOME stages environment"),
+    ("host-x11", "host-x11 cannot run in this pipeline: the live desktop"),
+    ("gnome-wayland-native", "cannot run in this pipeline: a GNOME desktop: the UI tests \\(GNOME\\) pipeline"),
 ])
 def test_a_bad_selection_fails_early_saying_why(text, msg):
     with pytest.raises(ci.SelectionError, match=msg): ci.select(text, ENVS, {})
 
 
 def test_a_set_that_leaves_nothing_to_run_says_what_it_left_out():
-    with pytest.raises(ci.SelectionError, match=r"nothing to run in CI: gnome-wayland-native \(a GNOME stages"):
+    with pytest.raises(ci.SelectionError, match=r"nothing to run in this pipeline: gnome-wayland-native \(a GNOME desktop"):
         ci.select("g", ENVS, {"g": ["gnome-wayland-native"]})
 
 
@@ -61,7 +61,7 @@ def test_standard_is_the_ci_default_and_leaves_out_only_what_a_runner_cannot_run
     sets = ci.load_sets(ENVS)
     names, skipped = ci.select("standard", ENVS, sets)
     assert set(names) == {"openbox", "openbox-fedora", "openbox-ubuntu", "mutter-xwayland", "kwin-native", "weston-native", "sway-native"}
-    assert list(skipped) == ["mutter-native"] and "phase 2" in skipped["mutter-native"]
+    assert list(skipped) == ["mutter-native"] and "ui-tests-gnome.yaml" in skipped["mutter-native"]
     assert {ENVS[n].session for n in names} == {"X11", "XWayland", "Wayland native"}
 
 
@@ -92,11 +92,28 @@ def test_an_os_selects_its_environments_and_plus_means_in_both():
     assert ci.select("q+x11", ENVS, {"q": ["openbox", "kwin-native"]})[0] == ["openbox"]
 
 
-def test_ubuntu_wayland_is_the_gnome_stages_which_wait_for_phase_2():
-    with pytest.raises(ci.SelectionError, match=r"nothing to run in CI: gnome-wayland-native \(a GNOME stages"):
+def test_ubuntu_wayland_is_the_gnome_desktops_which_the_gnome_pipeline_runs():
+    with pytest.raises(ci.SelectionError, match=r"nothing to run in this pipeline: gnome-wayland-native \(a GNOME desktop"):
         ci.select("ubuntu+wayland", ENVS, {})
     names, skipped = ci.select("ubuntu", ENVS, {})
     assert names == ["openbox-ubuntu"] and "gnome-wayland-x11" in skipped
+    assert ci.select("ubuntu+wayland", ENVS, {}, gnome=True)[0] == ["gnome-wayland-native", "gnome-wayland-native-noplugins"]   # wayland = native Wayland
+
+
+def test_the_gnome_pipeline_runs_every_gnome_desktop_and_nothing_else_one_job_each():
+    names, skipped = ci.select("all", ENVS, {}, gnome=True)
+    assert names == [n for n, e in ENVS.items() if e.kind == "stages"] and len(names) == 4
+    assert "ui-tests.yaml" in skipped["openbox"]
+    with pytest.raises(ci.SelectionError, match="openbox cannot run in this pipeline: not a GNOME desktop"): ci.select("openbox", ENVS, {}, gnome=True)
+    jobs = ci.plan(names, ENVS, gnome=True)
+    assert [j["envs"] for j in jobs] == names and len({j["key"] for j in jobs}) == 4 and all("-" not in j["key"] for j in jobs)
+    assert {j["image"] for j in jobs} == {"oolite-stages-arch", "oolite-stages-ubuntu-26.04", "oolite-stages-ubuntu-26.04-noplugins"}
+
+
+def test_the_gnome_plan_names_only_the_gnome_desktops_it_left_out(capsys):
+    assert ci.main(["--gnome", "standard"]) == 0
+    err = capsys.readouterr().err
+    assert "job mutternative mutter-native" in err and "left out" not in err   # the rest of standard is the other pipeline's
 
 
 def test_the_printed_json_is_a_matrix_github_accepts(capsys):

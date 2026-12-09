@@ -9,10 +9,13 @@ SELECTION is a comma-separated list of any of:
 joined with + for the environments in all of them: ubuntu+wayland, arch+xwayland, standard+x11.
 Every name is checked against environments.toml before anything runs; an unknown one fails with the valid ones.
 
-Some environments cannot run on a GitHub runner: the live desktop (kind host), a headed compositor (it needs the host's display
-and GPU), and, until #108 phase 2, the GNOME stages. `all`, a session and a set leave them out and say so; naming one fails.
+Some environments cannot run on a GitHub runner: the live desktop (kind host) and a headed compositor (it needs the host's display
+and GPU). The GNOME desktops (kind stages, about 5 GB an image and 6 minutes a run) have a pipeline of their own,
+ui-tests-gnome.yaml (#140): `--gnome` plans those and only those. `all`, a session and a set leave out what the pipeline cannot run
+and say so; naming one fails.
 
-The plan is one job per Docker image, so each job builds (or restores from cache) only its own image. Printed as one JSON line,
+The plan is one job per Docker image, so each job builds (or restores from cache) only its own image; with --gnome, one job per
+desktop, as each takes 20 minutes or more, and each entry has a `key` (the environment's name without '-') to name its results. Printed as one JSON line,
 {"include": [{"image", "envs", "devices"}]}, for a workflow's matrix (`strategy.matrix: fromJSON(...)`); the jobs and the
 environments left out, with the reason, go to stderr. Nothing else may go in that JSON: GitHub reads every other top-level key
 as a matrix variable, which must be a list, and fails the job before it starts ("A mapping was not expected").
@@ -53,11 +56,13 @@ def load_sets(envs, path=None):
     return sets
 
 
-def not_in_ci(env):
-    """Why a GitHub runner cannot run this environment, or "" if it can."""
+def not_in_ci(env, gnome=False):
+    """Why this pipeline cannot run this environment, or "" if it can. gnome: the GNOME pipeline (ui-tests-gnome.yaml), which runs
+    the stages environments only; the main pipeline (ui-tests.yaml) runs the rest."""
     if env.kind == "host": return "the live desktop: run it on your own machine (uitest --host)"
     if env.headed: return "headed: the compositor needs the host's display and GPU"
-    if env.kind == "stages": return "a GNOME stages environment: runs locally until #108 phase 2 (its image is about 5 GB)"
+    if gnome and env.kind != "stages": return "not a GNOME desktop: the UI tests pipeline (ui-tests.yaml) runs it"
+    if not gnome and env.kind == "stages": return "a GNOME desktop: the UI tests (GNOME) pipeline (ui-tests-gnome.yaml) runs it"
     return ""
 
 
@@ -73,8 +78,8 @@ def _term(t, envs, sets):
         t, ", ".join(BUILTIN_SETS), ", ".join(oses), ", ".join(sets) or "none defined", ", ".join(envs)))
 
 
-def select(text, envs, sets):
-    """SELECTION -> ([environment names to run, in environments.toml order], {name: why it was left out})."""
+def select(text, envs, sets, gnome=False):
+    """SELECTION -> ([environment names to run, in environments.toml order], {name: why it was left out}). gnome: as not_in_ci."""
     tokens = [t.strip() for t in (text or "").split(",")]
     if not any(tokens): raise SelectionError("no selection: give all, %s, an OS, a set (%s) or environment names" % (
         ", ".join(SESSION_SETS), ", ".join(sets) or "none defined"))
@@ -84,20 +89,25 @@ def select(text, envs, sets):
         if not all(terms): raise SelectionError("%r: + joins two selections, e.g. ubuntu+wayland" % t)
         group = set(_term(terms[0], envs, sets))
         for x in terms[1:]: group &= set(_term(x, envs, sets))
-        if len(terms) == 1 and t in envs and not_in_ci(envs[t]):
-            raise SelectionError("%s cannot run in CI: %s" % (t, not_in_ci(envs[t])))
+        if len(terms) == 1 and t in envs and not_in_ci(envs[t], gnome):
+            raise SelectionError("%s cannot run in this pipeline: %s" % (t, not_in_ci(envs[t], gnome)))
         if not group: raise SelectionError("%s selects no environment: no environment is in all of %s" % (t, ", ".join(terms)))
         for n in group:
-            why = not_in_ci(envs[n])
+            why = not_in_ci(envs[n], gnome)
             if why: skipped[n] = why
             else: chosen.add(n)
     for n in chosen: skipped.pop(n, None)
-    if not chosen: raise SelectionError("nothing to run in CI: %s" % "; ".join("%s (%s)" % kv for kv in sorted(skipped.items())))
+    if not chosen: raise SelectionError("nothing to run in this pipeline: %s" % "; ".join("%s (%s)" % kv for kv in sorted(skipped.items())))
     return [n for n in envs if n in chosen], {n: skipped[n] for n in envs if n in skipped}
 
 
-def plan(names, envs):
-    """Environment names -> one job per Docker image, in the order the images first appear: [{image, envs, devices}]."""
+def plan(names, envs, gnome=False):
+    """Environment names -> one job per Docker image, in the order the images first appear: [{image, envs, devices}].
+    gnome: one job per desktop, [{key, image, envs, devices}], image = its stages image."""
+    if gnome:
+        from . import stages
+        return [{"key": n.replace("-", ""), "image": stages.image_tag(envs[n].cell[0], envs[n].variant), "envs": n, "devices": list(envs[n].devices)}
+                for n in names]
     jobs = {}
     for n in names:
         e = envs[n]; j = jobs.setdefault(e.image, {"image": e.image, "envs": [], "devices": []})
@@ -109,14 +119,16 @@ def main(argv):
     p = argparse.ArgumentParser(prog="uitest ci-plan", description="The CI jobs for a selection of environments (#108).")
     p.add_argument("selection", help="all, x11, xwayland, wayland, a [sets] name or environment names, comma separated")
     p.add_argument("--registry", default=None, help="environments.toml to read (default: the framework's)")
+    p.add_argument("--gnome", action="store_true", help="plan the GNOME pipeline (ui-tests-gnome.yaml): the GNOME desktops only, one job each")
     a = p.parse_args(argv)
     envs, _ = registry.load(a.registry)
     try:
-        names, skipped = select(a.selection, envs, load_sets(envs, a.registry))
+        names, skipped = select(a.selection, envs, load_sets(envs, a.registry), a.gnome)
     except (SelectionError, registry.RegistryError) as e:
         print("uitest ci-plan: %s" % e, file=sys.stderr); return 2
-    jobs = plan(names, envs)
-    for j in jobs: print("job %-8s %s%s" % (j["image"], j["envs"], " (devices: %s)" % ", ".join(j["devices"]) if j["devices"] else ""), file=sys.stderr)
-    for n, why in skipped.items(): print("left out %s: %s" % (n, why), file=sys.stderr)
+    jobs = plan(names, envs, a.gnome)
+    for j in jobs: print("job %-8s %s%s" % (j.get("key", j["image"]), j["envs"], " (devices: %s)" % ", ".join(j["devices"]) if j["devices"] else ""), file=sys.stderr)
+    for n, why in skipped.items():   # the GNOME plan names only GNOME desktops: every other one is the main pipeline's
+        if not a.gnome or envs[n].kind == "stages": print("left out %s: %s" % (n, why), file=sys.stderr)
     print(json.dumps({"include": jobs}))
     return 0

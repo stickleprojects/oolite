@@ -334,6 +334,6 @@ keys = "shell"
 #   kwin-native               native Wayland, the compositor draws the title bar; needs a render device
 #   weston-native             native Wayland, the game draws its own title bar (libdecor): the splash and F12 bugs (#45, #98)
 #   sway-native               a tiling compositor: its own window placement and full screen
-#   mutter-native             native GNOME Wayland, where the libdecor bugs began; CI leaves it out until #108 phase 2
+#   mutter-native             native GNOME Wayland, where the libdecor bugs began; the GNOME pipeline (ui-tests-gnome.yaml) runs it
 # `all` runs every other desktop too. Add one here when it starts finding problems the others miss.
 standard = ["openbox", "openbox-fedora", "openbox-ubuntu", "mutter-xwayland", "kwin-native", "weston-native", "sway-native", "mutter-native"]

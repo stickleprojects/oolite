@@ -228,6 +228,9 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
 - **A report shows what was asked for.** Every desktop the run did not select showed as a row of NOT TESTED ("kwin ? (XWayland)"),
   which read as a gap. Such desktops are now named once, "Not in this run (not asked for)"; NOT TESTED is kept for a desktop that was
   asked for and never ran. The FINAL line counts each desktop once, by its overall result, so its numbers match the headline (#138).
+- **Give the slow, heavy desktops their own pipeline.** The GNOME images are about 5 GB each and GNOME takes about 6 minutes a run,
+  so running them in the main pipeline would double its time and overfill GitHub's 10 GB cache. `ui-tests-gnome.yaml` runs them one job
+  per desktop, and `uitest ci-plan --gnome` plans it from the same `environments.toml` (#140).
 - **Software rendering hides timing**: every headless environment uses llvmpipe; frame times are not what users see (#48).
 
 ## Still open
