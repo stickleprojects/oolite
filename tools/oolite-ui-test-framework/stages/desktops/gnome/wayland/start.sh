@@ -31,6 +31,12 @@ gnome-shell --headless --wayland --virtual-monitor "$screen" --unsafe-mode --way
 state_set DESKTOP_PIDS "$! $bus_pid"
 state_set WAYLAND_DISPLAY uitest-wl
 wait_for 90 shell_js 'String("up")' || die "GNOME Shell did not come up in 90 s (log $UITEST_LOGS/gnome-shell.log: $(tail -5 "$UITEST_LOGS/gnome-shell.log" | tr '\n' ' ')): run \`stage.sh tidyup --all\`, then \`stage.sh start\` again"
+# Wait for GNOME's startup animation to finish before touching the overview. During it GNOME keeps a transparent full-screen
+# cover over everything to block input, and takes it away only when the animation completes. Hiding the overview straight after
+# the shell answered cut the animation short on GNOME 51: the cover stayed up for good, and every click landed on it instead of
+# the game (#128).
+wait_for 60 shell_js 'if (Main.layoutManager._startingUp) throw new Error("starting"); String("up")' ||
+    die "GNOME Shell did not finish its startup animation in 60 s: its input cover would block every click (log $UITEST_LOGS/gnome-shell.log: $(tail -5 "$UITEST_LOGS/gnome-shell.log" | tr '\n' ' '))"
 # a new session opens the overview (and may show a welcome banner) over the windows
 shell_js 'Main.overview.hide(); Main.messageTray._bannerBin.hide(); String("ok")' >/dev/null
 # No hot corner: the injected pointer (uitest-shellinput) crossed the top-left corner on GNOME 51, which opened the overview, took
