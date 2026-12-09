@@ -225,6 +225,9 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
 - **Test the desktops that differ, not every desktop, by default.** For an SDL game the X11 window managers behave alike (every one passed
   every run), while Wayland compositors differ in who draws the title bar, which is where the libdecor bugs were. The CI default, `standard`,
   keeps one X11 desktop, the players' distributions (packaging), GNOME XWayland and every native Wayland compositor; `all` keeps the rest (#108).
+- **A report shows what was asked for.** Every desktop the run did not select showed as a row of NOT TESTED ("kwin ? (XWayland)"),
+  which read as a gap. Such desktops are now named once, "Not in this run (not asked for)"; NOT TESTED is kept for a desktop that was
+  asked for and never ran. The FINAL line counts each desktop once, by its overall result, so its numbers match the headline (#138).
 - **Software rendering hides timing**: every headless environment uses llvmpipe; frame times are not what users see (#48).
 
 ## Still open

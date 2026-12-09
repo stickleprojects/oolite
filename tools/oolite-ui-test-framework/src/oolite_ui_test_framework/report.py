@@ -501,8 +501,9 @@ def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="",
     cells, order = load(raw, int(float(tol)) if str(tol).replace(".", "").isdigit() else geometry.DEFAULT_TOL)
     ran = uniq(k[0] for k in order); scs = uniq(k[1] for k in order); builds = uniq(k[2] for k in order)
     builds = uniq(builds + [s_[2] for s_ in SKIPS if s_[2] not in builds] + [t[1] for t in TESTS])
-    extra = [s_[0] for s_ in SKIPS if s_[0] not in ran]
-    extra += [n for n, v in REG.items() if v["where"] != "host" and n not in ran and n not in extra]
+    extra = [s_[0] for s_ in SKIPS if s_[0] not in ran]   # asked for but never ran: NOT TESTED rows, and the run fails (#105)
+    # not asked for: one line names them, never NOT TESTED rows or counts, which read as gaps (#138)
+    not_requested = [n for n, v in REG.items() if v["where"] != "host" and n not in ran and n not in extra]
     wms = sort_wms(uniq(ran + extra))
     cand = [c for c in cand.split(",") if c] or [b for b in builds if b not in (control, equiv_label)]
     mr = lambda wm: (host_minruns or minruns) if wm.startswith("host-") or REG.get(wm, {}).get("where") == "host" else minruns
@@ -570,6 +571,7 @@ def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="",
     ctl_measured = sum(clean_runs(v)[1] for kk, v in cells.items() if kk[2] == control)
     HL.append("- %s%s fails on: %s" % (control, "" if single else " (control)", "; ".join(bro) or ("nothing" if ctl_measured else "nothing measured")))
     if LAST["not_tested"]: HL.append("- NOT TESTED (never ran, so neither passed nor failed): " + "; ".join(LAST["not_tested"]))
+    if not_requested: HL.append("- Not in this run (not asked for): " + ", ".join(not_requested))
     test_failures = {}
     for b in builds:
         test_failures[b] = sum(fails(rs)[c][0] for (wm, sc, build), rs in cells.items() if build == b for c in CRIT)
@@ -635,7 +637,9 @@ def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="",
         nt = len(LAST["not_tested"])
         print("Result: %d passed" % (n - bad_runs) + (", %d failed" % bad_runs if bad_runs else "")   # pytest style: counts, no "X of Y"
               + (", %d environment(s) not tested" % nt if nt else ""))
-    else: print("FINAL: %s, %d SUSPECT, %d NEEDS MORE RUNS" % (regressions_line(len(bad), "candidate cell(s)"), LAST["suspect"], LAST["more_runs"]))
+    else:   # each candidate cell counted once, by its overall outcome, as the headline counts them (#138)
+        by_cell = lambda word: sum(1 for k in tested if k[2] in cand and outs[k]["cell"][0] == word)
+        print("FINAL: %s, %d SUSPECT, %d NEEDS MORE RUNS" % (regressions_line(len(bad), "candidate cell(s)"), by_cell("SUSPECT"), by_cell("NEEDS MORE RUNS")))
     print(scope_line)
     return 1 if bad else 0
 
