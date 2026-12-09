@@ -158,6 +158,8 @@ A skipped test always says which of three kinds of skip it is. None of them is a
 
 **Exit codes (stable):**
 - `0` PASS: one build: every test passed; comparison: nothing REGRESSED (SUSPECT, STILL BROKEN and NEEDS MORE RUNS show in the report but do not fail).
+  A comparison with a SUSPECT cell (the candidate failed where the control passed, in too few runs to be sure) ends **NOT PROVEN**
+  instead of PASS, still with exit 0: rerun it with more runs, or use `--strict`.
 - `1` FAIL: one build: a test failed; comparison: something REGRESSED, or with `--strict` is SUSPECT or STILL BROKEN.
 - `2` could not run: bad arguments or AppImage path, Docker unusable while Docker environments were requested (the report is still
   written, with "not available" rows), or nothing was measured.
@@ -165,7 +167,13 @@ A skipped test always says which of three kinds of skip it is. None of them is a
 ## The desktop matrix
 
 Every report has a **desktop matrix**: one table that answers "does each check work on each desktop?". It is built from the run's
-TEST lines, so it is the same for one environment or for all of them.
+TEST lines, so it is the same for one environment or for all of them. In a comparison each build gets its own matrix, headed with
+its label and role (control, or candidate 1 of 2), and shows only the desktops that build ran.
+
+**Every column gets a verdict in a comparison.** The columns the RESULT lines measure (title bar, focus, centring, renders, F12) are
+judged from them; every other column (keys, click, saved size, F12 big, launch, preconditions) is judged from its TEST lines, run by
+run, the same way. A run's TEST lines also count towards "Runs with every measured criterion passing", so a run of TEST-only checks
+(`--tests title_menu_item_can_be_clicked`) is measured, and a failed test fails its run (#124).
 
 **Rows: one per desktop.** A desktop is an OS, a window manager and a session: `Arch | KWin 6.8.4 | Wayland`. The OS is the
 distribution the test image is built from (`os` in `environments.toml`). The session is how the game talks to the display:

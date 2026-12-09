@@ -316,3 +316,16 @@ def test_an_appimage_folder_other_users_cannot_read_is_refused_before_docker_sta
         hostrun.parse_build("b:%s" % app)
     err = capsys.readouterr()
     assert "root/" in err.out + err.err and "folder of its own" in err.out + err.err
+
+
+def test_compare_with_a_suspect_cell_ends_not_proven_not_pass(capsys):
+    assert hostrun.finish(hostrun.EXIT_PASS, "r.md", False, hostrun.unproven({"suspect": 1, "more_runs": 2})) == hostrun.EXIT_PASS
+    last = capsys.readouterr().out
+    assert last.startswith("NOT PROVEN (1 SUSPECT") and "PASS (" not in last
+    hostrun.finish(hostrun.EXIT_PASS, "r.md", True, hostrun.unproven({"suspect": 1}))
+    assert capsys.readouterr().out == "NOT PROVEN\n"
+
+
+def test_cells_that_only_need_more_runs_still_end_pass(capsys):
+    hostrun.finish(hostrun.EXIT_PASS, "r.md", False, hostrun.unproven({"suspect": 0, "more_runs": 5}))
+    assert capsys.readouterr().out.startswith("PASS (only what")

@@ -4,6 +4,7 @@ shown as NA in the tables. They are never failures. SKIP lines in the raw file (
 import sys, argparse, json, os, re
 
 from . import geometry, matrix, registry
+from .markers import Column
 from math import comb
 
 ALPHA = 0.05
@@ -38,8 +39,9 @@ def fails(rs):
     return out
 
 def run_passes(r):
-    """True if every measured criterion passed in this run, False if any failed, None if nothing was measured."""
-    st = [status(r, c) for c in CRIT]
+    """True if every measured criterion and every test that ran passed in this run, False if any failed, None if nothing was measured.
+    The run's TEST lines count as well as its RESULT criteria, so a run of TEST-only checks (e.g. --tests click) is measured (#124)."""
+    st = [status(r, c) for c in CRIT] + [1 if o == "passed" else 0 for _, o, _ in r.get("_tests", ()) if o in ("passed", "failed")]
     if 0 in st: return False
     return True if 1 in st else None
 
@@ -91,6 +93,7 @@ def load(raw, tol=geometry.DEFAULT_TOL):
     global SKIPS
     SKIPS = []; VERS.clear(); HOSTENV.clear(); TESTS.clear(); TAGS.clear()
     META["purpose"] = None; META["builds"] = []; WARNINGS.clear()
+    runs_t = {}   # (wm, screen, build, run) -> [(test, outcome, reason)] from the TEST lines
     for line in open(raw):
         if line.startswith("WARN "):
             d = dict(kv.split("=", 1) for kv in line.split(" text=")[0].split()[1:] if "=" in kv)
@@ -116,6 +119,8 @@ def load(raw, tol=geometry.DEFAULT_TOL):
             head, _, why = line.partition(" reason=")
             d = dict(kv.split("=", 1) for kv in head.split()[1:] if "=" in kv)
             TESTS.append((d.get("wm", "-"), d.get("build", "-"), d.get("test", "-"), d.get("outcome", "-"), why.strip()))
+            runs_t.setdefault((d.get("wm", "-"), d.get("screen", "-"), d.get("build", "-"), d.get("run", "?")), []).append(
+                (d.get("test", "-"), d.get("outcome", "-"), why.strip()))
             if "column" in d: TAGS[d.get("test", "-")] = (d["column"], d.get("window", ""))
             continue
         if line.startswith("SKIP"):
@@ -132,7 +137,25 @@ def load(raw, tol=geometry.DEFAULT_TOL):
             k = (d["wm"], d["screen"], d["build"])
             if k not in cells: order.append(k)
             cells.setdefault(k, []).append(d)
+    attach_tests(cells, order, runs_t)
     return cells, order
+
+
+def attach_tests(cells, order, runs_t):
+    """Give each RESULT run its TEST lines (r["_tests"]), and make a run for TEST lines that have no RESULT line, so the checks that
+    exist only as TEST lines (keys, click, saved size, ...) are judged too (#124). A TEST line with no screen= (an old raw file)
+    goes with the run of the same environment, build and run number."""
+    left = dict(runs_t)
+    for (wm, sc, b), rs in cells.items():
+        for r in rs:
+            r["_tests"] = left.pop((wm, sc, b, r.get("run", "?")), None) or left.pop((wm, "-", b, r.get("run", "?")), None) or []
+    for (wm, sc, b, run), ts in left.items():
+        if all(o == "skipped" for _, o, _ in ts): continue
+        k = (wm, sc, b)
+        if k not in cells: order.append(k)
+        cells.setdefault(k, []).append({"wm": wm, "screen": sc, "build": b, "run": run, "_tests": ts})
+    for rs in cells.values():
+        rs.sort(key=lambda r: int(r["run"]) if str(r.get("run", "")).isdigit() else 0)
 
 def uniq(seq):
     return list(dict.fromkeys(seq))
@@ -271,8 +294,28 @@ def combine(items):
     return top, det
 
 
+# the matrix columns the RESULT criteria judge; every other column is judged from its TEST lines (#124)
+RESULT_COLUMNS = {Column.TITLE_BAR: ("frame",), Column.FOCUS: ("focus",), Column.SPLASH_CENTRED: ("splash_centred",),
+                  Column.SPLASH_NO_TITLE_BAR: ("splash_bare",), Column.GAME_CENTRED: ("centred",), Column.RENDERS: ("renders",),
+                  Column.F12: TOGGLE_CRITS}
+
+
+def column_items(ctl, bld, fa, fb, minruns):
+    """[(column name, outcome, detail)] for each matrix column with TEST lines that no RESULT criterion judged on both sides: keys,
+    click, saved size, F12 big, launch, preconditions, ... A run passes a column only if every test of it that ran passed."""
+    side = lambda rs: [t for r in rs for t in r.get("_tests", ())]
+    tc, tb = side(ctl), side(bld)
+    out = []
+    for col, names in matrix.column_tests([t for t, _, _ in tc + tb], TAGS).items():
+        if any(fa.get(c, (0, 0))[1] and fb.get(c, (0, 0))[1] for c in RESULT_COLUMNS.get(col, ())): continue
+        a, b = matrix.cell_for(tc, names), matrix.cell_for(tb, names)
+        if not (a.runs and b.runs): continue
+        out.append((col.full_name,) + crit_outcome(a.runs - a.passed, a.runs, b.runs - b.passed, b.runs, minruns))
+    return out
+
+
 def cell_outcomes(ctl, bld, minruns, has_probe=True):
-    """-> {'frame':(outcome, detail), 'focus':.., 'centred':.., 'toggle':.., 'cell': (outcome, detail)}"""
+    """-> {'frame':(outcome, detail), 'focus':.., 'centred':.., 'toggle':.., '<column>': .. for the TEST-only columns, 'cell': (outcome, detail)}"""
     fa, fb = fails(ctl), fails(bld); res = {}; allitems = []
     def go(crits):
         out = []
@@ -287,6 +330,8 @@ def cell_outcomes(ctl, bld, minruns, has_probe=True):
         t = go(tog); res["toggle"] = combine(t); allitems += t
     else:
         res["toggle"] = ("NOT TESTED", "toggle not run in this data (no --toggle)" if has_probe else "no probe sees the window's full-screen state in this environment")
+    for item in column_items(ctl, bld, fa, fb, minruns):
+        res[item[0]] = item[1:]; allitems.append(item)
     res["cell"] = combine(allitems)
     return res
 
@@ -398,19 +443,30 @@ def describe(wm):
     return REG.get(wm, {}).get("os") or "?", matrix.wm_name(fam, ver, FAMILY_NAMES), matrix.session_name(ses)
 
 
-def desktop_matrix(tests, builds, envs, never_ran, known=None, all_columns=None):
+def build_title(b, control, builds):
+    """The heading over one build's matrix when a report has several: 'Build `x` (control)', 'Build `y` (candidate 2 of 2)'."""
+    if len(builds) < 2: return ""
+    cands = [x for x in builds if x != control]
+    role = "control" if b == control else "candidate %d of %d" % (cands.index(b) + 1, len(cands)) if len(cands) > 1 else "candidate"
+    return "Build `%s` (%s)" % (b, role)
+
+
+def desktop_matrix(tests, builds, envs, never_ran, known=None, all_columns=None, control=None, ran_by=None):
     """'Desktop matrix': per build, one row per desktop and one column per matrix column with results (every column with --all-columns),
-    with the known issues as notes. Returns (markdown lines, plain-text grid for the terminal)."""
+    with the known issues as notes. ran_by: build -> the environments it ran or tried (with several builds, each matrix shows only
+    those, so a candidate that ran one desktop is not a table of 'not run', #124). Returns (markdown lines, plain-text grid for the terminal)."""
     known = matrix.load_known() if known is None else known
     all_columns = OPTIONS["all_columns"] if all_columns is None else all_columns
     L = ["## Desktop matrix", ""]; T = []
     for b in builds:
-        rows = matrix.build_rows(tests, b, envs, describe, never_ran, TAGS, all_columns)
+        mine = [e for e in envs if e in ran_by[b]] if ran_by and len(builds) > 1 else envs
+        rows = matrix.build_rows(tests, b, mine, describe, never_ran, TAGS, all_columns)
         if not rows: continue
         notes = matrix.number_notes(rows, known)
-        if len(builds) > 1: L += ["**%s**" % b, ""]
+        title = build_title(b, control, builds)
+        if title: L += ["**%s**" % title, ""]
         L += matrix.markdown(rows, notes)
-        T.append(("%s\n" % b if len(builds) > 1 else "") + matrix.text(rows, notes))
+        T.append(("%s\n" % title if title else "") + matrix.text(rows, notes))
     return L, "\n\n".join(T)
 
 
@@ -466,8 +522,8 @@ def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="",
                     nt = ("NOT TESTED", why); outs[(wm, sc, b)] = {k: nt for k in MAIN_CRITS + ("toggle", "cell")}
     bad = [k for k in tested if k[2] in cand and outs[k]["cell"][0] == "REGRESSED"]
     tc = [k for k in tested if k[2] in cand]
-    anyc = lambda word: sum(1 for k in tc if any(outs[k][c][0] == word for c in MAIN_CRITS + ("toggle",)))
-    LAST.clear(); LAST.update(tested=len(tc), regressed=len(bad), suspect=anyc("SUSPECT"), still_broken=anyc("STILL BROKEN"),
+    anyc = lambda word: sum(1 for k in tc if any(o[0] == word for c, o in outs[k].items() if c != "cell"))
+    LAST.clear(); LAST.update(tested=len(tc), regressed=len(bad), suspect=anyc("SUSPECT"), still_broken=anyc("STILL BROKEN"), more_runs=anyc("NEEDS MORE RUNS"),
                               measured=sum(1 for k in tc if outs[k]["cell"][0] not in ("NOT MEASURABLE", "NOT TESTED")))
     # environments that never ran (a HARD line: setup error, timeout, unusable pytest run). They count as neither a pass nor a fail in the
     # numbers above, so they are named in the summary and fail the run (#105): an environment that was not tested must never read as PASS.
@@ -520,7 +576,8 @@ def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="",
     L += SL
     never = {w_: why[len("hard failure: "):] for w_, sc_, b_, why in SKIPS if why.startswith("hard failure: ")}
     mx_envs = [w for w in uniq([t[0] for t in TESTS] + list(never)) if where(w) == "docker" or any(t[0] == w for t in TESTS)]
-    ML, grid = desktop_matrix(TESTS, builds, mx_envs, never)
+    ran_by = {b: {t[0] for t in TESTS if t[1] == b} | {w_ for w_, sc_, b_, why in SKIPS if b_ == b and why.startswith("hard failure: ")} for b in builds}
+    ML, grid = desktop_matrix(TESTS, builds, mx_envs, never, control=control, ran_by=ran_by)
     if grid: L += ML
     L += decoration_table(cells, builds)
     if WARNINGS:
@@ -572,7 +629,7 @@ def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="",
         nt = len(LAST["not_tested"])
         print("Result: %d passed" % (n - bad_runs) + (", %d failed" % bad_runs if bad_runs else "")   # pytest style: counts, no "X of Y"
               + (", %d environment(s) not tested" % nt if nt else ""))
-    else: print("FINAL: %d candidate cell(s) REGRESSED" % len(bad))
+    else: print("FINAL: %d candidate cell(s) REGRESSED, %d SUSPECT, %d NEEDS MORE RUNS" % (len(bad), LAST["suspect"], LAST["more_runs"]))
     print(scope_line)
     return 1 if bad else 0
 

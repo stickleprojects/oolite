@@ -144,6 +144,13 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
   or `report.py` names a family, if `Dockerfile.wayland` names an injector, or if a plugin's injector has no folder. Proof that
   nothing moved: run 4's report re-rendered the same apart from its title (the file name), and all 23 environments keep their version command.
   Found on the way: the report's "cross-checked with KWin D-Bus" line read a raw field (`xcheck`) nothing has written since #3; removed.
+- **`uitest compare` judged only the RESULT-line criteria**, so a check that exists only as TEST lines could go from 3/3 to 0/3 with
+  no verdict and the comparison still ended PASS: click on mutter-native, 3/3 in run 4 and 0/3 in both libdecor-rs 0.1.3 candidates,
+  gave "0 REGRESSED". A run of only TEST-only checks (`--tests title_menu_item_can_be_clicked`) also said "nothing was measured", exit
+  2, though every run passed. Now every matrix column without a RESULT criterion is judged from its TEST lines (SUSPECT on 3 runs,
+  REGRESSED with enough), a run's TEST lines count in its pass or fail, a SUSPECT cell ends the comparison NOT PROVEN instead of
+  PASS, and each build's matrix is labelled control or candidate and shows only what that build ran. The same reproduction now
+  reports click on mutter-native as SUSPECT for both candidates (#124).
 
 ## Coverage write-ups
 

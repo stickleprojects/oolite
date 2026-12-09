@@ -233,3 +233,78 @@ def test_the_report_says_which_decoration_plugin_was_loaded_and_if_host_gtk_came
     row = [l for l in md.split("## Window decorations loaded")[1].splitlines() if l.startswith("| gnome")][0]
     assert "gtk:host (2), none (1)" in row and "yes, in 2 of 3 runs" in row
     assert "| openbox" not in md.split("## Window decorations loaded")[1].split("\n## ")[0]   # no fields recorded: no row
+
+
+# ---- checks that exist only as TEST lines (#124) ----
+
+def tline(wm, build, run, test, outcome, column, screen="1920x1080"):
+    return ("TEST wm=%s build=%s screen=%s run=%d test=%s column=%s window=main outcome=%s start=2026-12-09T00:00:00Z secs=1.0 reason="
+            % (wm, build, screen, run, test, column, outcome))
+
+
+def click_raw(tmp_path, cand_outcome, runs=3, result_lines=True, screen="1920x1080"):
+    """A control whose click passes every run and a candidate whose click is `cand_outcome`, on marco; RESULT criteria all pass."""
+    rows = []
+    for b in ("base", "cand"):
+        for i in range(1, runs + 1):
+            if result_lines: rows.append("RESULT wm=marco build=%s screen=1920x1080 run=%d frame=1 focus=1 dx=0 dy=0 centred=1 exited=0 tol=40" % (b, i))
+            rows.append(tline("marco", b, i, "test_title_menu_item_can_be_clicked", "passed" if b == "base" else cand_outcome, "click", screen))
+    raw = tmp_path / "click.raw"; raw.write_text("\n".join(rows) + "\n")
+    return str(raw)
+
+
+def compare_raw(tmp_path, raw, minruns=10):
+    out = str(tmp_path / "c.md")
+    rc = report.main([raw, out, "--control", "base", "--candidates", "cand", "--minruns", str(minruns), "--registry", registry.DEFAULT_PATH])
+    return rc, open(out).read()
+
+
+def test_a_test_only_check_that_regresses_is_suspect_not_a_clean_pass(tmp_path, capsys):
+    rc, md = compare_raw(tmp_path, click_raw(tmp_path, "failed"))
+    head = md.split("## Environment")[0]
+    assert "SUSPECT: marco" in head and "game window click failed in 3 of 3 runs, control in none of 3" in head
+    assert "**cand**: **PASS**" not in head and report.LAST["suspect"] == 1
+    assert "FINAL: 0 candidate cell(s) REGRESSED, 1 SUSPECT" in capsys.readouterr().out
+
+
+def test_a_test_only_check_that_regresses_with_enough_runs_is_regressed(tmp_path):
+    rc, md = compare_raw(tmp_path, click_raw(tmp_path, "failed", runs=10))
+    assert rc == 1 and "REGRESSED: marco" in md.split("## Environment")[0]
+
+
+def test_a_test_only_check_that_passes_on_both_sides_is_no_regression(tmp_path):
+    rc, md = compare_raw(tmp_path, click_raw(tmp_path, "passed", runs=10))
+    assert rc == 0 and report.LAST["suspect"] == 0 and "REGRESSED: marco" not in md
+
+
+def test_a_run_of_only_test_lines_is_measured(tmp_path, capsys):
+    raw = click_raw(tmp_path, "passed", result_lines=False)
+    out = str(tmp_path / "s.md")
+    report.main([raw, out, "--control", "base", "--candidates", "cand", "--minruns", "3", "--registry", registry.DEFAULT_PATH])
+    assert report.LAST["measured"] == 1 and "Runs with every measured criterion passing: base 3/3 (PASS), cand 3/3 (PASS)" in open(out).read()
+
+
+def test_a_failed_test_line_fails_its_run_even_when_the_result_criteria_pass(tmp_path):
+    rc, md = compare_raw(tmp_path, click_raw(tmp_path, "failed"))
+    assert "Runs with every measured criterion passing: base 3/3 (PASS), cand 0/3 (FAIL)" in md
+
+
+def test_a_test_line_with_no_screen_goes_with_its_run(tmp_path):
+    rc, md = compare_raw(tmp_path, click_raw(tmp_path, "failed", screen="-"))
+    assert "SUSPECT: marco" in md.split("## Environment")[0]
+    assert sum(1 for rs in report.load(click_raw(tmp_path, "failed", screen="-"))[0].values() for _ in rs) == 6   # no extra runs
+
+
+def test_each_candidate_matrix_is_labelled_and_shows_only_what_it_ran(tmp_path):
+    rows = [tline(wm, b, 1, "test_title_menu_item_can_be_clicked", "passed", "click") for wm, b in
+            (("marco", "base"), ("openbox", "base"), ("marco", "c1"), ("openbox", "c2"))]
+    raw = tmp_path / "two.raw"; raw.write_text("\n".join(rows) + "\n")
+    out = str(tmp_path / "t.md")
+    report.main([str(raw), out, "--control", "base", "--candidates", "c1,c2", "--minruns", "1", "--registry", registry.DEFAULT_PATH])
+    mx = open(out).read().split("## Desktop matrix")[1].split("\n## ")[0]
+    parts = re.split(r"\*\*Build `(\S+)` \((.*?)\)\*\*", mx)
+    titles = list(zip(parts[1::3], parts[2::3]))
+    assert titles == [("base", "control"), ("c1", "candidate 1 of 2"), ("c2", "candidate 2 of 2")]
+    c1, c2 = parts[6], parts[9]
+    row = lambda part: [l for l in part.splitlines() if l.startswith("| Arch")]
+    assert row(c1) == ["| Arch | Marco | X11 | 1/1 ✅ |"] and row(c2) == ["| Arch | Openbox | X11 | 1/1 ✅ |"]   # no rows of "not run"
