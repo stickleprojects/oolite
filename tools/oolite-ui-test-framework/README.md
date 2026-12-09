@@ -142,14 +142,16 @@ workflow**, or `gh workflow run`. It runs on the branch you start it on (`--ref`
 
 | Input | What it takes | Default |
 |---|---|---|
-| `builds` | builds to test, space separated, `LABEL=SOURCE`. SOURCE: `run:latest` (the newest AppImage built on the branch), `run:ID` (a build-all run), `release:latest` (the newest OoliteProject/oolite release, pre-releases included), `release:TAG`, `url:https://...`. The label names the build in the report | `ci=run:latest` |
-| `desktops` | `all`, a session (`x11`, `xwayland`, `wayland` = native Wayland), an OS (`arch`, `debian`, `fedora`, `ubuntu`), a `[sets]` name from `environments.toml`, or environment names; comma separated, `+` for the desktops in both (`ubuntu+wayland`) | `all` |
+| `builds` | builds to test, space separated, `LABEL=SOURCE`. SOURCE: `run:latest` (the newest AppImage built on the branch), `run:ID` (a build-all run), `release:latest` (the newest OoliteProject/oolite release, pre-releases included), `release:TAG`, `url:https://...`. The label names the build in the report; the plan lists which run, commit or release each source picked | `latest-ci=run:latest`: the newest AppImage CI built on the branch the run starts from |
+| `desktops` | `all`, a session (`x11`, `xwayland`, `wayland` = native Wayland), an OS (`arch`, `debian`, `fedora`, `ubuntu`), a `[sets]` name from `environments.toml`, or environment names; comma separated, `+` for the desktops in both (`ubuntu+wayland`) | `standard`: 7 desktops that cover where the window bugs have been (see `[sets]` in `environments.toml`; `all` adds the rest) |
 | `runs` | runs per desktop: 3 for a verdict, 1 for a quick look | `3` |
 | `control` | with several builds, the label the others are compared against | the first build |
 | `tests` | only these tests (`has_frame,f12_toggle`) | every test |
 | `screen` | screen size | `1920x1080` |
 
 ```
+# the defaults: the branch's newest CI build on the standard desktops
+gh workflow run ui-tests.yaml --ref my-branch
 # the branch's own build, every desktop
 gh workflow run ui-tests.yaml --ref my-branch -f builds="mine=run:latest" -f desktops=all
 # the latest release, native Wayland only

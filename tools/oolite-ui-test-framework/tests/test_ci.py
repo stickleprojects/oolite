@@ -9,9 +9,9 @@ ENVS, _ = registry.load()
 
 
 def toml(tmp_path, sets):
-    """environments.toml with these [sets] lines added."""
+    """environments.toml with its own [sets] (the last section) replaced by these lines."""
     p = tmp_path / "environments.toml"
-    p.write_text(open(registry.DEFAULT_PATH).read() + "\n[sets]\n" + sets)
+    p.write_text(open(registry.DEFAULT_PATH).read().split("\n[sets]\n")[0] + "\n[sets]\n" + sets)
     return str(p)
 
 
@@ -55,6 +55,14 @@ def test_sets_come_from_environments_toml_and_are_checked(tmp_path):
                       ('q = ["marco", "nosuch"]\n', "sets.q: no environment called nosuch"),
                       ('q = []\n', "sets.q: must be a list of environment names")]:
         with pytest.raises(registry.RegistryError, match=msg): ci.load_sets(ENVS, toml(tmp_path, line))
+
+
+def test_standard_is_the_ci_default_and_leaves_out_only_what_a_runner_cannot_run():
+    sets = ci.load_sets(ENVS)
+    names, skipped = ci.select("standard", ENVS, sets)
+    assert set(names) == {"openbox", "openbox-fedora", "openbox-ubuntu", "mutter-xwayland", "kwin-native", "weston-native", "sway-native"}
+    assert list(skipped) == ["mutter-native"] and "phase 2" in skipped["mutter-native"]
+    assert {ENVS[n].session for n in names} == {"X11", "XWayland", "Wayland native"}
 
 
 def test_the_plan_is_one_job_per_image_with_the_devices_its_environments_need():

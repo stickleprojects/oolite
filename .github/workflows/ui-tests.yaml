@@ -25,14 +25,17 @@ on:
     inputs:
       builds:
         description: >-
-          Builds to test, space separated, each LABEL=SOURCE. SOURCE: run:latest (newest AppImage built on this branch), run:ID,
-          release:latest, release:TAG (OoliteProject/oolite), url:https://... LABEL names the build in the report, e.g. rel266
+          Builds to test. Default: latest-ci, the newest AppImage CI built on the branch chosen in "Use workflow from" (the plan
+          names its run and commit). Space separated, each LABEL=SOURCE. SOURCE: run:latest, run:ID, release:latest, release:TAG
+          (OoliteProject/oolite), url:https://... LABEL names the build in the report, e.g. rel266
         required: true
-        default: 'ci=run:latest'
+        default: 'latest-ci=run:latest'
       desktops:
-        description: 'Desktops: all, x11, xwayland, wayland, an OS (arch, debian, fedora, ubuntu), a set or names; comma separated, + for both (arch+wayland)'
+        description: >-
+          Desktops. Default: standard, 7 desktops that cover where the window bugs have been ([sets] in environments.toml).
+          Or: all, x11, xwayland, wayland, an OS (arch, debian, fedora, ubuntu), a set or names; comma separated, + for both (arch+wayland)
         required: true
-        default: 'all'
+        default: 'standard'
       runs:
         description: 'Runs per desktop (3 for a verdict, 1 for a quick look)'
         required: true
@@ -99,9 +102,11 @@ jobs:
         id: plan
         working-directory: tools/oolite-ui-test-framework
         run: |
+          set -o pipefail
           [[ $RUNS =~ ^[1-9][0-9]*$ ]] || { echo "runs must be a whole number, 1 or more, not '$RUNS'" >&2; exit 1; }
           # shellcheck disable=SC2086  # BUILDS is a list of words on purpose
-          ./uitest.py fetch $BUILDS --check
+          ./uitest.py fetch $BUILDS --check | tee builds.txt
+          { echo "### Builds tested"; echo; sed 's/^/- /' builds.txt; echo; } >> "$GITHUB_STEP_SUMMARY"
           echo "matrix=$(./uitest.py ci-plan "$DESKTOPS")" >> "$GITHUB_OUTPUT"
           labels=$(for b in $BUILDS; do echo "${b%%=*}"; done | paste -sd ' ')
           control=${CONTROL:-${labels%% *}}
