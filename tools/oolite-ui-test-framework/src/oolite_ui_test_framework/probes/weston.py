@@ -150,5 +150,7 @@ PLUGIN = Plugin(
     name="weston", make_probe=lambda env, backend, **kw: WestonProbe(env), sees_window_state=True,
     # with a VNC seat: the window from its scene graph, screenshots through the VNC injector (#53)
     make_backend=WestonBackend, backend_applies=lambda env, render_ok: native_wayland(env) and env.keys == "vnc",
+    # the only grab is the VNC seat, and a second VNC client that leaves makes weston quit (#53)
+    outside_shots="weston's only screen grab is the session's own VNC client, and a second VNC client would stop weston when it leaves (#53)",
     after_start=keyboard_log, hook="weston-keyboard-log", hook_applies=lambda env: env.kind == "wayland" and env.keys == "vnc",
     injectors={"vnc": "uitest-vncinput"})

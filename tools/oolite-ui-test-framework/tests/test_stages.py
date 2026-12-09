@@ -471,11 +471,14 @@ def parse(*extra, cell=("ubuntu-26.04", "gnome", "wayland"), build="x:" + __file
     return stages.parser().parse_args(["run", *cell, "--build", build, *extra])
 
 
-def test_docker_cmd_mounts_only_stages_app_and_out():
+def test_docker_cmd_mounts_only_stages_the_framework_code_app_and_out():
     a = parse()
     cmd = stages.docker_cmd(a, "/b/oolite.AppImage", "/r/out", False)
     mounts = [cmd[i + 1] for i, c in enumerate(cmd) if c == "-v"]
-    assert mounts == [STAGES + ":/stages:ro", "/b/oolite.AppImage:/app/oolite.AppImage:ro", "/r/out:/out"]
+    src = os.path.join(os.path.dirname(STAGES), "src")
+    assert mounts == [STAGES + ":/stages:ro", src + ":/uitest/src:ro", "/b/oolite.AppImage:/app/oolite.AppImage:ro", "/r/out:/out"]
+    assert os.path.isfile(os.path.join(src, "oolite_ui_test_framework", "probes", "__main__.py"))   # what probes_observe runs
+    assert "PYTHONPATH=/uitest/src" in cmd
     assert "-it" not in cmd and cmd[-1] == "oolite-stages-ubuntu-26.04"
     assert "UITEST_SESSION=wayland" in cmd and not any(".X11-unix" in c for c in cmd)
     assert "-it" in stages.docker_cmd(a, "/b", "/o", True)
@@ -550,10 +553,11 @@ def test_unknown_distro_has_no_image(capsys):
 
 def test_the_shipped_cell_passes_and_unknown_ones_list_the_pairs(tree):
     stages.check_cell("ubuntu-26.04", "gnome", "wayland")
-    for desktop, session in (("kde", "wayland"), ("gnome", "x11")):
+    # kde has no stages; gnome x11 has observe (sessions/x11, every X11 desktop's) but no start
+    for desktop, session, missing in (("kde", "wayland", "'start', 'observe'"), ("gnome", "x11", "'start'")):
         with pytest.raises(stages.StagesError) as e: stages.check_cell("ubuntu-26.04", desktop, session)
         msg = str(e.value)
-        assert "no 'start', 'observe' stage" in msg and "pairs that work for ubuntu-26.04: gnome wayland" in msg and "Add a desktop" in msg
+        assert "no %s stage" % missing in msg and "pairs that work for ubuntu-26.04: gnome wayland" in msg and "Add a desktop" in msg
 
 
 def test_a_desktop_with_only_start_names_what_is_missing(tree):

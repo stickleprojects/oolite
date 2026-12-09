@@ -165,12 +165,12 @@ class KWinBackend(CaptureBackend):
     def __init__(self, probe, env=None, max_age=1.0, clock=time.monotonic, capture=kwin_capture):
         super().__init__(probe, env, max_age, clock, capture)
 
-    def grab(self, w):
-        """(width, height, rgb bytes) of the game's client area as drawn on screen, or None."""
-        g = self.abs_geom(w); shot = self.capture(self.env) if g else None
+    def grab_area(self, box):
+        """(width, height, rgb bytes) of box (x, y, w, h) as drawn on screen, or None: the workspace grabbed, then cropped."""
+        shot = self.capture(self.env)
         if not shot: return None
         data, meta = shot; s = meta["scale"]
-        return crop_rgba(data, meta, tuple(int(round(v * s)) for v in g))
+        return crop_rgba(data, meta, tuple(int(round(v * s)) for v in box))
 
 
 PLUGIN = Plugin(

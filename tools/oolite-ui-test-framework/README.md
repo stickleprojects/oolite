@@ -20,7 +20,7 @@ pinned Docker images. `uitest` is plain stdlib Python, so it can later be hooked
 | `environments.toml` | the test environments: one `[env.<name>]` table per window manager or compositor |
 | `known_issues.toml` | the known issues the desktop matrix marks with a numbered note: environment, column (`check`), issue link and note (#102) |
 | [`docs/coverage.md`](docs/coverage.md) | **what the tests cover**: the desktop matrix of what was tested where, the windows, builds and OSes, and the issue for each gap (#99) |
-| [`stages/`](stages/README.md) | the steps of a run (start the desktop, launch, observe, collect, tidy up) as scripts you can run by hand in a container: `uitest stages shell` / `uitest stages run` (#80; Ubuntu 26.04 GNOME Wayland so far) |
+| [`stages/`](stages/README.md) | the steps of a run (start the desktop, launch, observe, collect, tidy up) as scripts you can run by hand in a container: `uitest stages shell` / `uitest stages run` (#80; Ubuntu 26.04 GNOME Wayland so far). Every desktop has `observe.sh`, which shows the game window as the tests see it |
 | `docker/` | one Dockerfile per family of environments (see its README) |
 | `src/oolite_ui_test_framework/` | the framework itself (see its README) |
 | `tests/` | the framework's own offline tests (see its README) |

@@ -15,15 +15,21 @@ precondition holds, else the reason; checks that do not apply in an environment 
   point_on_screen     a click target outside the visible screen (native kwin showed the game taller than the output)
   window_size_as_requested  the window manager gave the window another size than the game asked for (sway tiling stretched it to the
                       output): the game still maps the pointer with the size it asked for, so clicks select the wrong rows (#42)
+  observe_stage_agrees  the desktop's observe.sh (stages/, what a person debugging by hand runs) sees the game window as the tests'
+                      probes do: it runs the same probes, so a difference means the script and environments.toml have drifted (#80)
   pointer_reaches_game  the game's crosshair stayed at the window centre after the pointer moved: in some headless GNOME 51 sessions
                       the virtual pointer never reaches the game, for the whole session, with any build (#128)
 """
+import json
 import os
 import re
 import shutil
 import subprocess
+import tempfile
 
 from . import fakeinput
+
+FRAMEWORK = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # holds src/ and stages/
 
 REQUESTED = re.compile(r"Requested a new surface of (\d+) x (\d+), windowed")
 
@@ -164,3 +170,32 @@ def pointer_reaches_game(at_point, at_centre, point, centre, apart=32):
     if abs(point[0] - centre[0]) <= apart and abs(point[1] - centre[1]) <= apart: return None
     return ("the game's crosshair stayed at the window centre %s after the pointer moved to %s: the pointer does not reach the game, "
             "so no click can work (headless GNOME's virtual pointer does this in some sessions, #128)" % (tuple(centre), tuple(point)))
+
+
+def observe_stage_agrees(session, run=subprocess.run):
+    """With the game window up: the desktop's observe.sh (stages/README.md) and the tests' probes give the same window. Applies
+    where observe.sh runs the framework's probes; not on GNOME's stages (there the tests' probe is observe.sh) or the live desktop."""
+    from .probes import __main__ as observe_cmd
+    env = session.env
+    if env.kind in ("host", "stages"): return None
+    cell = env.stage_cell
+    with tempfile.TemporaryDirectory() as tmp:
+        vars_ = dict(os.environ, UITEST_STAGES=os.path.join(FRAMEWORK, "stages"), UITEST_DISTRO=cell[0], UITEST_DESKTOP=cell[1],
+                     UITEST_SESSION=cell[2], GAME_MODE=env.game_mode, UITEST_GAME_EXTERNAL="1", UITEST_STATE=os.path.join(tmp, "state.env"),
+                     UITEST_LOGS=os.path.join(tmp, "logs"),
+                     PYTHONPATH=os.pathsep.join(filter(None, (os.path.join(FRAMEWORK, "src"), os.environ.get("PYTHONPATH")))))
+        cmd = [os.path.join(FRAMEWORK, "stages", "bin", "stage.sh"), "observe", "--wait", "0", "--settle", "0"]
+        before = session.observe()
+        try: r = run(cmd, env=vars_, capture_output=True, text=True, timeout=60)
+        except (OSError, subprocess.TimeoutExpired) as e: return "observe.sh did not run: %s" % e
+        after = session.observe()
+    lines = r.stdout.strip().splitlines()
+    if r.returncode != 0 or not lines:
+        return "observe.sh failed (exit %d): %s" % (r.returncode, (r.stderr.strip().splitlines() or ["no message"])[-1])
+    try: got = json.loads(lines[-1])["windows"]
+    except (ValueError, KeyError, TypeError) as e: return "observe.sh printed %r, not its JSON line (%s)" % (lines[-1][:200], e)
+    client = "x11" if any(n == "x11" for n, _ in env.probe_specs) else "wayland"
+    want = [json.loads(observe_cmd.to_observe_json(o, (1, 1), client))["windows"] for o in (before, after)]
+    if got in want: return None
+    return "observe.sh (%s %s, game %s) saw %s; the tests' probes (%s) saw %s" % (
+        cell[1], cell[2], env.game_mode, json.dumps(got), " ".join(env.probes), json.dumps(want[0]))

@@ -87,7 +87,9 @@ stage.sh tidyup --all
 ## observe.sh output
 
 One JSON line on stdout, the last line of the output. Every desktop's `observe.sh` prints this format, and
-`probes.gnome.parse_observe` reads it; anything else is an error that names the field.
+`probes.gnome.parse_observe` reads it; anything else is an error that names the field. GNOME's `observe.sh` asks GNOME Shell itself;
+every other desktop's is a few lines that call `python -m oolite_ui_test_framework.probes observe` with the probes the tests use
+there (`probes/__main__.py`), so a stage script sees what the tests see. A field no probe measured is `null`.
 
 ```
 {"screen": [1920, 1080], "game": true,
@@ -101,16 +103,16 @@ One JSON line on stdout, the last line of the output. Every desktop's `observe.s
 | `screen` | `[w, h]` | the screen size |
 | `game` | true / false | whether a game window was found (a title containing "oolite", any case) |
 | `windows` | list | the game's windows; when `game` is false, every window, for the error message |
-| `id` | whole number | the desktop's id for the window: the splash and the game window have different ids |
-| `title` | string | the window title |
+| `id` | whole number | GNOME only: the desktop's id for the window: the splash and the game window have different ids |
+| `title` | string | GNOME only: the window title |
 | `client` | `"wayland"` / `"x11"` | what the game really runs as |
-| `decorated` | true / false | the desktop draws the frame itself (GNOME: only for X11 clients) |
+| `decorated` | true / false / null | the desktop draws the frame itself (GNOME: only for X11 clients) |
 | `frame` | `[x, y, w, h]` | the window as the desktop places it, including any title bar however it is drawn |
-| `buffer` | `[x, y, w, h]` | what the client drew, including any invisible borders or shadows |
-| `content` | `[x, y, w, h]` | the game's own drawing area, without title bar or border |
-| `title_bar` | whole number >= 0 | how far `content` starts below the top of `frame`: 0 when nothing is drawn above the game |
-| `focus`, `fullscreen`, `maximized` | true / false | the window's state |
-| `splash` | a window, or null | only with `--splash`: the first game window, as last seen with a size before a second game window replaced it (`splash_pick.py`). null: none seen, or no second window came |
+| `buffer` | `[x, y, w, h]` or null | what the client drew, including any invisible borders or shadows |
+| `content` | `[x, y, w, h]` or null | the game's own drawing area, without title bar or border |
+| `title_bar` | whole number >= 0, or null | how far `content` starts below the top of `frame`: 0 when nothing is drawn above the game |
+| `focus`, `fullscreen`, `maximized` | true / false / null | the window's state |
+| `splash` | a window, or null | GNOME only, with `--splash`: the first game window, as last seen with a size before a second game window replaced it (`splash_pick.py`). null: none seen, or no second window came |
 
 Rectangles are whole pixels in screen coordinates. A window GNOME has not placed yet shows as `[0, 0, 0, 0]`; the framework treats
 it as not there yet. Real samples from GNOME 50 are in `tests/test_gnome_stages.py`: title bar 0 (pre-#81 build, native), 36
@@ -144,8 +146,8 @@ uitest stages run ubuntu-26.04 gnome wayland --build pr81:path/to/Oolite.AppImag
 ```
 
 Writes `results/stages-<date>-<label>/` with the RESULT lines (`stages-<label>.raw`) and, for each run,
-`<game>-<run>.json` (what observe saw), `.png` and a folder of logs. Nothing on the host is mounted except the stages folder
-and the AppImage (both read-only) and that output folder. No X socket is shared.
+`<game>-<run>.json` (what observe saw), `.png` and a folder of logs. Nothing on the host is mounted except the stages folder,
+the framework's code (`src/`, for the observe.sh scripts that run its probes) and the AppImage (all three read-only) and that output folder. No X socket is shared.
 
 ## RESULT line
 
@@ -184,8 +186,13 @@ observe output that is empty, not JSON or lacks keys gives `found=0` and a `why=
 ## Add a desktop or a distro
 
 A new desktop: make `desktops/<desktop>/<session>/` with `start.sh` and `observe.sh`. `observe.sh` prints the same JSON as the GNOME
-one (see [observe.sh output](#observesh-output)) and exits 1 when no game window appears. Source `common/lib.sh`, save variables with `state_set`, write why each step is there.
+one (see [observe.sh output](#observesh-output)) and exits 1 when no game window appears. Where the framework has a probe for the
+desktop, `observe.sh` is one call, `probes_observe NATIVE_PROBES X11_PROBES "$@"` (`common/lib.sh`): copy `desktops/sway/wayland/observe.sh`.
+Source `common/lib.sh`, save variables with `state_set`, write why each step is there.
 If a stage is the same for every desktop of a session type, put it in `sessions/<session>/` instead.
+
+The desktops the test images start (kwin, sway, weston, mutter and the X11 window managers, whose start is in `environments.toml`)
+have only `observe.sh` (`sessions/x11/` for every X11 one). Until one has a `start.sh`, `uitest stages` does not offer it.
 
 A new distro: make `distros/<distro>/Dockerfile` with that distro's standard desktop packages, plus `sudo` and the user `player`
 (see the Ubuntu one). Set `ENV UITEST_STAGES=/stages PATH=/stages/bin:$PATH`. If the distro needs a different start, add

@@ -92,3 +92,27 @@ check_appimage() {
     magic=$(LC_ALL=C head -c 4 "$f" | od -An -tx1 | tr -d ' \n')
     [ "$magic" = 7f454c46 ] || die "$f is not an AppImage (it does not start with the ELF magic 7f454c46; it starts with ${magic:-nothing, the file is empty}): build the AppImage again, or pass the right file"
 }
+
+# probes_observe NATIVE_PROBES X11_PROBES [observe.sh options]: a desktop's observe.sh, for every desktop but GNOME (which asks
+# GNOME Shell itself). It runs `python -m oolite_ui_test_framework.probes observe` with the probes the tests use on this desktop:
+# NATIVE_PROBES when the game runs as a native Wayland client, X11_PROBES when it runs under X11 or XWayland (GAME_MODE, saved
+# by launch-linux; native if not set). Each is a space-separated list as environments.toml writes it ("kwin:framed,focused x11");
+# "" means there is no such mode here. A test (tests/ui/preconditions) checks that the result matches what the tests see.
+probes_observe() {
+    local native=$1 x11=$2 specs a; shift 2
+    for a in "$@"; do
+        [ "$a" = --splash ] && die "--splash is GNOME only: this desktop's observe.sh has no way to watch for the splash window"
+    done
+    case ${GAME_MODE:-native} in
+        native) specs=$native ;;
+        x11) specs=$x11 ;;
+        *) die "GAME_MODE is '$GAME_MODE', not native or x11: run \`stage.sh tidyup\`, then \`stage.sh launch-linux\`" ;;
+    esac
+    [ -n "$specs" ] || die "no probe watches a ${GAME_MODE:-native} game on $UITEST_DESKTOP: launch it the other way: \`stage.sh tidyup\`, then \`stage.sh launch-linux --game native\` or \`--game x11\`"
+    [ -n "${UITEST_GAME_EXTERNAL:-}" ] || need_desktop "$(session_var)"
+    need_cmd python3
+    python3 -c 'import oolite_ui_test_framework' 2>/dev/null ||
+        die "python3 cannot import oolite_ui_test_framework: set PYTHONPATH to the framework's src folder (the test and stages containers mount it at /uitest/src)"
+    # shellcheck disable=SC2086  # specs is a list of words on purpose
+    exec python3 -m oolite_ui_test_framework.probes observe $specs "$@"
+}

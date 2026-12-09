@@ -91,13 +91,14 @@ def test_observe_command(monkeypatch, capsys):
     found = dict(probes.plugins(), fake=Plugin(name="fake", make_probe=lambda env, backend, **kw: type("P", (Probe,), {
         "observe": lambda self, missing=None: Obs(framed=0, focused=1, outer=(0, 0, 800, 600), client=(0, 0, 800, 600), fullscreen=1)})()))
     monkeypatch.setattr(observe_cmd, "plugins", lambda: found)
-    observe_cmd.main(["observe", "fake"], env={"UITEST_SCREEN": "800x600"})
+    observe_cmd.main(["observe", "fake", "--wait", "0", "--settle", "0"], env={"UITEST_SCREEN": "800x600"})
     o = parse_observe(capsys.readouterr().out.strip())
     assert (o.framed, o.focused, o.fullscreen, o.client) == (0, 1, 1, (0, 0, 800, 600))
-    observe_cmd.main(["observe", "none"], env={"UITEST_SCREEN": "800x600"})
-    assert parse_observe(capsys.readouterr().out.strip()) is None
+    with pytest.raises(SystemExit, match="no game window after 0 s"):
+        observe_cmd.main(["observe", "none", "--wait", "0"], env={"UITEST_SCREEN": "800x600"})
+    assert parse_observe(capsys.readouterr().out.strip()) is None   # the JSON is printed first, for the stage script to read
     with pytest.raises(SystemExit, match="no probe 'nosuch'"): observe_cmd.main(["observe", "nosuch"], env={})
-    with pytest.raises(SystemExit, match="UITEST_SCREEN is not WxH"): observe_cmd.main(["observe", "none"], env={})
+    with pytest.raises(SystemExit, match="UITEST_SCREEN is not WxH"): observe_cmd.main(["observe", "none", "--wait", "0"], env={})
     assert isinstance(NullProbe().observe(), Obs)
 
 

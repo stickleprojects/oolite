@@ -255,16 +255,7 @@ class Session:
     # ---- observation
     def observe(self, cheap_only=False):
         """Merge the probes (first non-None field wins, restricted by 'name:fields'). None if the window is not there."""
-        res = probe_common.Obs(); seen = False
-        for p, fields in self.probes:
-            if cheap_only and not p.cheap: continue
-            if cheap_only:
-                o = p.quick_observe()
-            else:   # what is still unknown: only the interactive probe uses it, to ask about just that
-                o = p.observe(missing=[f for f in ("framed", "focused", "centred") if getattr(res, f) is None])
-            if o is None: continue
-            seen = True; res.merge(o, fields)
-        return res if seen else None
+        return probe_common.observe_merged(self.probes, cheap_only)
 
     def window_present(self, game):
         if self.backend is not None and any(probes.plugins()[p.name].finds_window for p, _ in self.probes): return self.backend.find_window() is not None

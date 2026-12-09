@@ -32,6 +32,22 @@ class Obs:
 
 
 
+def observe_merged(pairs, cheap_only=False):
+    """[(probe, fields or None)] -> one Obs merged from them, or None if no probe saw the window. The first probe that knows a field
+    gives it; "name:fields" in environments.toml limits a probe to those fields. The tests (session.Session.observe) and
+    `python -m oolite_ui_test_framework.probes observe` both merge this way, so a stage script sees what the tests see."""
+    res = Obs(); seen = False
+    for p, fields in pairs:
+        if cheap_only and not p.cheap: continue
+        if cheap_only:
+            o = p.quick_observe()
+        else:   # what is still unknown: only the interactive probe uses it, to ask about just that
+            o = p.observe(missing=[f for f in ("framed", "focused", "centred") if getattr(res, f) is None])
+        if o is None: continue
+        seen = True; res.merge(o, fields)
+    return res if seen else None
+
+
 def sh(cmd, env=None, timeout=15, input=None):
     """stdout of a command ('' on any failure)."""
     try:
@@ -129,7 +145,11 @@ class CaptureBackend:
 
     def grab(self, w):
         g = self.abs_geom(w)
-        return self.capture(g, self.env) if g else None
+        return self.grab_area(g) if g else None
+
+    def grab_area(self, box):
+        """(width, height, rgb bytes) of box (x, y, w, h) in output coordinates, or None: a window's area, or the whole screen."""
+        return self.capture(box, self.env)
 
 
 def native_wayland(env):
@@ -158,3 +178,5 @@ class Plugin:
     hook: str = ""                               # after_start's name in session.plan()
     hook_applies: Callable = lambda env: False   # (env) -> bool
     injectors: dict = field(default_factory=dict)   # keys mode in environments.toml -> the key injector binary it runs
+    outside_shots: str = ""                      # why screenshots cannot be taken from another process than the session's ("" = they
+                                                 # can), for `probes observe --screenshot / --window-shot`
