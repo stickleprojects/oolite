@@ -30,7 +30,9 @@ def test_sessions_select_by_session_and_names_mix_with_them_in_registry_order():
 
 
 @pytest.mark.parametrize("text,msg", [
-    ("nosuch", r"'nosuch' is not an environment or a set\. Selections: all, x11, xwayland, wayland; sets: none defined; environments: marco"),
+    ("nosuch", r"'nosuch' is not an environment, an OS or a set\. Selections: all, x11, xwayland, wayland; OSes: arch, debian, fedora, ubuntu; sets: none defined; environments: marco"),
+    ("debian+wayland", "debian\\+wayland selects no environment: no environment is in all of debian, wayland"),
+    ("ubuntu+", "\\+ joins two selections"),
     ("", "no selection"),
     (" , ", "no selection"),
     ("host-x11", "host-x11 cannot run in CI: the live desktop"),
@@ -49,6 +51,7 @@ def test_sets_come_from_environments_toml_and_are_checked(tmp_path):
     assert ci.load_sets(ENVS, toml(tmp_path, 'quick = ["openbox", "kwin-native"]\n')) == {"quick": ["openbox", "kwin-native"]}
     for line, msg in [('openbox = ["marco"]\n', "sets.openbox: openbox is already an environment"),
                       ('all = ["marco"]\n', "sets.all: all is already a built-in selection"),
+                      ('ubuntu = ["marco"]\n', "sets.ubuntu: ubuntu is already a built-in selection"),
                       ('q = ["marco", "nosuch"]\n', "sets.q: no environment called nosuch"),
                       ('q = []\n', "sets.q: must be a list of environment names")]:
         with pytest.raises(registry.RegistryError, match=msg): ci.load_sets(ENVS, toml(tmp_path, line))
@@ -73,3 +76,16 @@ def test_the_command_prints_the_matrix_json_and_exits_2_on_a_bad_selection(capsy
     assert "job arch     openbox" in out.err
     assert hostrun.main(["ci-plan", "nosuch"]) == 2
     assert "uitest ci-plan: 'nosuch' is not an environment" in capsys.readouterr().err
+
+
+def test_an_os_selects_its_environments_and_plus_means_in_both():
+    assert ci.select("fedora", ENVS, {})[0] == ["openbox-fedora"]
+    assert ci.select("arch+xwayland", ENVS, {})[0] == ["kwin-xwayland", "sway-xwayland", "mutter-xwayland", "weston-xwayland"]
+    assert ci.select("q+x11", ENVS, {"q": ["openbox", "kwin-native"]})[0] == ["openbox"]
+
+
+def test_ubuntu_wayland_is_the_gnome_stages_which_wait_for_phase_2():
+    with pytest.raises(ci.SelectionError, match=r"nothing to run in CI: gnome-wayland-native \(a GNOME stages"):
+        ci.select("ubuntu+wayland", ENVS, {})
+    names, skipped = ci.select("ubuntu", ENVS, {})
+    assert names == ["openbox-ubuntu"] and "gnome-wayland-x11" in skipped

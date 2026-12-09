@@ -1,0 +1,75 @@
+SET {"name": "s2c-smoke2-rel264-1080", "label": "rel264", "app": "/app/Oolite-1.93.1-264-deployment-x86_64.AppImage", "file": "Oolite-1.93.1-264-deployment-x86_64.AppImage", "sha256": "c423f330c2e1", "built": "2026-12-07T14:38:32", "envs": ["openbox", "kwin-xwayland", "mutter-xwayland"], "screens": ["1920x1080"], "runs": 1, "toggle": true, "tests": "", "uitest_version": "1.77.1a-3286-g68458058b-dirty", "made": "2026-12-09T21:00:15"}
+PURPOSE "#80 step 2c smoke 2: observe_stage_agrees after the X root-window screen fix (openbox), and the XWayland path"
+BUILD {"label": "rel264", "file": "Oolite-1.93.1-264-deployment-x86_64.AppImage", "sha256": "c423f330c2e1", "note": ""}
+WMVER wm=openbox version=3.6.1
+RESULT wm=openbox build=rel264 screen=1920x1080 run=1 frame=1 focus=1 dx=0 dy=-8 centred=1 exited=0 splash_dx=0 splash_dy=0 post_dx=0 post_dy=-8 tol=40 t_ok=1 t_method=key t_frame=1 t_focus=1 t_dx=1 t_dy=12 t_centred=1 client=1280x720+320+180 crashed=0 decor_plugin=none gl_errors=0 host_gtk=0 mon=1920x1080+0+0 outer=1282x745+319+160 post_outer=1282x745+319+160 render=ok render_changed=0.5481 render_colours=49 render_gap=3 render_secs=5.6 render_std=24.3 renders=1 requested_h=720 requested_w=1280 source=x11 splash_bare=1 splash_centred=1 splash_frame=0 splash_outer=768x768+576+156 start=2026-12-09T10:00:26Z startup_secs=7.3 t_fs_after=0 t_fs_before=0 t_fs_during=1 t_judged_by=state t_outer=2178x1361-128-128
+TEST wm=openbox build=rel264 screen=1920x1080 run=1 test=test_appimage_is_executable_file column=launch window=- outcome=passed start=2026-12-09T10:00:40Z secs=0.0 reason=
+TEST wm=openbox build=rel264 screen=1920x1080 run=1 test=test_environment_started column=preconditions window=- outcome=passed start=2026-12-09T10:01:26Z secs=0.0 reason=
+TEST wm=openbox build=rel264 screen=1920x1080 run=1 test=test_f12_toggle column=f12 window=main outcome=passed start=2026-12-09T10:01:26Z secs=14.8 reason=
+TEST wm=openbox build=rel264 screen=1920x1080 run=1 test=test_f12_toggle_with_saved_window_larger_than_screen column=f12_larger_than_screen window=main outcome=passed start=2026-12-09T10:01:41Z secs=13.5 reason=
+TEST wm=openbox build=rel264 screen=1920x1080 run=1 test=test_fake_input_offered column=preconditions window=- outcome=passed start=2026-12-09T10:00:40Z secs=0.0 reason=
+TEST wm=openbox build=rel264 screen=1920x1080 run=1 test=test_game_launches column=launch window=- outcome=passed start=2026-12-09T10:00:17Z secs=22.1 reason=
+TEST wm=openbox build=rel264 screen=1920x1080 run=1 test=test_game_window_centred column=game_centred window=main outcome=passed start=2026-12-09T10:00:40Z secs=0.2 reason=
+TEST wm=openbox build=rel264 screen=1920x1080 run=1 test=test_gets_focus column=focus window=main outcome=passed start=2026-12-09T10:00:40Z secs=0.0 reason=
+TEST wm=openbox build=rel264 screen=1920x1080 run=1 test=test_has_frame column=title_bar window=main outcome=passed start=2026-12-09T10:00:40Z secs=0.0 reason=
+TEST wm=openbox build=rel264 screen=1920x1080 run=1 test=test_input_tool_present column=preconditions window=- outcome=passed start=2026-12-09T10:00:40Z secs=0.0 reason=
+TEST wm=openbox build=rel264 screen=1920x1080 run=1 test=test_key_repeat_off column=preconditions window=- outcome=passed start=2026-12-09T10:00:40Z secs=0.0 reason=
+TEST wm=openbox build=rel264 screen=1920x1080 run=1 test=test_observe_stage_agrees column=preconditions window=- outcome=passed start=2026-12-09T10:00:39Z secs=0.8 reason=
+TEST wm=openbox build=rel264 screen=1920x1080 run=1 test=test_render_device column=preconditions window=- outcome=passed start=2026-12-09T10:00:40Z secs=0.0 reason=
+TEST wm=openbox build=rel264 screen=1920x1080 run=1 test=test_saved_window_size_restored column=saved_size window=main outcome=passed start=2026-12-09T10:00:40Z secs=0.1 reason=
+TEST wm=openbox build=rel264 screen=1920x1080 run=1 test=test_screenshot_support column=preconditions window=- outcome=passed start=2026-12-09T10:00:40Z secs=0.0 reason=
+TEST wm=openbox build=rel264 screen=1920x1080 run=1 test=test_splash_centred column=splash_centred window=splash outcome=passed start=2026-12-09T10:00:40Z secs=0.0 reason=
+TEST wm=openbox build=rel264 screen=1920x1080 run=1 test=test_splash_has_no_title_bar column=splash_no_title_bar window=splash outcome=passed start=2026-12-09T10:00:40Z secs=0.2 reason=
+TEST wm=openbox build=rel264 screen=1920x1080 run=1 test=test_title_menu_is_displayed column=renders window=main outcome=passed start=2026-12-09T10:00:40Z secs=13.1 reason=
+TEST wm=openbox build=rel264 screen=1920x1080 run=1 test=test_title_menu_item_can_be_clicked column=click window=main outcome=passed start=2026-12-09T10:01:10Z secs=16.6 reason=
+TEST wm=openbox build=rel264 screen=1920x1080 run=1 test=test_title_menu_responds_to_keys column=keys window=main outcome=passed start=2026-12-09T10:00:54Z secs=15.9 reason=
+TEST wm=openbox build=rel264 screen=1920x1080 run=1 test=test_window_fits_screen column=preconditions window=- outcome=passed start=2026-12-09T10:00:39Z secs=0.0 reason=
+TEST wm=openbox build=rel264 screen=1920x1080 run=1 test=test_window_size_as_requested column=preconditions window=- outcome=passed start=2026-12-09T10:00:40Z secs=0.0 reason=
+WMVER wm=kwin-xwayland version=6.8.4
+RESULT wm=kwin-xwayland build=rel264 screen=1920x1080 run=1 frame=1 focus=1 dx=0 dy=0 centred=1 exited=0 splash_dx=0 splash_dy=0 post_dx=0 post_dy=0 tol=40 t_ok=1 t_method=key t_frame=1 t_focus=1 t_dx=0 t_dy=18 t_centred=1 client=1280x720+320+180 crashed=0 decor_plugin=none gl_errors=0 host_gtk=0 mon=1920x1080+0+0 outer=1280x720+320+180 post_outer=1280x720+320+180 render=ok render_changed=0.5592 render_colours=61 render_gap=3 render_secs=3.5 render_std=53.0 renders=1 requested_h=720 requested_w=1280 source=compositor splash_bare=1 splash_centred=1 splash_frame=0 splash_outer=768x768+576+156 start=2026-12-09T10:02:01Z startup_secs=6.9 t_fs_after=0 t_fs_before=0 t_fs_during=1 t_judged_by=state t_outer=1920x1044+0+36
+TEST wm=kwin-xwayland build=rel264 screen=1920x1080 run=1 test=test_appimage_is_executable_file column=launch window=- outcome=passed start=2026-12-09T10:02:15Z secs=0.0 reason=
+TEST wm=kwin-xwayland build=rel264 screen=1920x1080 run=1 test=test_environment_started column=preconditions window=- outcome=passed start=2026-12-09T10:02:56Z secs=0.0 reason=
+TEST wm=kwin-xwayland build=rel264 screen=1920x1080 run=1 test=test_f12_toggle column=f12 window=main outcome=passed start=2026-12-09T10:02:56Z secs=16.0 reason=
+TEST wm=kwin-xwayland build=rel264 screen=1920x1080 run=1 test=test_f12_toggle_with_saved_window_larger_than_screen column=f12_larger_than_screen window=main outcome=passed start=2026-12-09T10:03:12Z secs=16.3 reason=
+TEST wm=kwin-xwayland build=rel264 screen=1920x1080 run=1 test=test_fake_input_offered column=preconditions window=- outcome=passed start=2026-12-09T10:02:15Z secs=0.0 reason=
+TEST wm=kwin-xwayland build=rel264 screen=1920x1080 run=1 test=test_game_launches column=launch window=- outcome=passed start=2026-12-09T10:01:56Z secs=15.6 reason=
+TEST wm=kwin-xwayland build=rel264 screen=1920x1080 run=1 test=test_game_window_centred column=game_centred window=main outcome=passed start=2026-12-09T10:02:15Z secs=0.0 reason=
+TEST wm=kwin-xwayland build=rel264 screen=1920x1080 run=1 test=test_gets_focus column=focus window=main outcome=passed start=2026-12-09T10:02:15Z secs=0.0 reason=
+TEST wm=kwin-xwayland build=rel264 screen=1920x1080 run=1 test=test_has_frame column=title_bar window=main outcome=passed start=2026-12-09T10:02:15Z secs=0.0 reason=
+TEST wm=kwin-xwayland build=rel264 screen=1920x1080 run=1 test=test_input_tool_present column=preconditions window=- outcome=passed start=2026-12-09T10:02:15Z secs=0.0 reason=
+TEST wm=kwin-xwayland build=rel264 screen=1920x1080 run=1 test=test_key_repeat_off column=preconditions window=- outcome=passed start=2026-12-09T10:02:15Z secs=0.0 reason=
+TEST wm=kwin-xwayland build=rel264 screen=1920x1080 run=1 test=test_observe_stage_agrees column=preconditions window=- outcome=passed start=2026-12-09T10:02:12Z secs=2.9 reason=
+TEST wm=kwin-xwayland build=rel264 screen=1920x1080 run=1 test=test_render_device column=preconditions window=- outcome=passed start=2026-12-09T10:02:15Z secs=0.0 reason=
+TEST wm=kwin-xwayland build=rel264 screen=1920x1080 run=1 test=test_saved_window_size_restored column=saved_size window=main outcome=passed start=2026-12-09T10:02:15Z secs=0.0 reason=
+TEST wm=kwin-xwayland build=rel264 screen=1920x1080 run=1 test=test_screenshot_support column=preconditions window=- outcome=passed start=2026-12-09T10:02:15Z secs=0.0 reason=
+TEST wm=kwin-xwayland build=rel264 screen=1920x1080 run=1 test=test_splash_centred column=splash_centred window=splash outcome=passed start=2026-12-09T10:02:15Z secs=0.0 reason=
+TEST wm=kwin-xwayland build=rel264 screen=1920x1080 run=1 test=test_splash_has_no_title_bar column=splash_no_title_bar window=splash outcome=passed start=2026-12-09T10:02:15Z secs=0.0 reason=
+TEST wm=kwin-xwayland build=rel264 screen=1920x1080 run=1 test=test_title_menu_is_displayed column=renders window=main outcome=passed start=2026-12-09T10:02:15Z secs=11.9 reason=
+TEST wm=kwin-xwayland build=rel264 screen=1920x1080 run=1 test=test_title_menu_item_can_be_clicked column=click window=main outcome=passed start=2026-12-09T10:02:41Z secs=15.1 reason=
+TEST wm=kwin-xwayland build=rel264 screen=1920x1080 run=1 test=test_title_menu_responds_to_keys column=keys window=main outcome=passed start=2026-12-09T10:02:26Z secs=14.1 reason=
+TEST wm=kwin-xwayland build=rel264 screen=1920x1080 run=1 test=test_window_fits_screen column=preconditions window=- outcome=passed start=2026-12-09T10:02:12Z secs=0.0 reason=
+TEST wm=kwin-xwayland build=rel264 screen=1920x1080 run=1 test=test_window_size_as_requested column=preconditions window=- outcome=passed start=2026-12-09T10:02:15Z secs=0.0 reason=
+WMVER wm=mutter-xwayland version=51.2
+RESULT wm=mutter-xwayland build=rel264 screen=1920x1080 run=1 frame=1 focus=1 dx=0 dy=-17 centred=1 exited=0 splash_dx=0 splash_dy=0 post_dx=0 post_dy=-17 tol=40 t_ok=1 t_method=key t_frame=1 t_focus=1 t_dx=0 t_dy=2 t_centred=1 client=1280x720+320+180 crashed=0 decor_plugin=none gl_errors=0 host_gtk=0 mon=1920x1080+0+0 outer=1308x788+306+129 post_outer=1308x788+306+129 render=ok render_changed=0.5381 render_colours=50 render_gap=3 render_secs=3.4 render_std=24.4 renders=1 requested_h=720 requested_w=1280 source=x11 splash_bare=1 splash_centred=1 splash_frame=0 splash_outer=768x768+576+156 start=2026-12-09T10:03:35Z startup_secs=5.7 t_fs_after=0 t_fs_before=0 t_fs_during=1 t_judged_by=state t_outer=1948x1109-14-12
+TEST wm=mutter-xwayland build=rel264 screen=1920x1080 run=1 test=test_appimage_is_executable_file column=launch window=- outcome=passed start=2026-12-09T10:03:44Z secs=0.0 reason=
+TEST wm=mutter-xwayland build=rel264 screen=1920x1080 run=1 test=test_environment_started column=preconditions window=- outcome=passed start=2026-12-09T10:04:19Z secs=0.0 reason=
+TEST wm=mutter-xwayland build=rel264 screen=1920x1080 run=1 test=test_f12_toggle column=f12 window=main outcome=passed start=2026-12-09T10:04:19Z secs=13.6 reason=
+TEST wm=mutter-xwayland build=rel264 screen=1920x1080 run=1 test=test_f12_toggle_with_saved_window_larger_than_screen column=f12_larger_than_screen window=main outcome=passed start=2026-12-09T10:04:33Z secs=14.9 reason=
+TEST wm=mutter-xwayland build=rel264 screen=1920x1080 run=1 test=test_fake_input_offered column=preconditions window=- outcome=passed start=2026-12-09T10:03:44Z secs=0.0 reason=
+TEST wm=mutter-xwayland build=rel264 screen=1920x1080 run=1 test=test_game_launches column=launch window=- outcome=passed start=2026-12-09T10:03:30Z secs=13.7 reason=
+TEST wm=mutter-xwayland build=rel264 screen=1920x1080 run=1 test=test_game_window_centred column=game_centred window=main outcome=passed start=2026-12-09T10:03:44Z secs=0.0 reason=
+TEST wm=mutter-xwayland build=rel264 screen=1920x1080 run=1 test=test_gets_focus column=focus window=main outcome=passed start=2026-12-09T10:03:44Z secs=0.0 reason=
+TEST wm=mutter-xwayland build=rel264 screen=1920x1080 run=1 test=test_has_frame column=title_bar window=main outcome=passed start=2026-12-09T10:03:44Z secs=0.0 reason=
+TEST wm=mutter-xwayland build=rel264 screen=1920x1080 run=1 test=test_input_tool_present column=preconditions window=- outcome=passed start=2026-12-09T10:03:44Z secs=0.0 reason=
+TEST wm=mutter-xwayland build=rel264 screen=1920x1080 run=1 test=test_key_repeat_off column=preconditions window=- outcome=passed start=2026-12-09T10:03:44Z secs=0.0 reason=
+TEST wm=mutter-xwayland build=rel264 screen=1920x1080 run=1 test=test_observe_stage_agrees column=preconditions window=- outcome=passed start=2026-12-09T10:03:44Z secs=0.3 reason=
+TEST wm=mutter-xwayland build=rel264 screen=1920x1080 run=1 test=test_render_device column=preconditions window=- outcome=passed start=2026-12-09T10:03:44Z secs=0.0 reason=
+TEST wm=mutter-xwayland build=rel264 screen=1920x1080 run=1 test=test_saved_window_size_restored column=saved_size window=main outcome=passed start=2026-12-09T10:03:44Z secs=0.0 reason=
+TEST wm=mutter-xwayland build=rel264 screen=1920x1080 run=1 test=test_screenshot_support column=preconditions window=- outcome=passed start=2026-12-09T10:03:44Z secs=0.0 reason=
+TEST wm=mutter-xwayland build=rel264 screen=1920x1080 run=1 test=test_splash_centred column=splash_centred window=splash outcome=passed start=2026-12-09T10:03:44Z secs=0.0 reason=
+TEST wm=mutter-xwayland build=rel264 screen=1920x1080 run=1 test=test_splash_has_no_title_bar column=splash_no_title_bar window=splash outcome=passed start=2026-12-09T10:03:44Z secs=0.0 reason=
+TEST wm=mutter-xwayland build=rel264 screen=1920x1080 run=1 test=test_title_menu_is_displayed column=renders window=main outcome=passed start=2026-12-09T10:03:44Z secs=9.3 reason=
+TEST wm=mutter-xwayland build=rel264 screen=1920x1080 run=1 test=test_title_menu_item_can_be_clicked column=click window=main outcome=passed start=2026-12-09T10:04:07Z secs=12.6 reason=
+TEST wm=mutter-xwayland build=rel264 screen=1920x1080 run=1 test=test_title_menu_responds_to_keys column=keys window=main outcome=passed start=2026-12-09T10:03:53Z secs=13.3 reason=
+TEST wm=mutter-xwayland build=rel264 screen=1920x1080 run=1 test=test_window_fits_screen column=preconditions window=- outcome=passed start=2026-12-09T10:03:44Z secs=0.0 reason=
+TEST wm=mutter-xwayland build=rel264 screen=1920x1080 run=1 test=test_window_size_as_requested column=preconditions window=- outcome=passed start=2026-12-09T10:03:44Z secs=0.0 reason=

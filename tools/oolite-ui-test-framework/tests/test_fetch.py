@@ -116,3 +116,11 @@ def test_check_downloads_nothing(tmp_path, capsys):
     def never(u): raise AssertionError("downloaded")
     assert fetch.main(["a=release:1", "--check"], api=api, urlopen=never) == 0
     assert capsys.readouterr().out == "a: url https://x/O.AppImage\n"
+
+
+def test_release_latest_is_the_newest_release_pre_releases_included_drafts_not():
+    a = lambda tag: {"tag_name": tag, "draft": tag == "draft", "prerelease": True,
+                     "assets": [{"name": "Oolite-%s-deployment-x86_64.AppImage" % tag, "browser_download_url": "https://x/" + tag}]}
+    api = lambda path: [a("draft"), a("1.93.1-266"), a("1.93.1-265")]
+    assert fetch.locate("rel", "release", "o/r", "latest", api) == ("url", "https://x/1.93.1-266")
+    with pytest.raises(fetch.FetchError, match="o/r has no releases"): fetch.locate("rel", "release", "o/r", "latest", lambda p: [])

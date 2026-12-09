@@ -1,11 +1,13 @@
 # UI tests (tests/ui, tools/oolite-ui-test-framework). Separate from the main build pipeline on purpose: it never blocks a build.
-# - framework-tests: the framework's offline tests, when the framework or the UI tests change.
-# - ui-tests: the game's UI tests, headless in Docker, against the Linux AppImage built by "Build Oolite package for various
-#   platforms" (built on Arch): automatically after a successful run of that workflow on master, or by hand (Actions > UI tests
-#   > Run workflow) for any run. That workflow only uploads the deployment AppImage; its Ubuntu AppImage is not kept.
-#   When that run skipped the platform builds because nothing the game uses changed (#116), the newest AppImage built on
-#   the same branch is tested instead.
-#   Headed KWin and host mode need a desktop and a GPU, so they cannot run here.
+# - framework-tests: the framework's offline tests, on every push and PR that changes the framework or the UI tests.
+# - The desktop smoke pipeline (#108), started by hand (Actions > UI tests > Run workflow, or `gh workflow run ui-tests.yaml -f ...`):
+#   plan       checks both selections and plans one job per Docker image (`uitest ci-plan`, `uitest fetch --check`): a bad
+#              desktop or build fails here, in seconds
+#   desktops   one job per image: downloads the builds, runs them on that image's desktops, keeps each build's result set
+#   summary    merges each build's sets from every job (`uitest merge`) into one desktop matrix, as a local run gives, and
+#              compares the builds when there are several
+#   The desktops come from environments.toml (`uitest ci-plan --help`): adding one there adds it here, with no change to this file.
+#   Headed KWin, the live desktop and (until #108 phase 2) the GNOME stages cannot run on a GitHub runner; `all` leaves them out.
 name: UI tests
 on:
   push:
@@ -19,26 +21,34 @@ on:
       - 'tools/oolite-ui-test-framework/**'
       - 'tests/ui/**'
       - '.github/workflows/ui-tests.yaml'
-  workflow_run:
-    workflows: ["Build Oolite package for various platforms"]
-    types: [completed]
-    branches: [master, stickleprojects]   # stickleprojects: this fork's default branch, where its builds run (#78)
   workflow_dispatch:
     inputs:
-      build_run_id:
-        description: 'Run ID of that workflow to test (empty = its latest successful run on this branch)'
+      builds:
+        description: >-
+          Builds to test, space separated, each LABEL=SOURCE. SOURCE: run:latest (newest AppImage built on this branch), run:ID,
+          release:latest, release:TAG (OoliteProject/oolite), url:https://... LABEL names the build in the report, e.g. rel266
+        required: true
+        default: 'ci=run:latest'
+      desktops:
+        description: 'Desktops: all, x11, xwayland, wayland, an OS (arch, debian, fedora, ubuntu), a set or names; comma separated, + for both (arch+wayland)'
+        required: true
+        default: 'all'
+      runs:
+        description: 'Runs per desktop (3 for a verdict, 1 for a quick look)'
+        required: true
+        default: '3'
+      control:
+        description: 'With several builds: the label to compare the others against (default: the first)'
         required: false
         default: ''
-      flavour:
-        description: 'AppImage flavour (build-all.yaml only uploads deployment since upstream #788)'
+      tests:
+        description: 'Only these tests, comma separated (e.g. has_frame,f12_toggle); empty = every test'
         required: false
-        default: 'deployment'
-        type: choice
-        options: [deployment]
-      runs:
-        description: 'Runs per environment (1 = smoke; 10 = enough for the statistics)'
-        required: false
-        default: '1'
+        default: ''
+      screen:
+        description: 'Screen size'
+        required: true
+        default: '1920x1080'
 
 permissions:
   contents: read
@@ -46,7 +56,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
   framework-tests:
@@ -67,73 +77,68 @@ jobs:
           # the OCR tests skip without tesseract; here that is a gap, not a pass (#71)
           ! grep -E 'SKIPPED.*(tesseract|Pillow)' pytest.out
 
-  ui-tests:
-    # after a successful build of master, or by hand
-    if: (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || github.event_name == 'workflow_dispatch'
+  plan:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        include:     # one job per Docker image, so each job builds (or restores from cache) only its own image
-          - image: arch
-            envs: marco,openbox,xfwm4,muffin
-          - image: debian
-            envs: kwin,mutter
-          - image: wayland
-            envs: kwin-xwayland,sway-xwayland,mutter-xwayland,weston-xwayland
-          - image: fedora      # other host distributions: our AppImages must run there too (#74)
-            envs: openbox-fedora
-          - image: ubuntu
-            envs: openbox-ubuntu
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      labels: ${{ steps.plan.outputs.labels }}
+      control: ${{ steps.plan.outputs.control }}
     env:
-      FLAVOUR: ${{ inputs.flavour || 'deployment' }}
-      # the AppImage built on Arch by "Build Oolite package for various platforms"
-      SOURCE: release
-      RUNS: ${{ inputs.runs || '1' }}
       GH_TOKEN: ${{ github.token }}
+      BUILDS: ${{ inputs.builds }}
+      DESKTOPS: ${{ inputs.desktops }}
+      CONTROL: ${{ inputs.control }}
+      RUNS: ${{ inputs.runs }}
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          python-version: '3.12'
+      - name: Check the desktops and the builds, and plan the jobs
+        id: plan
+        working-directory: tools/oolite-ui-test-framework
+        run: |
+          [[ $RUNS =~ ^[1-9][0-9]*$ ]] || { echo "runs must be a whole number, 1 or more, not '$RUNS'" >&2; exit 1; }
+          # shellcheck disable=SC2086  # BUILDS is a list of words on purpose
+          ./uitest.py fetch $BUILDS --check
+          echo "matrix=$(./uitest.py ci-plan "$DESKTOPS")" >> "$GITHUB_OUTPUT"
+          labels=$(for b in $BUILDS; do echo "${b%%=*}"; done | paste -sd ' ')
+          control=${CONTROL:-${labels%% *}}
+          [[ " $labels " == *" $control "* ]] || { echo "control '$control' is not one of the builds' labels: $labels" >&2; exit 1; }
+          { echo "labels=$labels"; echo "control=$control"; } >> "$GITHUB_OUTPUT"
+
+  desktops:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILDS: ${{ inputs.builds }}
+      CONTROL: ${{ needs.plan.outputs.control }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
 
       - name: Free disk space (the Wayland image is about 4 GB)
         if: matrix.image == 'wayland'
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
 
-      - name: Find the build to test
-        id: build
-        env:
-          INPUT_RUN_ID: ${{ inputs.build_run_id }}
-          BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
-        run: |
-          ID="${{ github.event.workflow_run.id || inputs.build_run_id }}"
-          WF=build-all.yaml; ART=oolite-linux-appimage-$FLAVOUR; LABEL=release-$FLAVOUR
-          if [ -z "$ID" ]; then
-            ID=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$WF" --branch "$GITHUB_REF_NAME" --status success -L 1 --json databaseId --jq '.[0].databaseId')
-          fi
-          [ -n "$ID" ] || { echo "No successful $WF run found for $GITHUB_REF_NAME" >&2; exit 1; }
-          # A run whose change touched only .claude/, Markdown or the UI-test framework skips the platform builds (#116) and
-          # uploads no AppImage. The game is unchanged, so test the newest AppImage built on the same branch. A run ID given
-          # by hand is never swapped: if it has no AppImage, the download fails and says so.
-          has_appimage() { gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1/artifacts?name=$ART" --jq '[.artifacts[] | select(.expired | not)] | length'; }
-          if [ -z "$INPUT_RUN_ID" ] && [ "$(has_appimage "$ID")" = 0 ]; then
-            NEWEST=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$ART&per_page=100" \
-              --jq "[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == \"$BRANCH\")][0].workflow_run.id // empty")
-            [ -n "$NEWEST" ] || { echo "Run $ID built no AppImage, and no unexpired $ART artifact exists on $BRANCH" >&2; exit 1; }
-            echo "Run $ID skipped the platform builds (no game change), so testing the newest AppImage on $BRANCH, from run $NEWEST"
-            ID=$NEWEST
-          fi
-          echo "Testing the $SOURCE AppImage ($ART) from $WF run $ID"
-          { echo "id=$ID"; echo "artifact=$ART"; echo "label=$LABEL"; } >> "$GITHUB_OUTPUT"
+      - name: Render device for KWin without a GPU (/dev/udmabuf, KDE 527906)
+        if: contains(matrix.devices, '/dev/udmabuf')
+        run: sudo modprobe udmabuf && sudo chmod 666 /dev/udmabuf && ls -l /dev/udmabuf
 
-      - name: Download the AppImage
-        uses: actions/download-artifact@v7
-        with:
-          name: ${{ steps.build.outputs.artifact }}
-          run-id: ${{ steps.build.outputs.id }}
-          github-token: ${{ github.token }}
-          path: appimage
+      - name: Download the builds
+        working-directory: tools/oolite-ui-test-framework
+        run: |
+          set -o pipefail
+          # shellcheck disable=SC2086  # BUILDS is a list of words on purpose
+          ./uitest.py fetch $BUILDS --out "$RUNNER_TEMP/builds" | tee builds.txt
 
       - uses: docker/setup-buildx-action@v3
 
@@ -148,25 +153,81 @@ jobs:
           cache-to: type=gha,mode=max,scope=uitest-${{ matrix.image }}
 
       - name: Run the UI tests
-        id: run
+        working-directory: tools/oolite-ui-test-framework
+        env:
+          ENVS: ${{ matrix.envs }}
+          IMAGE: ${{ matrix.image }}
+          RUNS: ${{ inputs.runs }}
+          TESTS: ${{ inputs.tests }}
+          SCREEN: ${{ inputs.screen }}
+        run: |
+          mapfile -t builds < builds.txt
+          desc="CI #${{ github.run_number }}: $IMAGE desktops ($ENVS), builds: $BUILDS, $RUNS run(s), screen $SCREEN"
+          opts=(--env "$ENVS" --runs "$RUNS" --screens "$SCREEN" --toggle --desc "$desc")
+          [ -z "$TESTS" ] || opts+=(--tests "$TESTS")
+          # each build's result set is results/ci-<image>-<label>, whether one build or several
+          if [ ${#builds[@]} -eq 1 ]; then
+            ./uitest.py run "${builds[0]}" "${opts[@]}" --name "ci-$IMAGE-${builds[0]%%:*}"
+          else
+            ./uitest.py "${builds[@]}" --control "$CONTROL" "${opts[@]}" --name "ci-$IMAGE"
+          fi
+
+      - name: Make the results readable (the containers write as root)
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" tools/oolite-ui-test-framework/results || true
+
+      - name: Keep the results (result sets, report, game logs, screenshots)
+        uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: ui-results-${{ matrix.image }}
+          path: tools/oolite-ui-test-framework/results/
+          retention-days: 14
+
+  summary:
+    needs: [plan, desktops]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    env:
+      LABELS: ${{ needs.plan.outputs.labels }}
+      CONTROL: ${{ needs.plan.outputs.control }}
+      DESC: "CI #${{ github.run_number }}: builds ${{ inputs.builds }} on ${{ inputs.desktops }}, ${{ inputs.runs }} run(s)"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: ui-results-*
+          path: jobs
+      - name: One desktop matrix for the whole run
         working-directory: tools/oolite-ui-test-framework
         run: |
-          APP=$(find "$GITHUB_WORKSPACE/appimage" -name '*.AppImage' | head -1)
-          chmod +x "$APP"
-          ./uitest.py "${{ steps.build.outputs.label }}:$APP" --env "${{ matrix.envs }}" --runs "$RUNS" --toggle --name "ci-${{ matrix.image }}" \
-              --desc "CI: ${{ matrix.image }} environments, $SOURCE AppImage (${{ steps.build.outputs.artifact }}) from run ${{ steps.build.outputs.id }}, $RUNS run(s)"
-
+          mkdir -p results
+          for l in $LABELS; do
+            # ci-<image>-<label>.raw: image names have no '-', labels may (rel264+libdecor-c), so match the whole label
+            sets=()
+            while IFS= read -r f; do
+              b=$(basename "$f" .raw); b=${b#ci-}; [ "${b#*-}" = "$l" ] && sets+=("$f")
+            done < <(find "$GITHUB_WORKSPACE/jobs" -name 'ci-*.raw' | sort)
+            [ ${#sets[@]} -gt 0 ] || { echo "no job kept a result set for $l" >&2; exit 1; }
+            ./uitest.py merge "results/all-$l" "${sets[@]}"
+          done
+          if [ "$LABELS" = "$CONTROL" ]; then
+            ./uitest.py --report-only "results/all-$CONTROL.raw" --report results/summary.md --control "$CONTROL" --candidates ""
+          else
+            cands=(); for l in $LABELS; do [ "$l" = "$CONTROL" ] || cands+=(--candidate "results/all-$l"); done
+            ./uitest.py compare --control "results/all-$CONTROL" "${cands[@]}" --report results/summary.md --desc "$DESC"
+          fi
       - name: Report in the job summary
         if: always()
         working-directory: tools/oolite-ui-test-framework
         run: |
-          [ -f "results/ci-${{ matrix.image }}.md" ] && cat "results/ci-${{ matrix.image }}.md" >> "$GITHUB_STEP_SUMMARY" || echo "No report was written." >> "$GITHUB_STEP_SUMMARY"
-          sudo chown -R "$(id -u):$(id -g)" results || true
-
-      - name: Keep the results (report, raw lines, game logs, screenshots)
+          [ -f results/summary.md ] && cat results/summary.md >> "$GITHUB_STEP_SUMMARY" || echo "No report was written." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
         if: always()
-        uses: actions/upload-artifact@v6
         with:
-          name: ui-test-results-${{ env.SOURCE }}-${{ matrix.image }}
+          name: ui-results-summary
           path: tools/oolite-ui-test-framework/results/
           retention-days: 14

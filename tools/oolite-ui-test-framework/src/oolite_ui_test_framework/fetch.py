@@ -7,6 +7,8 @@ SOURCE is one of:
                             made it (a run that changed no game code builds none, #116)
   release:[OWNER/REPO@]TAG  a release's deployment AppImage, *-deployment-x86_64.AppImage, not the QuickJS one (REPO default:
                             OoliteProject/oolite, where the game's releases are published)
+  release:[OWNER/REPO@]latest  the newest release, pre-releases included: upstream publishes every 1.93 build as a pre-release,
+                            which GitHub's own "latest release" leaves out
   url:https://...           any AppImage on the web, e.g. a release's QuickJS build
 
 LABEL names the build in the report: what it is or its one significant change (rel264, up266, rel264+libdecor-c), never "test" or
@@ -82,7 +84,12 @@ def locate(label, kind, repo, ref, api=gh_json, env=None):
             have = ", ".join(a["name"] + (" (expired)" if a["expired"] else "") for a in arts) or "none"
             raise FetchError("%s: run %s of %s has no unexpired %s artifact. It has: %s" % (label, ref, repo, ARTIFACT, have))
         return "artifact", "repos/%s/actions/artifacts/%s/zip" % (repo, ok[0]["id"])
-    rel = api("repos/%s/releases/tags/%s" % (repo, ref))
+    if ref == "latest":
+        rels = [r for r in api("repos/%s/releases?per_page=20" % repo) if not r.get("draft")]
+        if not rels: raise FetchError("%s: %s has no releases" % (label, repo))
+        rel = rels[0]; ref = rel["tag_name"]   # the API lists the newest first
+    else:
+        rel = api("repos/%s/releases/tags/%s" % (repo, ref))
     assets = [a for a in rel["assets"] if a["name"].endswith("-deployment-x86_64.AppImage") and "quickjs" not in a["name"]]
     if len(assets) != 1:
         raise FetchError("%s: release %s of %s has %d plain deployment AppImages (assets: %s); give the one you want as url:" % (

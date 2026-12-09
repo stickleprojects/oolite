@@ -30,7 +30,8 @@
 #           distro (the host distribution, for an environment that exists to test one, e.g. "Fedora 44": shown in report rows)
 #
 # [sets]    named lists of environments, for `uitest ci-plan` (#108): name = ["env", ...]. A set's name may not be an environment's or
-#           a built-in selection's (all, x11, xwayland, wayland). Members CI cannot run (host, headed, stages) are left out there.
+#           a built-in selection's (all, x11, xwayland, wayland, or an OS: arch, debian, fedora, ubuntu). Members CI cannot run (host, headed,
+#           stages) are left out there.
 #
 # [images.<name>] dockerfile, tag, and os: the distribution the image is built FROM ("Debian 12"). The desktop matrix's OS column is an
 # environment's distro if it has one (the stages environments), else its image's os (#102).

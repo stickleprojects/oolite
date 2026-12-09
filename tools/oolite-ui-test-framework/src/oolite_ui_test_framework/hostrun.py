@@ -540,6 +540,48 @@ def read_set(path):
     return raw, labels[0], lines
 
 
+SAME_IN_A_MERGE = ("label", "sha256", "runs", "screens", "toggle", "tests")   # what makes two sets' counts mean the same thing
+
+
+def merge_sets(sets, stem):
+    """One build's result sets from separate runs (CI: one job per Docker image, #108) -> <stem>.raw, one set over all their
+    environments, which `uitest compare` and --report-only read like any other. The sets must be of the same build, run the same way,
+    on different environments. -> the merged raw path."""
+    read = [read_set(x) for x in sets]
+    heads = []
+    for raw, _, lines in read:
+        h = next((json.loads(ln[4:]) for ln in lines if ln.startswith("SET ")), None)
+        if h is None: _die("%s has no SET line (made before result sets had one): rerun it to merge it" % raw)
+        heads.append(h)
+    for k in SAME_IN_A_MERGE:
+        vals = {json.dumps(h.get(k)) for h in heads}
+        if len(vals) > 1: _die("the sets differ in %s (%s): merge only one build's sets, run the same way" % (k, ", ".join(sorted(vals))))
+    envs = [e for h in heads for e in h["envs"]]
+    twice = sorted({e for e in envs if envs.count(e) > 1})
+    if twice: _die("%s is in more than one set: its runs would be counted twice" % ", ".join(twice))
+    head = dict(heads[0], name=os.path.basename(stem), envs=envs, merged=[raw for raw, _, _ in read])
+    out = ["SET " + json.dumps(head)]
+    out += [ln for ln in read[0][2] if ln.startswith(("PURPOSE ", "BUILD "))]
+    for _, _, lines in read: out += [ln for ln in lines if not ln.startswith(("SET ", "PURPOSE ", "BUILD "))]
+    os.makedirs(os.path.dirname(stem) or ".", exist_ok=True)
+    open(stem + ".raw", "w").write("\n".join(out) + "\n")
+    with open(stem + "-env.txt", "w") as f:
+        for raw, _, _ in read:
+            env = raw[:-4] + "-env.txt"
+            f.write("== %s\n" % raw + (open(env).read() if os.path.exists(env) else "(no environment file)\n") + "\n")
+    return stem + ".raw"
+
+
+def merge_main(argv):
+    p = argparse.ArgumentParser(prog="uitest merge", description="Join one build's result sets from separate runs into one set (#108).")
+    p.add_argument("out", help="the merged set: results/<name> (writes <name>.raw and <name>-env.txt)")
+    p.add_argument("sets", nargs="+", help="result sets of the same build: results/<name> or results/<name>.raw")
+    a = p.parse_args(argv)
+    raw = merge_sets(a.sets, re.sub(r"\.raw$", "", a.out))
+    say("merged %d set%s into %s" % (len(a.sets), "" if len(a.sets) == 1 else "s", raw))
+    return 0
+
+
 def compare_sets(control, candidates, stem, desc=""):
     """Join the result sets into <stem>.raw (one PURPOSE line, every set's other lines) -> (raw path, control label, candidate labels)."""
     sets = [read_set(control)] + [read_set(c) for c in candidates]
@@ -640,6 +682,9 @@ def main(argv=None):
         try: return compare_main(argv[1:])
         except SystemExit as e: return e.code if isinstance(e.code, int) else EXIT_ERROR
     if argv[:1] == ["tests"]: return list_tests(argv[1:])
+    if argv[:1] == ["merge"]:
+        try: return merge_main(argv[1:])
+        except SystemExit as e: return e.code if isinstance(e.code, int) else EXIT_ERROR
     if argv[:1] == ["fetch"]:
         from . import fetch
         try: return fetch.main(argv[1:])

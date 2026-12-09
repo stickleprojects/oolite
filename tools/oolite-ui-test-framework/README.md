@@ -135,6 +135,41 @@ one result set per build (`<OUT>/<label>.raw` and `.md`) and the comparison (`<O
 **How long.** About 34 cells per build with the defaults (6 X11 environments x 3 screens + 8 Wayland x 2), 5 runs each, so roughly
 68 cells for two builds. At the usual 1-2 min per run with `--toggle`, that is about 6-12 hours. Lower `RUNS`, or narrow the environments or screens, for a shorter run.
 
+## In CI (GitHub Actions)
+
+`.github/workflows/ui-tests.yaml` (#108) runs the tests on GitHub's runners, started by hand: **Actions > UI tests > Run
+workflow**, or `gh workflow run`. It runs on the branch you start it on (`--ref`).
+
+| Input | What it takes | Default |
+|---|---|---|
+| `builds` | builds to test, space separated, `LABEL=SOURCE`. SOURCE: `run:latest` (the newest AppImage built on the branch), `run:ID` (a build-all run), `release:latest` (the newest OoliteProject/oolite release, pre-releases included), `release:TAG`, `url:https://...`. The label names the build in the report | `ci=run:latest` |
+| `desktops` | `all`, a session (`x11`, `xwayland`, `wayland` = native Wayland), an OS (`arch`, `debian`, `fedora`, `ubuntu`), a `[sets]` name from `environments.toml`, or environment names; comma separated, `+` for the desktops in both (`ubuntu+wayland`) | `all` |
+| `runs` | runs per desktop: 3 for a verdict, 1 for a quick look | `3` |
+| `control` | with several builds, the label the others are compared against | the first build |
+| `tests` | only these tests (`has_frame,f12_toggle`) | every test |
+| `screen` | screen size | `1920x1080` |
+
+```
+# the branch's own build, every desktop
+gh workflow run ui-tests.yaml --ref my-branch -f builds="mine=run:latest" -f desktops=all
+# the latest release, native Wayland only
+gh workflow run ui-tests.yaml -f builds="rel=release:latest" -f desktops=wayland
+# the branch against the latest release: a verdict per desktop (FIXED, REGRESSED ...)
+gh workflow run ui-tests.yaml --ref my-branch -f builds="rel=release:latest mine=run:latest" -f control=rel
+```
+
+The `plan` job checks both selections first (`uitest ci-plan`, `uitest fetch --check`), so a misspelt desktop or a missing
+build fails in seconds, naming what exists. Then one job per Docker image runs its desktops, and `summary` merges every job's
+results (`uitest merge`) into one desktop matrix, in the run's summary page and in the `ui-results-summary` artifact.
+
+Not on a GitHub runner: the live desktop, headed KWin, and (until #108 phase 2) the GNOME stages. `all` leaves them out and the
+plan says so; naming one fails. `ubuntu+wayland` is only GNOME, so it runs on the laptop for now:
+`./uitest.py run mine:/path/Oolite.AppImage --env gnome-wayland-native,gnome-wayland-x11 --runs 3 --toggle --desc "..."`.
+
+The same commands run locally: `./uitest.py ci-plan arch+xwayland` shows the jobs a selection makes, `./uitest.py fetch
+rel=release:latest --out work/scratch/builds` downloads a build, and `./uitest.py merge results/all results/a results/b` joins one
+build's result sets.
+
 ## Output files (`results/<name>.*`)
 
 | File | Contents |

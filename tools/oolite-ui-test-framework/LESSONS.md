@@ -158,6 +158,12 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
   measurement). Two checks keep the scripts honest: offline, every environment's script must name its `probes`; live, the
   precondition `observe_stage_agrees` runs the script beside the tests' probes. Screenshots stay refused on weston: a second VNC
   client would stop it (#53, #80).
+- **CI reads the desktops from environments.toml, and checks every input before it runs.** The old workflow listed its 12
+  desktops by hand, tested only the AppImage just built, and ran by itself after every build, which cost build minutes, so it was
+  turned off (2026-12-07). Its last run had failed on one test (sway-xwayland keys, 1 run) while its report said "4 passed" (#124).
+  Now `uitest ci-plan` turns a selection into one job per Docker image, `uitest fetch` takes any build (run, release, URL), and
+  `uitest merge` joins the jobs' result sets into one desktop matrix. A test of the merge compares the whole matrix section with
+  one run's: its first version compared the section's heading only, and passed for that reason (#108).
 - **Whatever makes a probe closes it, on every way out.** A kwin probe starts `dbus-monitor` (and loads a watcher script into
   KWin) as soon as it is made. `probes observe` (#80) and a plugin test never closed theirs: each kwin `observe.sh` call left both
   running for the rest of the session, and each host run of the test left a `dbus-monitor` on the desktop's session bus, orphaned to
