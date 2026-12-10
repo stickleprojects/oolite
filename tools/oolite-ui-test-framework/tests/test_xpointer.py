@@ -21,6 +21,8 @@ def test_no_x_server_says_nothing():
 def test_the_window_under_the_pointer_is_the_first_with_a_class_from_the_root_down():
     d = Display(Win(0x400001, None, Win(0x400002, "Oolite")))   # a frame with no class, the game's window inside it
     assert xpointer.view(d, {"DISPLAY": ":1"}) == "X server: pointer at (960, 841), over Oolite" and d.closed
+    # mutter frames an X client in a named window of its own: the game inside it is what the pointer is over (seen in CI, #128)
+    assert xpointer.view(Display(Win(0x400001, "mutter-x11-frames", Win(0x600002, "oolite"))), {"DISPLAY": ":1"}).endswith("over oolite")
     assert xpointer.view(Display(Win(0x400001)), {"DISPLAY": ":1"}) == "X server: pointer at (960, 841), over an unnamed window 0x400001"
     assert xpointer.view(Display(None, 0, 0), {"DISPLAY": ":1"}) == "X server: pointer at (0, 0), over no window (the root)"
 
