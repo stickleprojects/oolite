@@ -37,6 +37,10 @@ def test_splash_has_no_title_bar():
     assert check_splash_has_no_title_bar({"splash_frame": 0}) == (PASSED, "")
     assert check_splash_has_no_title_bar({"splash_frame": "1"})[0] == FAILED
     assert check_splash_has_no_title_bar({"splash_frame": 1, "exited": 1})[0] == FAILED
+    # #143: a NOT MEASURABLE says which window sizes the sampler saw
+    why = check_splash_has_no_title_bar({"startup_sizes": "1280x720@2500"})
+    assert why[0] == SKIPPED and why[1].endswith("; window sizes seen (WxH@ms): 1280x720@2500")
+    assert check_splash_has_no_title_bar({})[1].endswith("no probe here sees its title bar")   # data from before #143
     assert check_splash_has_no_title_bar({"splash_frame": "NA", "exited": "1"}) == (FAILED, "the game window was gone (game exited)")
     o, why = check_splash_has_no_title_bar({"splash_frame": None})
     assert o == SKIPPED and why.startswith("NOT MEASURABLE")

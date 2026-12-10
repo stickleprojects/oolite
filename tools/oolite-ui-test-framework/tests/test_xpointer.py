@@ -31,3 +31,45 @@ def test_an_x_error_is_reported_not_raised():
     class Broken(Display):
         def screen(self): raise RuntimeError("connection lost")
     assert xpointer.view(Broken(None), {"DISPLAY": ":1"}) == "X server: unknown (connection lost)"
+
+
+class Event:
+    def __init__(self, type_, window, x=0, y=0): self.type, self.window, self.event_x, self.event_y = type_, window, x, y
+
+
+class WatchDisplay:
+    """A display whose tree is root > frame (mutter-x11-frames) > game (oolite), with queued events."""
+    def __init__(self, events=()):
+        self.game = WinT(0x600002, ("oolite", "oolite")); self.frame = WinT(0x400001, ("mutter-x11-frames", "mutter-x11-frames"), [self.game])
+        self.root = WinT(0x1, None, [self.frame]); self.events = list(events); self.closed = self.synced = False
+    def screen(self): return type("S", (), {"root": self.root})()
+    def sync(self): self.synced = True
+    def pending_events(self): return len(self.events)
+    def next_event(self): return self.events.pop(0)
+    def close(self): self.closed = True
+
+
+class WinT:
+    def __init__(self, wid, cls, children=()): self.id, self.cls, self.children, self.mask = wid, cls, list(children), None
+    def get_wm_class(self): return self.cls
+    def query_tree(self): return type("T", (), {"children": self.children})()
+    def change_attributes(self, event_mask): self.mask = event_mask
+
+
+def test_the_watch_listens_on_the_game_s_window_and_counts_what_the_x_server_sent_it():
+    X = xpointer
+    d = WatchDisplay()
+    w = xpointer.Watch.start(env={"DISPLAY": ":1"}, display=d)
+    assert w.window is d.game and d.game.mask & X.POINTER_MOTION_MASK and d.frame.mask is None
+    d.events = [Event(X.ENTER_NOTIFY, d.game), Event(X.MOTION_NOTIFY, d.game, 641, 645), Event(X.MOTION_NOTIFY, d.game, 640, 645),
+                Event(X.MOTION_NOTIFY, d.frame, 5, 5)]   # another window's event is not the game's
+    assert w.summary() == "X server sent the game's window 2 motion events, the last at (640, 645); 1 enter, 0 leave" and d.closed
+
+
+def test_no_motion_is_said_plainly_and_no_window_or_x_server_gives_no_watch():
+    X = xpointer
+    d = WatchDisplay(); w = xpointer.Watch.start(env={"DISPLAY": ":1"}, display=d)
+    assert w.summary() == "X server sent the game's window 0 motion events; 0 enter, 0 leave"
+    assert xpointer.Watch.start(env={}) is None
+    d = WatchDisplay(); d.root.children = []
+    assert xpointer.Watch.start(env={"DISPLAY": ":1"}, display=d) is None and d.closed

@@ -257,3 +257,12 @@ def test_a_probe_that_breaks_records_unknown_and_never_fails_the_run(monkeypatch
     monkeypatch.setattr(scenarios, "libraries_loaded", boom)
     rec = startup([(1.0, splash()), (4.0, FINAL)])
     assert (rec["decor_plugin"], rec["host_gtk"]) == (None, None)
+
+
+def test_startup_records_each_window_size_seen_and_when():
+    # #143: on GNOME XWayland half the runs saw no size change, so the splash was not measured; this says what was seen instead
+    rec = startup([(1.0, splash()), (4.0, FINAL)])
+    sizes = rec["startup_sizes"].split(",")
+    assert [s.split("@")[0] for s in sizes] == ["768x768", "1280x720"]
+    assert int(sizes[0].split("@")[1]) < int(sizes[1].split("@")[1])
+    assert startup([(1.0, FINAL)])["startup_sizes"].split("@")[0] == "1280x720"   # the game window only: the splash was missed
