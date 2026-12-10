@@ -231,6 +231,10 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
 - **Give the slow, heavy desktops their own pipeline.** The GNOME images are about 5 GB each and GNOME takes about 6 minutes a run,
   so running them in the main pipeline would double its time and overfill GitHub's 10 GB cache. `ui-tests-gnome.yaml` runs them one job
   per desktop, and `uitest ci-plan --gnome` plans it from the same `environments.toml` (#140).
+- **Follow the pointer hop by hop, without screenshots.** A click whose pointer never reached the game (#128) can be lost in
+  GNOME Shell, in XWayland or in the game. uitest-shellinput logs where GNOME Shell put the pointer and the actor and window
+  under it; each click logs where the X server has it (`pointer-<env>.log`, xpointer.py), and a failed `pointer_reaches_game`
+  adds that too. Only the last hop, the game, needs its crosshair on screen.
 - **Software rendering hides timing**: every headless environment uses llvmpipe; frame times are not what users see (#48).
 
 ## Still open

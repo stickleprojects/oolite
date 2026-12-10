@@ -11,7 +11,7 @@ while the window is blank, frozen or transparent fails here. Waits return as soo
 import os
 import time
 
-from . import game_log, png, preconditions, render_check, screen
+from . import game_log, png, preconditions, render_check, screen, xpointer
 from .ui import pages
 from .ui.components import crosshair
 
@@ -121,6 +121,7 @@ class App:
         self._check_window_size()
         self.session.mouse_move(x + 1, y); self.session.mouse_move(x, y)     # two moves: the game ignores the first motion after it warps the pointer
         self.clock.sleep(settle)
+        self._log_pointer(x, y)
         self._check_pointer_reaches_game(x, y)
         t0 = self.clock.monotonic()
         self.session.mouse_down()
@@ -144,7 +145,18 @@ class App:
             reason = preconditions.pointer_reaches_game(crosshair.at(s, x, y), crosshair.at(s, *centre), (x, y), centre)
             if reason is None: return
             if i < tries - 1: self.clock.sleep(wait)
-        preconditions.check("pointer_reaches_game", reason)
+        seen = xpointer.view()   # where the X server has the pointer: did it get past GNOME Shell? (#128)
+        preconditions.check("pointer_reaches_game", reason + (" [%s]" % seen if seen else ""))
+
+    def _log_pointer(self, x, y):
+        """With UITEST_POINTER_LOG set (the GNOME stages cells), log where the X server has the pointer at every click, beside
+        uitest-shellinput's log of where GNOME Shell put it (#128). Never fails the click."""
+        path = os.environ.get("UITEST_POINTER_LOG")
+        if not path: return
+        seen = xpointer.view() or "no X server"
+        try:
+            with open(path, "a") as f: f.write("%s click at (%d, %d) in the game window: %s\n" % (time.strftime("%H:%M:%S", time.gmtime()), x, y, seen))
+        except OSError: pass
 
     def _check_window_size(self):
         """The game maps the pointer with the window size it asked for, so a window the window manager resized gets clicks in the wrong place (#42)."""
