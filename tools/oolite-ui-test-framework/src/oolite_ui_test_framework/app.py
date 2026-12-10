@@ -121,7 +121,12 @@ class App:
         self._check_window_size()
         watch = xpointer.Watch.start()   # the motion the X server sends the game's window during the moves (#128); None without X
         mark = game_log.out_log_size(self.game)   # and what SDL in the game got (SDL_EVENT_LOGGING in the GNOME stages cells)
+        away = self._away_from(x, y)
         try:
+            # From the second run in one desktop session the pointer is already on the target, left there by the run before, so the
+            # click would prove nothing about motion (CI run 48480584407: SDL got no motion in runs 2-10). Start from the window
+            # centre, inside the window so no window manager moves the focus.
+            if away: self.session.mouse_move(*away)
             self.session.mouse_move(x + 1, y); self.session.mouse_move(x, y)     # two moves: the game ignores the first motion after it warps the pointer
             self.clock.sleep(settle)
         finally:
@@ -137,6 +142,14 @@ class App:
                 self.clock.sleep(poll)
         finally:
             self.session.mouse_up()
+
+    def _away_from(self, x, y):
+        """The game window's centre, where a click's pointer starts so that it always travels (#128); None when that is (x, y) itself,
+        or without a screenshot to size the window by."""
+        s = self.last or self.screenshot()
+        if s is None: return None
+        c = (s.w // 2, s.h // 2)
+        return None if c == (x, y) else c
 
     def _check_pointer_reaches_game(self, x, y, sent="", tries=3, wait=0.5):
         """Fails as PRECONDITION pointer_reaches_game when the game's crosshair is still at the window centre after the pointer moved to
