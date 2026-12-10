@@ -17,8 +17,8 @@ precondition holds, else the reason; checks that do not apply in an environment 
                       output): the game still maps the pointer with the size it asked for, so clicks select the wrong rows (#42)
   observe_stage_agrees  the desktop's observe.sh (stages/, what a person debugging by hand runs) sees the game window as the tests'
                       probes do: it runs the same probes, so a difference means the script and environments.toml have drifted (#80)
-  pointer_reaches_game  the game's crosshair stayed at the window centre after the pointer moved: in some headless GNOME 51 sessions
-                      the virtual pointer never reaches the game, for the whole session, with any build (#128)
+  pointer_reaches_game  a click did not work, and the game's crosshair had stayed at the window centre after the pointer moved: the
+                      pointer never reached the game (#128). A click that works passes, whatever the crosshair showed
 """
 import json
 import os
@@ -168,8 +168,8 @@ def pointer_reaches_game(at_point, at_centre, point, centre, apart=32):
     screen) or a point within `apart` pixels of the centre (the two cannot be told apart) says nothing, so it holds."""
     if at_point or not at_centre: return None
     if abs(point[0] - centre[0]) <= apart and abs(point[1] - centre[1]) <= apart: return None
-    return ("the game's crosshair stayed at the window centre %s after the pointer moved to %s: the pointer does not reach the game, "
-            "so no click can work (headless GNOME's virtual pointer does this in some sessions, #128)" % (tuple(centre), tuple(point)))
+    return ("the game's crosshair stayed at the window centre %s after the pointer moved to %s, and the click did not work: the pointer "
+            "did not reach the game (#128)" % (tuple(centre), tuple(point)))
 
 
 def observe_stage_agrees(session, run=subprocess.run):

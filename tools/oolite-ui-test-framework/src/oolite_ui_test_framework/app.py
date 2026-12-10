@@ -117,7 +117,10 @@ class App:
         """Point at (x, y) in window pixels and hold button 1 until cond() is true, then release it; at most `cap` seconds. The game reads the
         mouse once per frame like the keys, and works out which row is under the pointer when it draws, so the pointer is left there for
         `settle` seconds before the press. A held click does not repeat (unlike a key), so holding it for several frames is harmless.
-        Returns whether cond() became true. Fails as PRECONDITION window_size_as_requested in a window not the size the game asked for."""
+        Returns whether cond() became true. Fails as PRECONDITION window_size_as_requested in a window not the size the game asked for.
+        The click is always made, and judged only by cond(): the game's crosshair and the pointer's hops are diagnostics. Only a click
+        that did not work, after a pointer the game's crosshair never followed, fails as PRECONDITION pointer_reaches_game (#128: the
+        test once stopped before clicking when the pointer had not needed to move, and the game had drawn no crosshair for it)."""
         self._check_window_size()
         watch = xpointer.Watch.start()   # the motion the X server sends the game's window during the moves (#128); None without X
         mark = game_log.out_log_size(self.game)   # and what SDL in the game got (SDL_EVENT_LOGGING in the GNOME stages cells)
@@ -132,16 +135,18 @@ class App:
         finally:
             sent = "; ".join(filter(None, [watch.summary() if watch else "", game_log.sdl_motion_since(self.game, mark)]))
         self._log_pointer(x, y, sent)
-        self._check_pointer_reaches_game(x, y, sent)
-        t0 = self.clock.monotonic()
+        lost = self._pointer_not_followed(x, y, sent)   # a diagnosis, never a verdict on its own
+        t0 = self.clock.monotonic(); ok = False
         self.session.mouse_down()
         try:
             while True:
-                if cond(): return True
-                if self.clock.monotonic() - t0 >= cap: return False
+                if cond(): ok = True; break
+                if self.clock.monotonic() - t0 >= cap: break
                 self.clock.sleep(poll)
         finally:
             self.session.mouse_up()
+        if not ok and lost: preconditions.check("pointer_reaches_game", lost)
+        return ok
 
     def _away_from(self, x, y):
         """The game window's centre, where a click's pointer starts so that it always travels (#128); None when that is (x, y) itself,
@@ -151,20 +156,20 @@ class App:
         c = (s.w // 2, s.h // 2)
         return None if c == (x, y) else c
 
-    def _check_pointer_reaches_game(self, x, y, sent="", tries=3, wait=0.5):
-        """Fails as PRECONDITION pointer_reaches_game when the game's crosshair is still at the window centre after the pointer moved to
-        (x, y), looking `tries` times `wait` seconds apart (a slow frame may not show the move yet). In some headless GNOME sessions the
-        virtual pointer never reaches the game (#128); that is the environment, not a click that went wrong."""
+    def _pointer_not_followed(self, x, y, sent="", tries=3, wait=0.5):
+        """Why the game's crosshair is still at the window centre after the pointer moved to (x, y), with where the pointer got to on
+        the way (#128); None when it followed, or without a screenshot. Looks `tries` times `wait` seconds apart (a slow frame may not
+        show the move yet)."""
         reason = None
         for i in range(tries):
             s = self.screenshot()
-            if s is None: return
+            if s is None: return None
             centre = (s.w // 2, s.h // 2)
             reason = preconditions.pointer_reaches_game(crosshair.at(s, x, y), crosshair.at(s, *centre), (x, y), centre)
-            if reason is None: return
+            if reason is None: return None
             if i < tries - 1: self.clock.sleep(wait)
         seen = "; ".join(filter(None, [xpointer.view(), sent]))   # did the pointer get past GNOME Shell, and was the game sent it? (#128)
-        preconditions.check("pointer_reaches_game", reason + (" [%s]" % seen if seen else ""))
+        return reason + (" [%s]" % seen if seen else "")
 
     def _log_pointer(self, x, y, sent=""):
         """With UITEST_POINTER_LOG set (the GNOME stages cells), log where the X server has the pointer at every click and the

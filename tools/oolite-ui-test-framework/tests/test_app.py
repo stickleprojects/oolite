@@ -282,9 +282,9 @@ def with_crosshair(s, x, y):
 
 class PointerSession(MouseSession):
     """MouseSession whose game draws its crosshair: at the window centre until the pointer reaches it (`follows`), then at the pointer,
-    `lag` screenshots after the move (a slow frame)"""
-    def __init__(self, backend, follows=True, lag=0):
-        super().__init__(backend, works=follows); self.follows = follows; self.lag = lag
+    `lag` screenshots after the move (a slow frame). `clicks_work` (default: follows) says whether a press selects the row."""
+    def __init__(self, backend, follows=True, lag=0, clicks_work=None):
+        super().__init__(backend, works=follows if clicks_work is None else clicks_work); self.follows = follows; self.lag = lag
         self.still = with_crosshair(with_bar(1280, 720, 1), 640, 360); backend.frames = [self.still]
     def mouse_move(self, x, y):
         super().mouse_move(x, y)
@@ -297,14 +297,21 @@ def test_a_pointer_that_never_reaches_the_game_is_a_precondition_not_a_click_fai
     a = appmod.App(PointerSession(Backend([]), follows=False), Game(), clock=Clock())
     with pytest.raises(appmod.preconditions.PreconditionFailed, match="pointer_reaches_game: the game's crosshair stayed at the window centre"):
         a.title_menu.select("Game Options")
-    assert a.session.clicks == []                                 # judged before the button goes down
+    assert len(a.session.clicks) == 1                              # the click is always made, and judged by what it did
+
+
+def test_a_click_that_works_passes_whatever_the_crosshair_showed():
+    # #128: the test once stopped before clicking because the crosshair had not moved, when the pointer had not needed to move
+    a = appmod.App(PointerSession(Backend([]), follows=False, clicks_work=True), Game(), clock=Clock())
+    a.title_menu.select("Game Options")
+    assert len(a.session.clicks) == 1
 
 
 def test_the_failure_says_where_the_x_server_had_the_pointer(monkeypatch):
     # #128: GNOME Shell logs where it put the pointer; this says whether the X server (XWayland) got it, with no screenshot
     monkeypatch.setattr(appmod.xpointer, "view", lambda: "X server: pointer at (960, 841), over Oolite")
     a = appmod.App(PointerSession(Backend([]), follows=False), Game(), clock=Clock())
-    with pytest.raises(appmod.preconditions.PreconditionFailed, match=r"so no click can work .*\[X server: pointer at \(960, 841\), over Oolite\]"):
+    with pytest.raises(appmod.preconditions.PreconditionFailed, match=r"and the click did not work: the pointer did not reach the game .*\[X server: pointer at \(960, 841\), over Oolite\]"):
         a.title_menu.select("Game Options")
 
 
