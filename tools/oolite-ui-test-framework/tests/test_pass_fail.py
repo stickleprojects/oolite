@@ -58,3 +58,10 @@ def test_weston_native_places_windows_at_random():
     from oolite_ui_test_framework import registry
     envs, _ = registry.load()
     assert envs["weston-native"].random_placement and not envs["weston-xwayland"].random_placement and not envs["marco"].random_placement
+
+
+def test_a_not_measurable_splash_says_which_game_windows_the_x_server_mapped():
+    # #143: the X server's own record of the game's windows shows whether a splash was there to see
+    from oolite_ui_test_framework.pass_fail import check_splash_has_no_title_bar, SKIPPED
+    o, why = check_splash_has_no_title_bar({"startup_sizes": "1280x757@1130", "startup_x_windows": "768x768@640,1280x720@1020"})
+    assert o == SKIPPED and why.endswith("window sizes seen (WxH@ms): 1280x757@1130; game windows the X server mapped (WxH@ms): 768x768@640,1280x720@1020")

@@ -237,7 +237,9 @@ class Runner:
                 # each GNOME key and click, with the focus and the key events GNOME Shell saw (uitest-shellinput, #45), next to the test logs
                 "-e", "UITEST_SHELLINPUT_LOG=/tmp/out/%s.logs/shellinput-%s.log" % (self.name, e.name),
                 # and, at each click, where the X server has the pointer: whether it got past GNOME Shell (#128)
-                "-e", "UITEST_POINTER_LOG=/tmp/out/%s.logs/pointer-%s.log" % (self.name, e.name)]
+                "-e", "UITEST_POINTER_LOG=/tmp/out/%s.logs/pointer-%s.log" % (self.name, e.name),
+                # startup sampling wakes when the X server maps a game window, so a short splash is not missed (#143)
+                "-e", "UITEST_X_EVENTS=1"]
         return (["docker", "run", "--rm", "--init", "--name", cname] + mounts + cell + list(extra) + [stages.image_tag(e.cell[0], e.variant)]
                 + ["bash", "-c", script, "stages"] + pytest_cmd)
 

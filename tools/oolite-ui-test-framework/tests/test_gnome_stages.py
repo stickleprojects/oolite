@@ -156,6 +156,7 @@ def test_docker_command_runs_pytest_as_player_and_copies_the_output(tmp_path):
     i = cmd.index("oolite-stages-ubuntu-26.04")
     assert cmd[:6] == ["docker", "run", "--rm", "--init", "--name", "c1"] and "--user" not in cmd
     assert {"UITEST_STAGES=/uitest/stages", "UITEST_DISTRO=ubuntu-26.04", "UITEST_DESKTOP=gnome", "UITEST_SESSION=wayland"} <= set(cmd[:i])
+    assert "UITEST_X_EVENTS=1" in cmd[:i]   # startup sampling wakes on the X server's window events, so a short splash is seen (#143)
     # the stages' own tools (uitest-shellinput) are run by name: their bin must be on PATH where uitest run mounts them (#45: the
     # images put /stages/bin there, so every key test failed "uitest-shellinput is not installed")
     path = [x for x in cmd[:i] if x.startswith("PATH=")]
