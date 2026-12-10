@@ -1,4 +1,6 @@
 """Scenarios against a scripted fake session and a fake clock: no display, no game."""
+import pytest
+
 from oolite_ui_test_framework import geometry, raw_results, registry, scenarios
 from oolite_ui_test_framework.probes import common
 
@@ -266,3 +268,33 @@ def test_startup_records_each_window_size_seen_and_when():
     assert [s.split("@")[0] for s in sizes] == ["768x768", "1280x720"]
     assert int(sizes[0].split("@")[1]) < int(sizes[1].split("@")[1])
     assert startup([(1.0, FINAL)])["startup_sizes"].split("@")[0] == "1280x720"   # the game window only: the splash was missed
+
+
+class FakeMapWatch:
+    """xwindows.MapWatch on the fake clock: wait() wakes early at each time in `maps` (the X server mapped a game window)."""
+    def __init__(self, clk, maps, windows="768x768@600,1280x720@900"):
+        self.clk, self.maps, self.windows_ = clk, list(maps), windows; self.closed = False
+    def wait(self, seconds):
+        now = self.clk.monotonic(); due = [t for t in self.maps if now < t <= now + seconds]
+        if due: self.maps.remove(due[0]); self.clk.sleep(due[0] - now); return True
+        self.clk.sleep(seconds); return False
+    def windows(self): return self.windows_
+    def close(self): self.closed = True
+
+
+def test_a_splash_shorter_than_the_sample_interval_is_caught_when_the_x_server_maps_it(monkeypatch):
+    # #143: from the second launch the splash lasts only as long as the game loads; one shown from 0.6 s to 0.9 s falls between the
+    # samples at 0.5 s and 1.0 s, so the size change is never seen. With x_events the sampler looks the moment a game window maps.
+    script = [(0.6, splash()), (0.9, FINAL)]
+    clk = FakeClock()
+    assert scenarios.run_startup(FakeSession(clk, script), game(), scenarios.Opts(), clk)["splash_frame"] is None   # missed
+    clk = FakeClock(); w = FakeMapWatch(clk, [0.6, 0.9])
+    monkeypatch.setattr(scenarios.xwindows.MapWatch, "start", classmethod(lambda cls: w))
+    rec = scenarios.run_startup(FakeSession(clk, script), game(), scenarios.Opts(x_events=True), clk)
+    assert rec["splash_frame"] == 0 and rec["startup_sizes"].startswith("768x768@600,1280x720@900")
+    assert rec["startup_x_windows"] == "768x768@600,1280x720@900" and w.closed
+
+
+def test_without_x_events_no_watch_is_started(monkeypatch):
+    monkeypatch.setattr(scenarios.xwindows.MapWatch, "start", classmethod(lambda cls: pytest.fail("no watch without x_events")))
+    assert startup([(1.0, splash()), (4.0, FINAL)])["startup_x_windows"] is None

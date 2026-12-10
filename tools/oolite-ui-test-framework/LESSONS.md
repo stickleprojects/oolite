@@ -251,6 +251,13 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
   each slave device's raw event as well as the master's (6 for 3 moves). Warps (`xdotool mousemove`) make no raw motion; XTest and
   XWayland's devices do. For the last hop, SDL3 logs every event it hands the game with `SDL_EVENT_LOGGING=2` (to stderr, the game's
   `out.log`; no game change), so the pointer log says whether SDL got the motion and where.
+- **Wait on events, not on a clock, for something short-lived.** The game shows its splash only while it loads, then replaces it:
+  1.8 s on a cold start, about 0.9 s from the second launch on (the game log's "Loading complete in"). A sampler that looks every
+  half second missed it in 5 of 10 runs (#143). The X server tells any client that asks (SubstructureNotify on the root) about each
+  top-level window as it is created, with its size, and each one a window manager reparents into a frame on map; so in the GNOME
+  stages cells the startup sampler waits on those events and looks the moment a game window maps (`xwindows.MapWatch`,
+  `UITEST_X_EVENTS`), and records each game window it mapped (`startup_x_windows`). Native Wayland games make no X windows: there the
+  sampler keeps its fixed interval.
 - **A test that leaves state behind can make the next run's test prove nothing.** All runs of a GNOME cell share one desktop session,
   so from run 2 the pointer was already on the click target, left there by the run before: in CI run 48480584407 SDL in the game got
   no mouse motion in runs 2-10, and the click still passed. Each click now starts its pointer at the window centre, inside the window so

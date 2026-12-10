@@ -3,7 +3,10 @@ geometry.apply() turns geometry into dx/dy/centred later. Startup samples every 
 after the window size first changes, end = the state once it has not changed for `settle` s after post (at most 14 s, as trial.sh).
 splash_frame = whether any sample before that size change showed a title bar on the borderless splash (#94); NA when no size change
 was seen, because then the first sighting may have been the game window. startup_sizes = each window size seen, in order, with when
-(ms after the start of sampling), e.g. 768x768@500,1280x720@3000: what the sampler saw when it could not tell the splash apart (#143)."""
+(ms after the start of sampling), e.g. 768x768@500,1280x720@3000: what the sampler saw when it could not tell the splash apart (#143).
+With x_events (the GNOME stages cells), the sampler also wakes the moment the X server maps a game window, instead of only every
+`sample` s: the splash lasts only as long as the game loads, under a second from the second launch on, and fixed samples missed it in
+half the runs (#143). startup_x_windows = each game window the X server mapped, with its creation size and when (xwindows.py)."""
 import os
 import re
 import shutil
@@ -13,7 +16,7 @@ import time
 import dataclasses
 from dataclasses import dataclass
 
-from . import game_log, geometry
+from . import game_log, geometry, xwindows
 from .probes.common import Obs
 
 
@@ -25,6 +28,7 @@ class Opts:
     settle: float = 3.0   # stop sampling once post is taken and the window has not changed for this long; 0 = always sample for `wait`
     tol: int = geometry.DEFAULT_TOL
     toggle: bool = False
+    x_events: bool = False   # wake on the X server's window events too (xwindows.MapWatch), not only every `sample` s (#143)
 
 
 class Clock:
@@ -186,11 +190,10 @@ def decorated(o):
     return None if o.source == "x11" else o.framed
 
 
-def run_startup(session, game, opts=Opts(), clock=Clock):
-    """Sample until the window has settled (at most opts.wait seconds), then take the final observation. Returns the raw record
-    (geometry strings; no dx/dy yet)."""
-    t0 = clock.monotonic(); fsize = None; chg = None; spl = None; spl_dec = None; post = None; last = None; since = 0
-    sizes = []   # each window size seen, in order, with when (ms): why the splash could not be told apart (#143)
+def _sample_startup(session, opts, clock, watch, t0, sizes):
+    """The sampling loop of run_startup: (splash outer, ms of the first size change, splash title bar, post outer). Appends each new
+    window size to `sizes`. With a watch it waits on the X server's window events between samples (a new game window wakes it)."""
+    fsize = None; chg = None; spl = None; spl_dec = None; post = None; last = None; since = 0
     while True:
         el = (clock.monotonic() - t0) * 1000
         if el >= opts.wait * 1000: break
@@ -204,8 +207,23 @@ def run_startup(session, game, opts=Opts(), clock=Clock):
             if chg is None and _size(o) != fsize: chg = el
             if chg is None and decorated(o) is not None: spl_dec = max(spl_dec or 0, decorated(o))
             if chg is not None and post is None and el >= chg + opts.post_delay * 1000: post = o.outer
-        clock.sleep(opts.sample)
-    rec = {"tol": opts.tol, "startup_sizes": ",".join("%dx%d@%d" % (w, h, ms) for (w, h), ms in sizes[:8]) or None}
+        watch.wait(opts.sample) if watch else clock.sleep(opts.sample)
+    return spl, chg, spl_dec, post
+
+
+def run_startup(session, game, opts=Opts(), clock=Clock):
+    """Sample until the window has settled (at most opts.wait seconds), then take the final observation. Returns the raw record
+    (geometry strings; no dx/dy yet)."""
+    t0 = clock.monotonic()
+    sizes = []   # each window size seen, in order, with when (ms): why the splash could not be told apart (#143)
+    watch = xwindows.MapWatch.start() if opts.x_events else None
+    try:
+        spl, chg, spl_dec, post = _sample_startup(session, opts, clock, watch, t0, sizes)
+    finally:
+        x_windows = watch.windows() if watch else None
+        if watch: watch.close()
+    rec = {"tol": opts.tol, "startup_sizes": ",".join("%dx%d@%d" % (w, h, ms) for (w, h), ms in sizes[:8]) or None,
+           "startup_x_windows": x_windows or None}
     if not session.window_present(game):
         rec.update(frame=0, focus=0, centred=0, exited=1, dx=None, dy=None, splash_frame=spl_dec if chg is not None else None)
         return rec

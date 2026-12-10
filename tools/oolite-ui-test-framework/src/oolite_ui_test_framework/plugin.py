@@ -278,7 +278,8 @@ def session_mgr(request):
 @pytest.fixture(scope="session")
 def opts(request):
     c = request.config
-    return scenarios.Opts(wait=c.getoption("--ui-wait"), sample=c.getoption("--ui-sample"), settle=c.getoption("--ui-settle"), tol=c.getoption("--ui-tol"), toggle=c.getoption("--ui-toggle"))
+    return scenarios.Opts(wait=c.getoption("--ui-wait"), sample=c.getoption("--ui-sample"), settle=c.getoption("--ui-settle"), tol=c.getoption("--ui-tol"), toggle=c.getoption("--ui-toggle"),
+                          x_events=bool(os.environ.get("UITEST_X_EVENTS")))   # the GNOME stages cells: wake on X window events (#143)
 
 
 def _launch(request, case, session_mgr, opts, with_toggle):
