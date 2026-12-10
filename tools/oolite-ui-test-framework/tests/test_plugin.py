@@ -273,3 +273,16 @@ def test_precondition_exception_keeps_its_message_and_counts_as_a_test_failure(p
                for l in tests), out
     assert not any(l.startswith("HARD") for l in raw.splitlines()), raw
     assert "test_click" in out and "test_click                   0/2 (FAIL)" in out
+
+
+def test_the_gnome_stages_cells_turn_on_sdl_event_logging_for_the_game(monkeypatch):
+    """Where clicks are followed hop by hop (UITEST_POINTER_LOG, the GNOME stages cells, #128), SDL logs the events it hands the game."""
+    from oolite_ui_test_framework import plugin
+    cfg = type("C", (), {"getoption": lambda self, n: {"--ui-logs": "", "--ui-game-arg": [], "--ui-screen": "1920x1080"}[n]})()
+    case = type("K", (), {"app": "/x/Oolite.AppImage", "env": "gnome-wayland-x11", "label": "b", "run": 1})()
+    s = type("S", (), {"game_env": {"SDL_VIDEODRIVER": "x11"}, "primary": (0, 0, 1920, 1080)})()
+    monkeypatch.delenv("UITEST_POINTER_LOG", raising=False)
+    assert plugin._game(cfg, case, s, "main").env == {"SDL_VIDEODRIVER": "x11"}
+    monkeypatch.setenv("UITEST_POINTER_LOG", "/tmp/out/p.log")
+    assert plugin._game(cfg, case, s, "main").env == {"SDL_VIDEODRIVER": "x11", "SDL_EVENT_LOGGING": "2"}
+    assert s.game_env == {"SDL_VIDEODRIVER": "x11"}   # the session's own is left alone

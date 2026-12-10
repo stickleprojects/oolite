@@ -308,14 +308,45 @@ def test_the_failure_says_where_the_x_server_had_the_pointer(monkeypatch):
         a.title_menu.select("Game Options")
 
 
-def test_every_click_logs_where_the_x_server_had_the_pointer(monkeypatch, tmp_path):
+class FakeWatch:
+    started = 0
+    @classmethod
+    def start(cls): cls.started += 1; return cls()
+    def summary(self): return "X server sent the game's window 2 motion events, the last at (640, 645); 1 enter, 0 leave"
+
+
+def test_every_click_logs_where_the_x_server_had_the_pointer_and_what_it_sent_the_game(monkeypatch, tmp_path):
     log = tmp_path / "pointer.log"
     monkeypatch.setenv("UITEST_POINTER_LOG", str(log))
     monkeypatch.setattr(appmod.xpointer, "view", lambda: "X server: pointer at (960, 841), over Oolite")
+    monkeypatch.setattr(appmod.xpointer, "Watch", FakeWatch)
     a = appmod.App(PointerSession(Backend([])), Game(), clock=Clock())
     a.title_menu.select("Game Options")
     lines = log.read_text().splitlines()
-    assert len(lines) == 1 and lines[0].endswith("in the game window: X server: pointer at (960, 841), over Oolite")
+    assert len(lines) == 1 and lines[0].endswith("in the game window: X server: pointer at (960, 841), over Oolite; "
+                                                 "X server sent the game's window 2 motion events, the last at (640, 645); 1 enter, 0 leave")
+
+
+def test_the_failure_says_what_the_x_server_sent_the_game(monkeypatch):
+    monkeypatch.setattr(appmod.xpointer, "view", lambda: "X server: pointer at (960, 841), over oolite")
+    monkeypatch.setattr(appmod.xpointer, "Watch", FakeWatch)
+    a = appmod.App(PointerSession(Backend([]), follows=False), Game(), clock=Clock())
+    with pytest.raises(appmod.preconditions.PreconditionFailed, match=r"\[X server: pointer at \(960, 841\), over oolite; X server sent the game's window 2 motion"):
+        a.title_menu.select("Game Options")
+
+
+def test_the_log_adds_what_sdl_in_the_game_got_after_the_mark_taken_before_the_moves(monkeypatch, tmp_path):
+    log = tmp_path / "pointer.log"
+    monkeypatch.setenv("UITEST_POINTER_LOG", str(log))
+    monkeypatch.setattr(appmod.xpointer, "view", lambda: "X server: pointer at (960, 841), over Oolite")
+    monkeypatch.setattr(appmod.xpointer, "Watch", FakeWatch)
+    a = appmod.App(PointerSession(Backend([])), Game(), clock=Clock())
+    monkeypatch.setattr(appmod.game_log, "out_log_size", lambda game: 1234)
+    seen = []
+    monkeypatch.setattr(appmod.game_log, "sdl_motion_since", lambda game, mark: seen.append(mark) or "SDL in the game got 2 mouse motion events, the last at (640, 645)")
+    a.title_menu.select("Game Options")
+    assert seen == [1234]
+    assert log.read_text().rstrip().endswith("1 enter, 0 leave; SDL in the game got 2 mouse motion events, the last at (640, 645)")
 
 
 def test_a_pointer_the_game_follows_clicks_the_row():

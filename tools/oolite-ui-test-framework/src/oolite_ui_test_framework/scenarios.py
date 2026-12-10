@@ -2,7 +2,8 @@
 geometry.apply() turns geometry into dx/dy/centred later. Startup samples every 0.5 s: splash = first sighting, post = first sample 2 s
 after the window size first changes, end = the state once it has not changed for `settle` s after post (at most 14 s, as trial.sh).
 splash_frame = whether any sample before that size change showed a title bar on the borderless splash (#94); NA when no size change
-was seen, because then the first sighting may have been the game window."""
+was seen, because then the first sighting may have been the game window. startup_sizes = each window size seen, in order, with when
+(ms after the start of sampling), e.g. 768x768@500,1280x720@3000: what the sampler saw when it could not tell the splash apart (#143)."""
 import os
 import re
 import shutil
@@ -189,6 +190,7 @@ def run_startup(session, game, opts=Opts(), clock=Clock):
     """Sample until the window has settled (at most opts.wait seconds), then take the final observation. Returns the raw record
     (geometry strings; no dx/dy yet)."""
     t0 = clock.monotonic(); fsize = None; chg = None; spl = None; spl_dec = None; post = None; last = None; since = 0
+    sizes = []   # each window size seen, in order, with when (ms): why the splash could not be told apart (#143)
     while True:
         el = (clock.monotonic() - t0) * 1000
         if el >= opts.wait * 1000: break
@@ -197,12 +199,13 @@ def run_startup(session, game, opts=Opts(), clock=Clock):
         if now != last: last = now; since = el
         if opts.settle and post is not None and el - since >= opts.settle * 1000: break
         if o is not None and o.outer is not None:
+            if not sizes or sizes[-1][0] != _size(o): sizes.append((_size(o), int(el)))
             if spl is None: spl = o.outer; fsize = _size(o)
             if chg is None and _size(o) != fsize: chg = el
             if chg is None and decorated(o) is not None: spl_dec = max(spl_dec or 0, decorated(o))
             if chg is not None and post is None and el >= chg + opts.post_delay * 1000: post = o.outer
         clock.sleep(opts.sample)
-    rec = {"tol": opts.tol}
+    rec = {"tol": opts.tol, "startup_sizes": ",".join("%dx%d@%d" % (w, h, ms) for (w, h), ms in sizes[:8]) or None}
     if not session.window_present(game):
         rec.update(frame=0, focus=0, centred=0, exited=1, dx=None, dy=None, splash_frame=spl_dec if chg is not None else None)
         return rec

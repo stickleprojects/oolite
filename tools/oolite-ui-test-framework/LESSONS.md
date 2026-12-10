@@ -235,6 +235,24 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
   GNOME Shell, in XWayland or in the game. uitest-shellinput logs where GNOME Shell put the pointer and the actor and window
   under it; each click logs where the X server has it (`pointer-<env>.log`, xpointer.py), and a failed `pointer_reaches_game`
   adds that too. Only the last hop, the game, needs its crosshair on screen.
+- **Listen for what the game is sent.** X lets any client select pointer motion on any window, so the tests can see the motion events
+  the X server sends the game's window without touching the game (`xpointer.Watch`). In the run that reproduced #128, GNOME Shell and
+  XWayland both had the pointer over the game and the game's crosshair did not move; the listener says whether the game was sent the motion.
+- **Listen in the kind of event the game gets, and only that.** The X server delivers a pointer event to a window in one kind only, to
+  every client that asked for it: X Input 2 (XI2) if any client asked for XI2 there, else core. Oolite's SDL3 asks for XI2, so a
+  core-only listener heard 0 motion events in all 10 runs of CI run 48471671146, 8 of which passed. Asking for XI2 instead takes the core
+  events away from a game that uses them (on Xvfb, a core game got 3 motion events alone and 0 with an XI2 listener on), which would
+  break the click being watched. So the listener asks for XI2 only when the game's process has loaded SDL3 (`/proc/<pid>/maps`, the pid
+  from the window's `_NET_WM_PID`), and says why when it does not. That trusts SDL3 to use XI2; it falls back to core events only where
+  XI2 cannot be set up (not on XWayland), and no client can ask the X server what another client selected.
+- **Follow every hop, and use the events that cannot take anything away.** Raw motion (XI2 `RawMotion` on the root) is a stream of
+  its own: it shows the X server got the device motion, even while another client grabs the pointer, and takes no event from anyone.
+  On Xvfb, under another client's grab: 3 raw motion events, 0 to the game's window, 0 to the game. Announce XI 2.2: a 2.0 client gets
+  each slave device's raw event as well as the master's (6 for 3 moves). Warps (`xdotool mousemove`) make no raw motion; XTest and
+  XWayland's devices do. For the last hop, SDL3 logs every event it hands the game with `SDL_EVENT_LOGGING=2` (to stderr, the game's
+  `out.log`; no game change), so the pointer log says whether SDL got the motion and where.
+- **A NOT MEASURABLE should say what was seen.** The splash check is NOT MEASURABLE when the startup sampler sees no size change; it now
+  lists each window size it saw and when (`startup_sizes`), so the report shows whether the splash was missed or never appeared (#143).
 - **Software rendering hides timing**: every headless environment uses llvmpipe; frame times are not what users see (#48).
 
 ## Still open

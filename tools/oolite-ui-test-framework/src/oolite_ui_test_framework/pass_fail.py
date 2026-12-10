@@ -73,7 +73,9 @@ def check_splash_has_no_title_bar(rec):
     f = _v(rec, "splash_frame")
     if f is None:
         if _v(rec, "exited") == "1": return FAILED, "the game window was gone (game exited)"
-        return SKIPPED, "NOT MEASURABLE: the splash window was not told apart from the game window (no size change seen), or no probe here sees its title bar"
+        seen = _v(rec, "startup_sizes")   # what the startup sampler saw (#143)
+        return SKIPPED, ("NOT MEASURABLE: the splash window was not told apart from the game window (no size change seen), or no probe here "
+                         "sees its title bar" + ("; window sizes seen (WxH@ms): %s" % seen if seen else ""))
     return (PASSED, "") if f == "0" else (FAILED, "the borderless splash window has a title bar")
 
 
