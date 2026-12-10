@@ -71,8 +71,9 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
 - **A held key moves a menu once per frame**, so fixed holds (1 s, 1.5 s) moved 0 rows or several depending on the frame rate. Selecting
   by clicking the row is steadier where the mouse works (#26, #28).
 - **The first mouse motion after the game warps the pointer is ignored**, so a click moves twice (x+1, then x) and settles first (#28).
-- **The game draws its crosshair where it thinks the pointer is,** starting at the window centre. Before each click the harness checks
-  the crosshair has left the centre; if not, the click fails as PRECONDITION pointer_reaches_game. On headless GNOME 51 the pointer
+- **The game draws its crosshair where it thinks the pointer is,** starting at the window centre. Before each click the harness looks
+  whether the crosshair has left the centre; if the click then does not work, it fails as PRECONDITION pointer_reaches_game (until
+  #128 the harness stopped there, before clicking: see "Judge a test by its outcome" below). On headless GNOME 51 the pointer
   missed the game for whole sessions, and because it hit 266 more often than 264 it first looked like a libdecor-rs 0.1.3 regression: a
   0/3 against 3/3 comparison of separate runs, and a bisection whose control also failed. The cause was GNOME's startup cover (see the
   environments table), a race that happens before the game starts, so the build never mattered. Rerun the unchanged control alternately
@@ -262,6 +263,11 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
   so from run 2 the pointer was already on the click target, left there by the run before: in CI run 48480584407 SDL in the game got
   no mouse motion in runs 2-10, and the click still passed. Each click now starts its pointer at the window centre, inside the window so
   no window manager moves the focus. The hop-by-hop log is what showed it; a pass alone never would have.
+- **Judge a test by its outcome; let the checks on the way only explain a failure.** The click test stopped before clicking when the
+  game's crosshair had not left the window centre. When the pointer was already on the target (left there by the run before, see
+  above), the game sometimes got no motion and drew no crosshair for it, so the test failed without ever pressing the button, though
+  the click would most likely have worked (#128: 1 in 10 runs). Now the click is always made and judged by the menu row it selects; the
+  crosshair and the pointer's hops are only added to the reason when the click does not work.
 - **A NOT MEASURABLE should say what was seen.** The splash check is NOT MEASURABLE when the startup sampler sees no size change; it now
   lists each window size it saw and when (`startup_sizes`), so the report shows whether the splash was missed or never appeared (#143).
 - **Software rendering hides timing**: every headless environment uses llvmpipe; frame times are not what users see (#48).
