@@ -60,7 +60,9 @@ def _game(cfg, case, s, what, oversize=False):
     set to one that fits the screen (scenarios.window_size_for), or larger than the screen on purpose with oversize."""
     d = cfg.getoption("--ui-logs")
     keep = os.path.join(d, "%s-%s-%s-run%d-%s.log" % (case.env, cfg.getoption("--ui-screen").replace(":", "_"), case.label, case.run, what)) if d else None
-    return scenarios.Game(case.app, cfg.getoption("--ui-game-arg"), s.game_env, keep_log=keep, window=scenarios.window_size_for(s.primary, oversize))
+    env = dict(s.game_env)
+    if os.environ.get("UITEST_POINTER_LOG"): env.update(game_log.SDL_EVENT_LOGGING)   # the GNOME stages cells follow the pointer (#128)
+    return scenarios.Game(case.app, cfg.getoption("--ui-game-arg"), env, keep_log=keep, window=scenarios.window_size_for(s.primary, oversize))
 
 
 def _slug(s):

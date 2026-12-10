@@ -120,11 +120,12 @@ class App:
         Returns whether cond() became true. Fails as PRECONDITION window_size_as_requested in a window not the size the game asked for."""
         self._check_window_size()
         watch = xpointer.Watch.start()   # the motion the X server sends the game's window during the moves (#128); None without X
+        mark = game_log.out_log_size(self.game)   # and what SDL in the game got (SDL_EVENT_LOGGING in the GNOME stages cells)
         try:
             self.session.mouse_move(x + 1, y); self.session.mouse_move(x, y)     # two moves: the game ignores the first motion after it warps the pointer
             self.clock.sleep(settle)
         finally:
-            sent = watch.summary() if watch else ""
+            sent = "; ".join(filter(None, [watch.summary() if watch else "", game_log.sdl_motion_since(self.game, mark)]))
         self._log_pointer(x, y, sent)
         self._check_pointer_reaches_game(x, y, sent)
         t0 = self.clock.monotonic()

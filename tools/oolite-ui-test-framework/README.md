@@ -194,6 +194,7 @@ build's result sets.
 | `<name>-env.txt` | the machine and tool versions |
 | `<name>.parts/` | raw output and JUnit XML per container |
 | `<name>.logs/` | the game's `Latest.log` for every launch (key presses are logged) |
+| `<name>.logs/pointer-<env>.log` | GNOME stages cells only: one line per click following its pointer hop by hop (#128): where the X server has it and the window under it; the raw pointer motion the X server got; the motion it sent the game's window (X Input 2 when the game has loaded SDL3, core always); and the motion SDL in the game got (`SDL_EVENT_LOGGING=2`). GNOME Shell's side is in `stage-shellinput` |
 | `<name>.shots/` | screenshots |
 
 The console prints the desktop matrix in plain text (`3/3 (PASS)`, `0/3 (FAIL)`, `N/A`, `N/M`), then ends with `Result: N passed, M failed`
