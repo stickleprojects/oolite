@@ -1,0 +1,192 @@
+# UI tests on the GNOME desktops (#140, #108 phase 2): the `stages` environments of tools/oolite-ui-test-framework/environments.toml
+# (GNOME Shell on Ubuntu 26.04 and on Arch). A pipeline of its own, beside ui-tests.yaml, because each GNOME image is about 5 GB and
+# takes 10-20 minutes to build, and GNOME takes about 6 minutes a run: one job per desktop.
+# Started by hand (Actions > UI tests (GNOME) > Run workflow, or `gh workflow run ui-tests-gnome.yaml -f ...`):
+#   plan       checks both selections and plans one job per GNOME desktop (`uitest ci-plan --gnome`, `uitest fetch --check`)
+#   desktops   one job per desktop: downloads the builds, builds the desktop's image (`uitest run` does), runs the tests, keeps the results
+#   summary    merges each build's sets from every job (`uitest merge`) into one desktop matrix, and compares the builds when there are several
+# A GNOME desktop added to environments.toml joins this pipeline with no change to this file.
+name: UI tests (GNOME)
+on:
+  workflow_dispatch:
+    inputs:
+      builds:
+        description: >-
+          Builds to test. Default: latest-ci, the newest AppImage CI built on the branch chosen in "Use workflow from" (the plan
+          names its run and commit). Space separated, each LABEL=SOURCE. SOURCE: run:latest, run:ID, release:latest, release:TAG
+          (OoliteProject/oolite), url:https://... LABEL names the build in the report, e.g. rel266
+        required: true
+        default: 'latest-ci=run:latest'
+      desktops:
+        description: >-
+          GNOME desktops. Default: all of them (gnome-wayland-native, gnome-wayland-native-noplugins, gnome-wayland-x11, mutter-native).
+          Or: wayland, xwayland, an OS (arch, ubuntu), a set or names; comma separated, + for both (ubuntu+wayland)
+        required: true
+        default: 'all'
+      runs:
+        description: 'Runs per desktop (3 for a verdict, 1 for a quick look; GNOME takes about 6 minutes a run)'
+        required: true
+        default: '3'
+      control:
+        description: 'With several builds: the label to compare the others against (default: the first)'
+        required: false
+        default: ''
+      tests:
+        description: 'Only these tests, comma separated (e.g. has_frame,f12_toggle); empty = every test'
+        required: false
+        default: ''
+      screen:
+        description: 'Screen size'
+        required: true
+        default: '1920x1080'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      labels: ${{ steps.plan.outputs.labels }}
+      control: ${{ steps.plan.outputs.control }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILDS: ${{ inputs.builds }}
+      DESKTOPS: ${{ inputs.desktops }}
+      CONTROL: ${{ inputs.control }}
+      RUNS: ${{ inputs.runs }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check the desktops and the builds, and plan the jobs
+        id: plan
+        working-directory: tools/oolite-ui-test-framework
+        run: |
+          set -o pipefail
+          [[ $RUNS =~ ^[1-9][0-9]*$ ]] || { echo "runs must be a whole number, 1 or more, not '$RUNS'" >&2; exit 1; }
+          # shellcheck disable=SC2086  # BUILDS is a list of words on purpose
+          ./uitest.py fetch $BUILDS --check | tee builds.txt
+          { echo "### Builds tested"; echo; sed 's/^/- /' builds.txt; echo; } >> "$GITHUB_STEP_SUMMARY"
+          echo "matrix=$(./uitest.py ci-plan --gnome "$DESKTOPS")" >> "$GITHUB_OUTPUT"
+          labels=$(for b in $BUILDS; do echo "${b%%=*}"; done | paste -sd ' ')
+          control=${CONTROL:-${labels%% *}}
+          [[ " $labels " == *" $control "* ]] || { echo "control '$control' is not one of the builds' labels: $labels" >&2; exit 1; }
+          { echo "labels=$labels"; echo "control=$control"; } >> "$GITHUB_OUTPUT"
+
+  desktops:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    name: desktops (${{ matrix.envs }})
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILDS: ${{ inputs.builds }}
+      CONTROL: ${{ needs.plan.outputs.control }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Free disk space (a GNOME image is about 5 GB, and building it needs more)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Download the builds
+        working-directory: tools/oolite-ui-test-framework
+        run: |
+          set -o pipefail
+          # shellcheck disable=SC2086  # BUILDS is a list of words on purpose
+          ./uitest.py fetch $BUILDS --out "$RUNNER_TEMP/builds" | tee builds.txt
+
+      - name: Run the UI tests (the first step builds the ${{ matrix.image }} image, 10-20 minutes)
+        working-directory: tools/oolite-ui-test-framework
+        env:
+          ENVS: ${{ matrix.envs }}
+          KEY: ${{ matrix.key }}
+          RUNS: ${{ inputs.runs }}
+          TESTS: ${{ inputs.tests }}
+          SCREEN: ${{ inputs.screen }}
+        run: |
+          mapfile -t builds < builds.txt
+          desc="CI #${{ github.run_number }}: GNOME desktop $ENVS, builds: $BUILDS, $RUNS run(s), screen $SCREEN"
+          opts=(--env "$ENVS" --runs "$RUNS" --screens "$SCREEN" --toggle --desc "$desc")
+          [ -z "$TESTS" ] || opts+=(--tests "$TESTS")
+          # each build's result set is results/ci-<key>-<label> (key: the desktop's name without '-'), whether one build or several
+          if [ ${#builds[@]} -eq 1 ]; then
+            ./uitest.py run "${builds[0]}" "${opts[@]}" --name "ci-$KEY-${builds[0]%%:*}"
+          else
+            ./uitest.py "${builds[@]}" --control "$CONTROL" "${opts[@]}" --name "ci-$KEY"
+          fi
+
+      - name: Make the results readable (the containers write as root)
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" tools/oolite-ui-test-framework/results || true
+
+      - name: Keep the results (result sets, report, game logs, screenshots)
+        uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: ui-results-${{ matrix.key }}
+          path: tools/oolite-ui-test-framework/results/
+          retention-days: 14
+
+  summary:
+    needs: [plan, desktops]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    env:
+      LABELS: ${{ needs.plan.outputs.labels }}
+      CONTROL: ${{ needs.plan.outputs.control }}
+      DESC: "CI GNOME #${{ github.run_number }}: builds ${{ inputs.builds }} on ${{ inputs.desktops }}, ${{ inputs.runs }} run(s)"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: ui-results-*
+          path: jobs
+      - name: One desktop matrix for the whole run
+        working-directory: tools/oolite-ui-test-framework
+        run: |
+          mkdir -p results
+          for l in $LABELS; do
+            # ci-<key>-<label>.raw: keys have no '-', labels may (rel264+libdecor-c), so match the whole label
+            sets=()
+            while IFS= read -r f; do
+              b=$(basename "$f" .raw); b=${b#ci-}; [ "${b#*-}" = "$l" ] && sets+=("$f")
+            done < <(find "$GITHUB_WORKSPACE/jobs" -name 'ci-*.raw' | sort)
+            [ ${#sets[@]} -gt 0 ] || { echo "no job kept a result set for $l" >&2; exit 1; }
+            ./uitest.py merge "results/all-$l" "${sets[@]}"
+          done
+          if [ "$LABELS" = "$CONTROL" ]; then
+            ./uitest.py --report-only "results/all-$CONTROL.raw" --report results/summary.md --control "$CONTROL" --candidates ""
+          else
+            cands=(); for l in $LABELS; do [ "$l" = "$CONTROL" ] || cands+=(--candidate "results/all-$l"); done
+            ./uitest.py compare --control "results/all-$CONTROL" "${cands[@]}" --report results/summary.md --desc "$DESC"
+          fi
+      - name: Report in the job summary
+        if: always()
+        working-directory: tools/oolite-ui-test-framework
+        run: |
+          [ -f results/summary.md ] && cat results/summary.md >> "$GITHUB_STEP_SUMMARY" || echo "No report was written." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: ui-results-summary
+          path: tools/oolite-ui-test-framework/results/
+          retention-days: 14

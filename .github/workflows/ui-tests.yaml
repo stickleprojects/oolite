@@ -7,7 +7,8 @@
 #   summary    merges each build's sets from every job (`uitest merge`) into one desktop matrix, as a local run gives, and
 #              compares the builds when there are several
 #   The desktops come from environments.toml (`uitest ci-plan --help`): adding one there adds it here, with no change to this file.
-#   Headed KWin, the live desktop and (until #108 phase 2) the GNOME stages cannot run on a GitHub runner; `all` leaves them out.
+#   Headed KWin and the live desktop cannot run on a GitHub runner, and the GNOME desktops have a pipeline of their own
+#   (ui-tests-gnome.yaml, #140); `all` leaves them out.
 name: UI tests
 on:
   push:
