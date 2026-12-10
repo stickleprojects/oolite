@@ -251,6 +251,10 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
   each slave device's raw event as well as the master's (6 for 3 moves). Warps (`xdotool mousemove`) make no raw motion; XTest and
   XWayland's devices do. For the last hop, SDL3 logs every event it hands the game with `SDL_EVENT_LOGGING=2` (to stderr, the game's
   `out.log`; no game change), so the pointer log says whether SDL got the motion and where.
+- **A test that leaves state behind can make the next run's test prove nothing.** All runs of a GNOME cell share one desktop session,
+  so from run 2 the pointer was already on the click target, left there by the run before: in CI run 48480584407 SDL in the game got
+  no mouse motion in runs 2-10, and the click still passed. Each click now starts its pointer at the window centre, inside the window so
+  no window manager moves the focus. The hop-by-hop log is what showed it; a pass alone never would have.
 - **A NOT MEASURABLE should say what was seen.** The splash check is NOT MEASURABLE when the startup sampler sees no size change; it now
   lists each window size it saw and when (`startup_sizes`), so the report shows whether the splash was missed or never appeared (#143).
 - **Software rendering hides timing**: every headless environment uses llvmpipe; frame times are not what users see (#48).

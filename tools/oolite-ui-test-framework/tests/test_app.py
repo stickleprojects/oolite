@@ -222,9 +222,9 @@ def test_expected_items_ok_and_select_by_name():
 class MouseSession(Session):
     """a session that can click: pressing the button over a row draws that row highlighted (rows found by MenuList on with_bar screens)"""
     def __init__(self, backend, win=7, works=True):
-        super().__init__(backend, win); self.clicks = []; self.at = None; self.works = works
+        super().__init__(backend, win); self.clicks = []; self.at = None; self.works = works; self.moves = []
     def mouse_ok(self): return True
-    def mouse_move(self, x, y): self.at = (x, y)
+    def mouse_move(self, x, y): self.at = (x, y); self.moves.append((x, y))
     def mouse_down(self):
         self.clicks.append(self.at)
         if self.works: self.backend.frames = [with_bar(1280, 720, round(((self.at[1] / 720) - 0.795) * 30) + 1)]
@@ -347,6 +347,15 @@ def test_the_log_adds_what_sdl_in_the_game_got_after_the_mark_taken_before_the_m
     a.title_menu.select("Game Options")
     assert seen == [1234]
     assert log.read_text().rstrip().endswith("1 enter, 0 leave; SDL in the game got 2 mouse motion events, the last at (640, 645)")
+
+
+def test_every_click_s_pointer_travels_from_the_window_centre_to_its_target():
+    """#128: from the second run in a desktop session the pointer was already on the target, so the click proved no motion."""
+    a = appmod.App(PointerSession(Backend([])), Game(), clock=Clock())
+    a.title_menu.select("Game Options")
+    (x, y), = a.session.clicks
+    assert a.session.moves == [(640, 360), (x + 1, y), (x, y)]
+    assert a._away_from(640, 360) is None   # a target at the centre itself: nothing to travel from
 
 
 def test_a_pointer_the_game_follows_clicks_the_row():
