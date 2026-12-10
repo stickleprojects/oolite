@@ -15,7 +15,7 @@ commands, and are dropped when stdin closes (the shell then releases anything st
 Needs DBUS_SESSION_BUS_ADDRESS of the GNOME session (the stages state file) and gdbus.
 
 With UITEST_SHELLINPUT_LOG set (the framework sets it in the stages cells), each command is also logged to that file with what GNOME
-Shell saw then: the focused window, the pointer, and how many key events reached its stage. Keys that never reached the game were
+Shell saw then: the focused window, the pointer, the actor and window under the pointer (#128), and how many key events reached its stage. Keys that never reached the game were
 otherwise invisible (#45)."""
 import json
 import os
@@ -60,11 +60,17 @@ def js_for(line):
 
 
 DROP = "delete global._uitestKbd; delete global._uitestPtr;"
-# for the log: count the key events the stage sees (hooked once per shell), and report focus and pointer
+# for the log: count the key events the stage sees (hooked once per shell), and report focus and pointer, and what is under the
+# pointer: the actor GNOME Shell picks there and the window it belongs to (#128: a pointer that never reaches the game; an actor over
+# the window, like GNOME 51's startup cover, shows here). Clutter.PickMode.REACTIVE is 1.
+UNDER = ("(() => { const [px, py] = global.get_pointer(); let a = global.stage.get_actor_at_pos(1, px, py); "
+         "const n = a ? (a.constructor.$gtype ? a.constructor.$gtype.name : String(a)) + (a.get_name() ? ' ' + a.get_name() : '') : null; "
+         "while (a && !a.get_meta_window) a = a.get_parent(); "
+         "return {actor: n, window: a ? a.get_meta_window().get_title() : null}; })()")
 HOOK = ("if (global._uitestSeen === undefined) { global._uitestSeen = 0; global.stage.connect('captured-event', (a, e) => { "
         "const t = e.type(); if (t === 1 || t === 2) global._uitestSeen++; return false; }); } ")
 STATE = ("JSON.stringify({focus: (w => w ? w.get_title() + ' | ' + w.get_wm_class() + (w.is_fullscreen() ? ' | fullscreen' : '') : null)"
-         "(global.display.focus_window), pointer: global.get_pointer().slice(0, 2), stage_key_events: global._uitestSeen})")
+         "(global.display.focus_window), pointer: global.get_pointer().slice(0, 2), under: " + UNDER + ", stage_key_events: global._uitestSeen})")
 
 
 def shell_eval(js, run=subprocess.run, result='String("ok")'):

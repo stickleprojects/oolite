@@ -5,9 +5,10 @@
 FROM ubuntu:26.04
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y ubuntu-desktop python3-dbusmock sudo && rm -rf /var/lib/apt/lists/*
-# pytest: the framework's tests run in this image for the kind "stages" environments (environments.toml). Its own layer, so adding
+# pytest: the framework's tests run in this image for the kind "stages" environments (environments.toml); python3-xlib: they ask XWayland
+# where the pointer is (xpointer.py, #128). Its own layer, so adding
 # it did not rebuild the desktop layer above.
-RUN apt-get update && apt-get install -y python3-pytest && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y python3-pytest python3-xlib && rm -rf /var/lib/apt/lists/*
 # VARIANT=noplugins: the same desktop without libdecor's plugins, as on a host where they are not installed (#98). On such a host
 # a game that relies on the host's plugins gets no title bar on GNOME Wayland (#75). Last of the package layers, so both images
 # share the ones above. The check makes the build fail if a plugin is still there.

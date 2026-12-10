@@ -300,6 +300,24 @@ def test_a_pointer_that_never_reaches_the_game_is_a_precondition_not_a_click_fai
     assert a.session.clicks == []                                 # judged before the button goes down
 
 
+def test_the_failure_says_where_the_x_server_had_the_pointer(monkeypatch):
+    # #128: GNOME Shell logs where it put the pointer; this says whether the X server (XWayland) got it, with no screenshot
+    monkeypatch.setattr(appmod.xpointer, "view", lambda: "X server: pointer at (960, 841), over Oolite")
+    a = appmod.App(PointerSession(Backend([]), follows=False), Game(), clock=Clock())
+    with pytest.raises(appmod.preconditions.PreconditionFailed, match=r"so no click can work .*\[X server: pointer at \(960, 841\), over Oolite\]"):
+        a.title_menu.select("Game Options")
+
+
+def test_every_click_logs_where_the_x_server_had_the_pointer(monkeypatch, tmp_path):
+    log = tmp_path / "pointer.log"
+    monkeypatch.setenv("UITEST_POINTER_LOG", str(log))
+    monkeypatch.setattr(appmod.xpointer, "view", lambda: "X server: pointer at (960, 841), over Oolite")
+    a = appmod.App(PointerSession(Backend([])), Game(), clock=Clock())
+    a.title_menu.select("Game Options")
+    lines = log.read_text().splitlines()
+    assert len(lines) == 1 and lines[0].endswith("in the game window: X server: pointer at (960, 841), over Oolite")
+
+
 def test_a_pointer_the_game_follows_clicks_the_row():
     a = appmod.App(PointerSession(Backend([])), Game(), clock=Clock())
     a.title_menu.select("Game Options")

@@ -235,7 +235,9 @@ class Runner:
         # bin holds tools the tests run by name (uitest-shellinput, #45)
         cell = ["-e", "UITEST_STAGES=/uitest/stages", "-e", "PATH=/uitest/stages/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "-e", "UITEST_DISTRO=" + e.cell[0], "-e", "UITEST_DESKTOP=" + e.cell[1], "-e", "UITEST_SESSION=" + e.cell[2],
                 # each GNOME key and click, with the focus and the key events GNOME Shell saw (uitest-shellinput, #45), next to the test logs
-                "-e", "UITEST_SHELLINPUT_LOG=/tmp/out/%s.logs/shellinput-%s.log" % (self.name, e.name)]
+                "-e", "UITEST_SHELLINPUT_LOG=/tmp/out/%s.logs/shellinput-%s.log" % (self.name, e.name),
+                # and, at each click, where the X server has the pointer: whether it got past GNOME Shell (#128)
+                "-e", "UITEST_POINTER_LOG=/tmp/out/%s.logs/pointer-%s.log" % (self.name, e.name)]
         return (["docker", "run", "--rm", "--init", "--name", cname] + mounts + cell + list(extra) + [stages.image_tag(e.cell[0], e.variant)]
                 + ["bash", "-c", script, "stages"] + pytest_cmd)
 

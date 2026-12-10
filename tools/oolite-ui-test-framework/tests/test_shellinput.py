@@ -110,3 +110,8 @@ def test_without_a_log_nothing_extra_is_asked(monkeypatch):
     run, calls = fake_gdbus()
     si.main(stdin=io.StringIO("press 88\n"), stdout=io.StringIO(), run=run, sleep=lambda s: None)
     assert len(calls) == 3
+
+
+def test_the_log_says_what_is_under_the_pointer():
+    # #128: an actor over the game (GNOME 51's startup cover) or a pointer over another window shows in the log
+    assert "under: " + si.UNDER in si.STATE and "get_actor_at_pos(1, px, py)" in si.UNDER and "get_meta_window().get_title()" in si.UNDER
