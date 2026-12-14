@@ -51,7 +51,8 @@ Three layers, each usable on its own:
         ./uitest.py tests                                                   # each test's matrix column, windows and smoke flag, and where each was set
 
 Each build is `label:path`. Every run needs `--desc`; it is left out of the examples on this page. The shorthand with several builds
-writes `results/<name>-<label>.*` per build and the comparison as `results/<name>.*`. `uitest compare` takes `--candidate` more than
+writes `results/<name>-<label>.*` per build and the comparison as `results/<name>.*`. Each build's own report starts with a line naming its side, control or candidate, and linking the
+comparison, so the control's failures are not read as new ones (#112). `uitest compare` takes `--candidate` more than
 once, `--report PATH`, `--desc`, `--minruns`, `--strict` and `-q`; a result set is given as `results/<name>` or `results/<name>.raw`.
 
 | Option | What it does |

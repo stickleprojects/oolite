@@ -204,6 +204,10 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
   from before keep rendering through `matrix.LEGACY` (#109).
 - [docs/weston.md](docs/weston.md): what is tested on weston and how: the VNC backend's seat for keys, clicks, focus and screenshots,
   and the dead ends on the way (#53).
+- **A report that is one half of a comparison must say so.** The control's own report (`results/<name>-<label>.md`) showed 264's
+  GNOME Wayland failures with nothing to say they were the expected baseline, and was read as new failures. It also labelled every
+  build "(control)", the candidate included, because a single-build report treated its one build as the control. Each build's report
+  now opens with its side and a link to the comparison; a build run alone has no role (#112).
 - Every report has a **"What cannot be tested where"** table, built from the run's own skip reasons: a limit that is fixed drops off
   by itself.
 

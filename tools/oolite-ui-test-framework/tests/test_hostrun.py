@@ -329,3 +329,24 @@ def test_compare_with_a_suspect_cell_ends_not_proven_not_pass(capsys):
 def test_cells_that_only_need_more_runs_still_end_pass(capsys):
     hostrun.finish(hostrun.EXIT_PASS, "r.md", False, hostrun.unproven({"suspect": 0, "more_runs": 5}))
     assert capsys.readouterr().out.startswith("PASS (only what")
+
+
+def test_each_builds_own_report_says_its_side_of_the_comparison(tmp_path, monkeypatch):
+    """#112: someone opening the control's own report sees its failures; its first line says they are the baseline and where the
+    comparison is. The candidate's report names its control, and neither calls the candidate '(control)'."""
+    fake_cells(monkeypatch, (0, 0), (0, 0)); a = app(tmp_path)
+    hostrun.main(["base:%s" % a, "new:%s" % a, "--env", "marco", "--out", str(tmp_path / "res"), "--name", "cmp", "-q", "--desc", "d"])
+    res = tmp_path / "res"
+    ctl = (res / "cmp-base.md").read_text(); cand = (res / "cmp-new.md").read_text(); both = (res / "cmp.md").read_text()
+    first = lambda md: md.split("\n")[2]
+    assert "`base` is the **control**" in first(ctl) and "not new problems" in first(ctl) and "[`cmp.md`](cmp.md)" in first(ctl)
+    assert "`new` is a **candidate**, measured against the control `base`" in first(cand) and "[`cmp.md`](cmp.md)" in first(cand)
+    assert "| base (control) |" in ctl and "| new (candidate) |" in cand and "(control)" not in cand.split("## Headline")[0]
+    assert "One build of a comparison" not in both and "| base (control) |" in both
+
+
+def test_a_build_run_alone_has_no_role_line_and_is_nobodys_control(tmp_path, monkeypatch):
+    fake_cells(monkeypatch, (0, 0), (0, 0)); a = app(tmp_path)
+    hostrun.main(["solo:%s" % a, "--env", "marco", "--out", str(tmp_path / "res"), "--name", "one", "-q", "--desc", "d"])
+    md = (tmp_path / "res" / "one.md").read_text()
+    assert "One build of a comparison" not in md and "| solo | Oolite.AppImage |" in md
