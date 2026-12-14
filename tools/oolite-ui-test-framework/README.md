@@ -75,7 +75,7 @@ once, `--report PATH`, `--desc`, `--minruns`, `--strict` and `-q`; a result set 
 | `--control L` / `--candidates L,M` / `--equiv L` | who is compared with whom (default: first build is the control, the rest are candidates); an `--equiv` build is expected to behave like the control, so differences show as DIFFERS |
 | `--minruns N` / `--tol PX` | runs needed for a verdict (default 10) / centring tolerance in pixels (default 40) |
 | `--out DIR` / `--report PATH` | results directory / exact report path (the other files take the same stem) |
-| `--report-only RAW` | re-make a report from an existing `.raw` file, e.g. with another `--tol`, without re-running |
+| `--report-only RAW` | re-make a report from an existing `.raw` file, e.g. with another `--tol`, without re-running. A raw file of one build is reported as that build; give `--control` for a comparison |
 | `--cell-timeout MIN` | stop a Docker environment x screen that runs longer than MIN minutes, write a HARD line (the report lists it), keep the runs it finished and go on to the next (default 0 = no limit) |
 | `--no-prompt` | host mode: do not ask questions; unanswerable checks are recorded as not tested |
 

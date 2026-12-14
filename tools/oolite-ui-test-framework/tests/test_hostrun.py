@@ -350,3 +350,14 @@ def test_a_build_run_alone_has_no_role_line_and_is_nobodys_control(tmp_path, mon
     hostrun.main(["solo:%s" % a, "--env", "marco", "--out", str(tmp_path / "res"), "--name", "one", "-q", "--desc", "d"])
     md = (tmp_path / "res" / "one.md").read_text()
     assert "One build of a comparison" not in md and "| solo | Oolite.AppImage |" in md
+
+
+def test_report_only_takes_the_one_build_in_the_raw_as_control(tmp_path, capsys):
+    """#69: the live run said '1 passed, 1 failed'; --report-only on the same raw said 'Result: 0 passed', looking for a build called base."""
+    raw = tmp_path / "r.raw"
+    ok = "RESULT wm=marco build=rel264 screen=1920x1080 run=1 frame=1 focus=1 dx=0 dy=0 centred=1 exited=0 tol=40\n"
+    raw.write_text(ok + ok.replace("run=1", "run=2").replace("frame=1", "frame=0"))
+    hostrun.main(["--report-only", str(raw)])
+    assert "Result: 1 passed, 1 failed" in capsys.readouterr().out
+    assert hostrun.only_label(str(raw)) == "rel264" and hostrun.only_label(str(tmp_path / "missing.raw")) is None
+    raw.write_text(ok + ok.replace("rel264", "up266")); assert hostrun.only_label(str(raw)) is None
