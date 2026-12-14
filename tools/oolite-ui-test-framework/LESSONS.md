@@ -226,6 +226,10 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
   so the F12 test's own failures were skipped: the 10 Dec report said F12 WORKS on GNOME, Mutter and Weston native Wayland while the
   matrix showed rel264 0/10 and up266 10/10. A column's TEST lines are now judged too, and the worse outcome or the change (FIXED
   over WORKS) wins. Centring is the exception: the report re-judges it from the recorded geometry with --tol (#151).
+- **One name for one thing.** The report named a desktop three ways (`GNOME 50.1 | Wayland`, `gnome-wayland-native`, `gnome 50.1
+  (Wayland native, Ubuntu 26.04)`) and a check two ways (`splash_bare`, `splash no title bar`), so a reader could not tell they were
+  the same. Every section now says `Ubuntu 26.04 · GNOME 50.1 · Wayland` and the matrix's check names, in the matrix's row order;
+  the environment ids stay only in the command line that repeats the run (#112).
 - Every report has a **"What cannot be tested where"** table, built from the run's own skip reasons: a limit that is fixed drops off
   by itself.
 

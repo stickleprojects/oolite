@@ -203,8 +203,14 @@ def wm_info(wm):
 def where(wm):
     return "host" if (REG[wm]["where"] == "host" if wm in REG else wm.startswith("host-")) else "docker"
 
+def desk_key(w):
+    """The desktop matrix's row order everywhere (#112): OS, then window manager and version, then session; the live desktop last."""
+    k = wm_info(w)[0]
+    return (k[0], describe(w)[0].lower()) + k[1:]
+
+
 def sort_wms(wms):
-    return sorted(wms, key=lambda w: wm_info(w)[0])
+    return sorted(wms, key=desk_key)
 
 def host_section(cells, minruns_h):
     """One row per live-desktop session x SDL driver x check, even when nothing was run."""
@@ -291,12 +297,23 @@ def crit_outcome(fa, na, fb, nb, minruns):
     return "NEEDS MORE RUNS", "control failed in %d of %d runs, candidate in none of %d, but too few runs for significance" % (fa, na, nb)
 
 
+TOGGLE_NAMES = {"t_frame": "title bar after F12", "t_focus": "focus after F12", "t_centred": "centred after F12"}
+
+
+def crit_name(c):
+    """A RESULT criterion by the name of its matrix column, as the reader sees it ('splash no title bar', not 'splash_bare', #112);
+    anything else (a column's own name) as it is."""
+    if c in TOGGLE_NAMES: return TOGGLE_NAMES[c]
+    col = next((col for col, cs in RESULT_COLUMNS.items() if cs == (c,)), None)
+    return col.full_name if col else c
+
+
 def combine(items):
     """[(criterion, outcome, detail)] -> (cell outcome, detail naming the criteria). Worst outcome wins; NOT MEASURABLE only if all are."""
     real = [i for i in items if i[1] != "NOT MEASURABLE"]
-    if not real: return "NOT MEASURABLE", "; ".join("%s: %s" % (c, d) for c, o, d in items) if items else ""
+    if not real: return "NOT MEASURABLE", "; ".join("%s: %s" % (crit_name(c), d) for c, o, d in items) if items else ""
     top = min((i[1] for i in real), key=OUT_ORDER.index)
-    det = "; ".join("%s %s" % (c.replace("t_", "toggle "), d) if o == top else "" for c, o, d in real if o == top)
+    det = "; ".join("%s %s" % (crit_name(c), d) for c, o, d in real if o == top)
     return top, det
 
 
@@ -365,9 +382,9 @@ def test_grid(tests, builds):
                 o = [t[3] for t in rows if t[0] == wm and t[2] == n]
                 m = [x for x in o if x != "skipped"]; p = sum(x == "passed" for x in m)
                 cells.append("" if not o else "–" if not m else count(p, len(m)))
-            L.append("| %s | %s |" % (wm_info(wm)[1], " | ".join(cells)))
+            L.append("| %s | %s |" % (desk(wm), " | ".join(cells)))
         for wm in sort_wms(uniq([w for w, _, sb, _ in SKIPS if sb == b and w not in {t[0] for t in rows}])):   # environments that never ran
-            L.append("| %s | %s |" % (wm_info(wm)[1], " | ".join("–" for _ in names)))
+            L.append("| %s | %s |" % (desk(wm), " | ".join("–" for _ in names)))
         L.append("")
     why = {}
     for wm, b, n, o, r in tests:
@@ -401,7 +418,7 @@ def limits_table(tests):
     L = ["## What cannot be tested where", "",
          "Tests an environment cannot measure, from this run's skip reasons (NOT TESTED, a choice of the run, is not listed). A limit that is "
          "fixed drops off this table by itself. See LESSONS.md and the issues for each.", "",
-         "| test | " + " | ".join(wm_info(w)[1] for w in wms) + " | measured in |", "|---|" + "---|" * (len(wms) + 1)]
+         "| test | " + " | ".join(desk(w) for w in wms) + " | measured in |", "|---|" + "---|" * (len(wms) + 1)]
     for n in names:
         cells = [ref[lim[(n, w)]] if (n, w) in lim else "" for w in wms]
         L.append("| %s | %s | %d of %d environments |" % (n[5:] if n.startswith("test_") else n, " | ".join(cells), len(measured.get(n, ())), len(every)))
@@ -428,7 +445,7 @@ def scope_section(tests, builds):
     envs = sort_wms(uniq(t[0] for t in meas))
     hosts = [w for w in envs if where(w) == "host"]
     imgs = uniq(REG[w].get("image") or "stages" for w in envs if w in REG and where(w) == "docker")   # a stages environment has no image key
-    where_ = "%d environment(s): %s" % (len(envs), ", ".join(wm_info(w)[1] for w in envs)) if envs else "no environment (nothing was measured)"
+    where_ = "%d environment(s): %s" % (len(envs), "; ".join(desk(w) for w in envs)) if envs else "no environment (nothing was measured)"
     L = ["## What a pass covers", "",
          "PASS (or a passing count) means only that these tests passed, in these environments, for the builds named above. "
          "It is not a statement that the build works.", "",
@@ -493,7 +510,7 @@ def decoration_table(cells, builds):
         if not rec or b not in builds: continue
         plug = ", ".join("%s (%d)" % (p, n) for p, n in sorted({r["decor_plugin"]: sum(1 for x in rec if x["decor_plugin"] == r["decor_plugin"]) for r in rec}.items()))
         gtk = sum(1 for r in rec if r.get("host_gtk") == "1")
-        rows.append((wm_info(wm)[0], "| %s | %s | %s | %s | %s |" % (wm_info(wm)[1], b, plug, "yes, in %d of %d runs" % (gtk, len(rec)) if gtk else "no", len(rec))))
+        rows.append((desk_key(wm), "| %s | %s | %s | %s | %s |" % (desk(wm), b, plug, "yes, in %d of %d runs" % (gtk, len(rec)) if gtk else "no", len(rec))))
     if not rows: return []
     same = {re.sub(r" \(\d+\)", "", r.split(" | ")[2]) + "|" + r.split(" | ")[3] for _, r in rows}   # plugin names and host GTK, run counts aside
     if len(same) == 1 and next(iter(same)).endswith("|no"):   # a table whose rows all say the same is one sentence (#112)
@@ -504,11 +521,16 @@ def decoration_table(cells, builds):
     return ["## Window decorations loaded", "",
             "Which libdecor plugin the game had loaded once its window was up, with the number of runs, and whether a GTK library from the "
             "host was loaded into the game (#98). `none`: no plugin (libdecor-rs has none). `:bundled` = from the AppImage, `:host` = from the system.", "",
-            "| environment | build | libdecor plugin (runs) | host GTK loaded | runs |", "|---|---|---|---|---|"] + [r for _, r in sorted(rows)] + [""]
+            "| desktop | build | libdecor plugin (runs) | host GTK loaded | runs |", "|---|---|---|---|---|"] + [r for _, r in sorted(rows)] + [""]
+
+
+def desk(wm):
+    """The one name of a desktop everywhere in the report: 'Ubuntu 26.04 · GNOME 50.1 · Wayland' (#112)."""
+    return desktop_name(*describe(wm))
 
 
 def cell_name(wm, sc, multi):
-    return wm_info(wm)[1] + (" " + sc if multi and sc not in ("-", "host") and not wm.startswith("host") else "")
+    return desk(wm) + (" at " + sc if multi and sc not in ("-", "host") and not wm.startswith("host") else "")
 
 
 def regressions_line(n, what):
@@ -549,10 +571,6 @@ def role_note(label, role, comparison, control):
 def desktop_name(os_, wm, session):
     """One name for a desktop in the Summary: 'Ubuntu 26.04 · GNOME 50.1 · Wayland' (#112)."""
     return " · ".join(x for x in (os_, wm, session) if x and x != "?")
-
-
-def summary_name(wm, sc, multi):
-    return desktop_name(*describe(wm)) + (" at " + sc if multi and sc not in ("-", "host") and not wm.startswith("host") else "")
 
 
 def issue_ref(link):
@@ -608,11 +626,11 @@ def verdict_table(b, control, outs, multi):
     """Mock-up C of #112: one candidate's cells counted by verdict, REGRESSED always shown (0 is the answer a reader looks for), with
     where, and for a change which checks changed."""
     by = {}
-    for k in sorted((k for k in outs if k[2] == b), key=lambda k: summary_name(k[0], k[1], multi)):
+    for k in sorted((k for k in outs if k[2] == b), key=lambda k: (desk_key(k[0]), k[1])):
         by.setdefault(outs[k]["cell"][0], []).append(k)
     checks = lambda k, o: uniq((CRIT_COLUMN[c].full_name if c in CRIT_COLUMN else c) for c, v in outs[k].items() if c != "cell" and v[0] == o)
     def where_(o, k):
-        name = summary_name(k[0], k[1], multi)
+        name = cell_name(k[0], k[1], multi)
         if o in ("WORKS", "NOT TESTED", "NOT MEASURABLE"): return name
         if o == "NEEDS MORE RUNS":   # name only the checks that may have changed (the control failed), not those that passed too few times
             what = ", ".join(uniq((CRIT_COLUMN[c].full_name if c in CRIT_COLUMN else c) for c, v in outs[k].items()
@@ -782,11 +800,11 @@ def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="",
             ctl = cells.get((wm, sc, control))
             if not ctl: continue
             f = fails(ctl); bad_c = [c for c in MAIN_CRITS if f[c][0]]
-            if bad_c: bro.append("%s %s" % (cell_name(wm, sc, multi), "+".join(bad_c)))
+            if bad_c: bro.append("%s (%s)" % (cell_name(wm, sc, multi), ", ".join(crit_name(c) for c in bad_c)))
     ctl_measured = sum(clean_runs(v)[1] for kk, v in cells.items() if kk[2] == control)
     HL.append("- %s%s fails on: %s" % (control, "" if single else " (control)", "; ".join(bro) or ("nothing" if ctl_measured else "nothing measured")))
     if LAST["not_tested"]: HL.append("- NOT TESTED (never ran, so neither passed nor failed): " + "; ".join(LAST["not_tested"]))
-    if not_requested: HL.append("- Not in this run (not asked for): " + ", ".join(not_requested))
+    if not_requested: HL.append("- Not in this run (not asked for): " + "; ".join(uniq(desk(w) for w in not_requested)))   # a headed twin has the same name
     test_failures = {}
     for b in builds:
         test_failures[b] = sum(fails(rs)[c][0] for (wm, sc, build), rs in cells.items() if build == b for c in CRIT)
@@ -810,16 +828,15 @@ def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="",
     for b in builds:
         if b == control or b not in cand: continue
         L += ["## Coverage: `%s` v control `%s`" % (b, control), "",
-              "| WM / compositor | where | session | screen | runs per build | %s | note |" % (" | ".join(TEST_NAMES[c] for c in MAIN_CRITS + ("toggle",))), "|---|---|---|---|---|" + "---|" * (len(MAIN_CRITS) + 2)]
+              "| desktop | where | screen | runs per build | %s | note |" % (" | ".join(TEST_NAMES[c] for c in MAIN_CRITS + ("toggle",))), "|---|---|---|---|" + "---|" * (len(MAIN_CRITS) + 2)]
         for wm in wms:
-            _, disp, base, sess = wm_info(wm)
             for k in [k for k in outs if k[0] == wm and k[2] == b] or []:
                 o = outs[k]; runs = ", ".join("%s %d" % (x, len(cells.get((wm, k[1], x), []))) for x in builds)
                 note = o["cell"][1] if o["cell"][0] in ("NOT TESTED", "SUSPECT", "STILL BROKEN") else ""
                 if o["cell"][0] != "NOT TESTED":
-                    nt = "; ".join("%s: %s" % (c, o[c][1]) for c in MAIN_CRITS + ("toggle",) if o[c][0] == "NOT TESTED")
+                    nt = "; ".join("%s: %s" % (crit_name(c), o[c][1]) for c in MAIN_CRITS + ("toggle",) if o[c][0] == "NOT TESTED")
                     note = "; ".join(x for x in (note, nt) if x)
-                L.append("| %s | %s | %s | %s | %s | %s | %s |" % (disp, where(wm), sess, k[1], runs, " | ".join(o[c][0] for c in MAIN_CRITS + ("toggle",)), note[:140]))
+                L.append("| %s | %s | %s | %s | %s | %s |" % (desk(wm), where(wm), k[1], runs, " | ".join(o[c][0] for c in MAIN_CRITS + ("toggle",)), note[:140]))
         L.append("")
     L += evidence_section(raw, outp, name, single, control, role)
     L += details("What a pass covers, and what these tests never cover", SL)
@@ -829,9 +846,9 @@ def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="",
         L += ["## Warnings", ""] + ["- %s %s run %s: %s (the game was relaunched before the next test)" % (w[0], w[1], w[2], w[3]) for w in WARNINGS] + [""]
     if header: L += ["## Environment", "", "```", header.rstrip(), "```", ""]
     L += ["## Runs with every measured criterion passing", "", "A run counts only if all its measured criteria passed; unmeasured or skipped tests do not count as failures. Each cell is runs passed / runs measured, then PASS or FAIL.", "",
-          "| WM / compositor | screen | " + " | ".join(builds) + " |", "|---|---|" + "---|" * len(builds)]
-    for k in sorted({(k[0], k[1]) for k in cells}):
-        L.append("| %s | %s | %s |" % (k[0], k[1], " | ".join(count(*clean_runs(cells[(k[0], k[1], b)])) if (k[0], k[1], b) in cells else "-" for b in builds)))
+          "| desktop | screen | " + " | ".join(builds) + " |", "|---|---|" + "---|" * len(builds)]
+    for k in sorted({(k[0], k[1]) for k in cells}, key=lambda k: (desk_key(k[0]), k[1])):
+        L.append("| %s | %s | %s |" % (desk(k[0]), k[1], " | ".join(count(*clean_runs(cells[(k[0], k[1], b)])) if (k[0], k[1], b) in cells else "-" for b in builds)))
     L.append("")
     L += details("Per-test detail: what ran where", test_grid(TESTS, builds))
     L += limits_table([t for t in TESTS if t[1] in builds])
@@ -840,18 +857,18 @@ def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="",
           "- **SUSPECT** candidate fails where control passes, too few runs to be sure. **NEEDS MORE RUNS** nothing failed but fewer than MINRUNS runs (or too few to be significant). **NOT MEASURABLE** this criterion cannot be observed here (NA). **NOT TESTED** the environment was not run (reason given).",
           "- NA / not tested is never a failure. One-sided exact Fisher test, alpha %s. Exit code 1 only if a candidate (%s) is REGRESSED." % (ALPHA, ", ".join(cand)), ""]
     # one build has no comparison: its outcome sections would print empty (#112)
-    if not single: L += ["", "## Results per cell and criterion", "", "| WM / compositor | where | session | screen | build | outcome | detail |", "|---|---|---|---|---|---|---|"]
+    if not single: L += ["", "## Results per cell and criterion", "", "| desktop | where | screen | build | outcome | detail |", "|---|---|---|---|---|---|"]
     vs = []
     for k in sorted(outs, key=lambda k: (wms.index(k[0]), k[1], k[2])):
-        wm, sc, b = k; o, d = outs[k]["cell"]; _, disp, base, sess = wm_info(wm)
+        wm, sc, b = k; o, d = outs[k]["cell"]
         if o == "NOT TESTED" and wm not in ran and False: continue
         if equiv_label and b == equiv_label and o in ("FIXED", "REGRESSED", "SUSPECT"): o = "DIFFERS"
-        L.append("| %s | %s | %s | %s | %s | %s | %s |" % (disp, where(wm), sess, sc, b, o, d)); vs.append("%s | %s | %s | %s | %s = %s" % (disp, where(wm), sess, sc, b, o))
+        L.append("| %s | %s | %s | %s | %s | %s |" % (desk(wm), where(wm), sc, b, o, d)); vs.append("%s | %s | %s | %s = %s" % (desk(wm), where(wm), sc, b, o))
     L += host_section(cells, host_minruns)
     if single and SKIPS:   # a single-build set has no comparison table, so say here what was not tested and why
-        L += ["", "## Not tested", ""] + ["- %s %s: **NOT TESTED** (%s)" % (w_, sc_, why) for w_, sc_, b_, why in SKIPS if not w_.startswith("host")]
+        L += ["", "## Not tested", ""] + ["- %s %s: **NOT TESTED** (%s)" % (desk(w_), sc_, why) for w_, sc_, b_, why in SKIPS if not w_.startswith("host")]
     if not single: L += ["", "## Machine-readable outcomes", "", "```"] + vs + ["```", "", regressions_line(len(bad), "Candidate cells")]
-    L += ["", "Generated by uitest + verdict (python3 stdlib, deterministic). Centring tolerance %s px, MINRUNS %d (live desktop: %d). Rows: WM / compositor family A-Z, then version, then session; live desktop last." % (tol, minruns, host_minruns or minruns)]
+    L += ["", "Generated by uitest + verdict (python3 stdlib, deterministic). Centring tolerance %s px, MINRUNS %d (live desktop: %d). Rows: OS, then window manager and version, then session, as in the desktop matrix; live desktop last." % (tol, minruns, host_minruns or minruns)]
     open(outp, "w").write("\n".join(full_refs(L)) + "\n")
     print("\n".join(HL))
     if grid: print(grid)

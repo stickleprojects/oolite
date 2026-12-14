@@ -24,23 +24,24 @@ def test_marco_is_fixed_by_candidate(tmp_path):
     rc, md = render(tmp_path, "matrix2-arch.raw", candidates="opt1")
     assert rc == 0
     head = md.split("## Environment")[0]
-    assert "- FIXED: marco" in head and "base (control) fails on:" in head and "NOT TESTED" in head
-    cov = [l for l in head.splitlines() if l.startswith("| marco")][0]
+    assert "- FIXED: %s" % report.desk("marco") in head and "base (control) fails on:" in head and "NOT TESTED" in head
+    cov = [l for l in head.splitlines() if l.startswith("| %s |" % report.desk("marco"))][0]
     assert "FIXED" in cov and "WORKS" in cov          # frame/focus FIXED, centred WORKS
 
 
 def test_wayland_spike_na_is_not_a_failure(tmp_path):
     rc, md = render(tmp_path, "wayland-spike.raw", minruns=3)
     assert rc == 0
-    row = [l for l in md.split("## Coverage")[1].splitlines() if l.startswith("| weston ") and "Wayland native" in l][0]
+    row = [l for l in md.split("## Coverage")[1].splitlines() if l.startswith("| %s |" % report.desk("weston-native"))][0]
     assert row.count("NOT MEASURABLE") == len(report.MAIN_CRITS) and "FAIL" not in row     # every criterion, none failed
 
 
-def test_rows_sorted_family_then_session_host_last(tmp_path):
+def test_rows_sorted_like_the_desktop_matrix_os_then_window_manager(tmp_path):
     _, md = render(tmp_path, "matrix3-debian.raw")
     sec = md.split("## Results per cell")[1].split("\n## ")[0]
-    fams = [l.split("|")[1].split()[0] for l in sec.splitlines() if l.startswith("| kwin") or l.startswith("| mutter")]
-    assert fams and fams == sorted(fams)
+    names = [l.split(" | ")[0][2:] for l in sec.splitlines() if " · " in l]
+    keys = [[x.lower() for x in n.split(" · ")[:2]] for n in names]
+    assert len(names) > 1 and keys == sorted(keys)
 
 
 def test_regression_gives_exit_code_1(tmp_path):
@@ -80,8 +81,8 @@ def test_untested_environments_listed_with_reason(tmp_path):
                    "RESULT wm=marco build=cand screen=3840x1080 run=1 frame=1 focus=1 dx=0 dy=0 centred=1 exited=0 tol=40\n")
     out = str(tmp_path / "o.md"); report.main([str(raw), out, "--control", "base", "--minruns", "5", "--registry", registry.DEFAULT_PATH])
     md = open(out).read()
-    assert [l for l in md.splitlines() if l.startswith("| kwin") and "NOT TESTED" in l and "docker missing" in l]
-    assert [l for l in md.splitlines() if l.startswith("| marco") and "NEEDS MORE RUNS" in l]
+    assert [l for l in md.splitlines() if l.startswith("| %s |" % report.desk("kwin")) and "NOT TESTED" in l and "docker missing" in l]
+    assert [l for l in md.splitlines() if l.startswith("| %s |" % report.desk("marco")) and "NEEDS MORE RUNS" in l]
 
 
 def test_clean_runs_score(tmp_path):
@@ -115,7 +116,7 @@ def test_grid_lists_environments_that_never_ran(tmp_path):
                    "HARD wm=kwin screen=1920x1080 build=b reason=kwin failed to start\n")
     report.load(str(raw))
     g = "\n".join(report.test_grid(report.TESTS, ["b"]))
-    assert "| – |" in g.split("kwin", 1)[1] and "- hard failure: kwin failed to start: every test (kwin)" in g
+    assert "| – |" in g.split(report.desk("kwin"), 1)[1] and "- hard failure: kwin failed to start: every test (kwin)" in g
 
 
 def test_limits_table_lists_what_an_environment_cannot_measure_and_drops_fixed_ones(tmp_path):
@@ -138,7 +139,7 @@ def test_limits_table_lists_what_an_environment_cannot_measure_and_drops_fixed_o
     assert row.count("L") == 2 and row.endswith("| 1 of 4 environments |")             # weston-xwayland and weston-native; measured on marco
     assert "- **L1** NOT MEASURABLE: keyboard focus cannot be observed" in t
     header = [l for l in t.splitlines() if l.startswith("| test |")][0]
-    assert report.wm_info("kwin")[1] not in header and report.wm_info("weston-native")[1] in header   # kwin measured has_frame in run 2
+    assert report.desk("kwin") not in header and report.desk("weston-native") in header   # kwin measured has_frame in run 2
     assert not [l for l in t.splitlines() if l.startswith("| has_frame |") and l.count("L") != 1]
 
 
@@ -167,7 +168,7 @@ def test_scope_lists_only_measured_tests_and_environments(tmp_path):
     L, line = report.scope_section(report.TESTS, ["b"])
     sec = "\n".join(L)
     assert "- **Tests measured:** has_frame, gets_focus" in sec
-    assert "1 environment(s): " + report.wm_info("openbox")[1] in sec and report.wm_info("weston-native")[1] not in sec   # skipped: not covered
+    assert "1 environment(s): " + report.desk("openbox") in sec and report.desk("weston-native") not in sec   # skipped: not covered
     assert "Docker images arch, software rendering" in sec
     report.REG["gnome-x"] = dict(report.REG["openbox"], image="")      # a stages environment names no image
     sec2 = "\n".join(report.scope_section([("openbox", "b", "test_has_frame", "passed", ""), ("gnome-x", "b", "test_has_frame", "passed", "")], ["b"])[0])
@@ -214,7 +215,7 @@ def test_an_environment_that_never_ran_is_named_and_fails_the_run(tmp_path, caps
     raw.write_text("".join(ok % n for n in (1, 2, 3)) + "HARD wm=marco screen=1920x1080 build=b reason=shutil.py:608: Error\n")
     report.main([str(raw), str(tmp_path / "h.md"), "--control", "b", "--minruns", "1", "--registry", registry.DEFAULT_PATH])
     out = capsys.readouterr().out
-    assert "NOT TESTED (never ran, so neither passed nor failed): " + report.wm_info("marco")[1] + " (shutil.py:608: Error)" in out
+    assert "NOT TESTED (never ran, so neither passed nor failed): " + report.desk("marco") + " (shutil.py:608: Error)" in out
     assert "Result: 3 passed, 1 environment(s) not tested" in out
     assert hostrun.exit_code(report.LAST, "h.md") == hostrun.EXIT_FAIL
     assert "NOT TESTED: " in capsys.readouterr().out
@@ -232,9 +233,9 @@ def test_the_report_says_which_decoration_plugin_was_loaded_and_if_host_gtk_came
     report.set_registry(registry.load(registry.DEFAULT_PATH)[0])
     report.main([str(raw), str(tmp_path / "d.md"), "--control", "b", "--minruns", "1"])
     md = (tmp_path / "d.md").read_text()
-    row = [l for l in md.split("## Window decorations loaded")[1].splitlines() if l.startswith("| gnome")][0]
+    row = [l for l in md.split("## Window decorations loaded")[1].splitlines() if l.startswith("| %s |" % report.desk("gnome-wayland-native"))][0]
     assert "gtk:host (2), none (1)" in row and "yes, in 2 of 3 runs" in row
-    assert "| openbox" not in md.split("## Window decorations loaded")[1].split("\n## ")[0]   # no fields recorded: no row
+    assert report.desk("openbox") not in md.split("## Window decorations loaded")[1].split("\n## ")[0]   # no fields recorded: no row
 
 
 # ---- checks that exist only as TEST lines (#124) ----
@@ -264,19 +265,19 @@ def compare_raw(tmp_path, raw, minruns=10):
 def test_a_test_only_check_that_regresses_is_suspect_not_a_clean_pass(tmp_path, capsys):
     rc, md = compare_raw(tmp_path, click_raw(tmp_path, "failed"))
     head = md.split("## Environment")[0]
-    assert "SUSPECT: marco" in head and "game window click failed in 3 of 3 runs, control in none of 3" in head
+    assert "SUSPECT: %s" % report.desk("marco") in head and "game window click failed in 3 of 3 runs, control in none of 3" in head
     assert "**cand**: **PASS**" not in head and report.LAST["suspect"] == 1
     assert "FINAL: no regressions, 1 SUSPECT" in capsys.readouterr().out
 
 
 def test_a_test_only_check_that_regresses_with_enough_runs_is_regressed(tmp_path):
     rc, md = compare_raw(tmp_path, click_raw(tmp_path, "failed", runs=10))
-    assert rc == 1 and "REGRESSED: marco" in md.split("## Environment")[0]
+    assert rc == 1 and "REGRESSED: %s" % report.desk("marco") in md.split("## Environment")[0]
 
 
 def test_a_test_only_check_that_passes_on_both_sides_is_no_regression(tmp_path):
     rc, md = compare_raw(tmp_path, click_raw(tmp_path, "passed", runs=10))
-    assert rc == 0 and report.LAST["suspect"] == 0 and "REGRESSED: marco" not in md
+    assert rc == 0 and report.LAST["suspect"] == 0 and "REGRESSED: %s" % report.desk("marco") not in md
 
 
 def test_a_run_of_only_test_lines_is_measured(tmp_path, capsys):
@@ -293,7 +294,7 @@ def test_a_failed_test_line_fails_its_run_even_when_the_result_criteria_pass(tmp
 
 def test_a_test_line_with_no_screen_goes_with_its_run(tmp_path):
     rc, md = compare_raw(tmp_path, click_raw(tmp_path, "failed", screen="-"))
-    assert "SUSPECT: marco" in md.split("## Environment")[0]
+    assert "SUSPECT: %s" % report.desk("marco") in md.split("## Environment")[0]
     assert sum(1 for rs in report.load(click_raw(tmp_path, "failed", screen="-"))[0].values() for _ in rs) == 6   # no extra runs
 
 
@@ -325,8 +326,9 @@ def test_desktops_not_asked_for_are_named_once_not_shown_as_not_tested_rows(tmp_
     assert ran
     assert "not requested" not in md and "| kwin ?" not in md
     line = [l for l in md.splitlines() if l.startswith("- Not in this run (not asked for): ")][0]
-    assert "kwin-xwayland-headed" in line and "weston-native" in line and "host-x11" not in line
-    assert not any(n in line.split(": ", 1)[1].split(", ") for n in ran)
+    names = line.split(": ", 1)[1].split("; ")
+    assert report.desk("weston-native") in names and len(names) == len(set(names))   # a headed twin of the same name is named once
+    assert not any(report.desk(n) in names for n in ran) and "live desktop" not in line
 
 
 def test_final_counts_each_cell_once_as_the_headline_does(tmp_path, capsys):
@@ -489,7 +491,7 @@ def test_f12_test_fixed_behind_passing_toggle_criteria_is_fixed(tmp_path):
     out = str(tmp_path / "o.md")
     assert report.main([_f12_raw(tmp_path, ("base",)), out, "--control", "base", "--candidates", "cand", "--minruns", "10"]) == 0
     md = open(out).read()
-    cov = [l for l in md.split("## Coverage")[1].splitlines() if l.startswith("| marco")][0]
+    cov = [l for l in md.split("## Coverage")[1].splitlines() if l.startswith("| %s |" % report.desk("marco"))][0]
     assert cov.split(" | ")[-2] == "FIXED"                                                      # the f12_toggle column, not WORKS
     fixed = [l for l in md.split("## Summary")[1].splitlines() if l.startswith("| 🟢 FIXED |")][0]
     assert "game window F12" in fixed and "| 1 |" in fixed
@@ -506,3 +508,19 @@ def test_centring_keeps_the_verdict_of_its_re_judged_criteria(tmp_path):
     out = str(tmp_path / "o.md")
     assert report.main([_f12_raw(tmp_path, (), ("cand",)), out, "--control", "base", "--candidates", "cand", "--minruns", "10"]) == 0
     assert "REGRESSED | 0 |" in open(out).read()
+
+
+def test_one_desktop_has_one_name_in_every_section(tmp_path):
+    """#112: the report named one desktop three ways (`GNOME 50.1 | Wayland`, `gnome-wayland-native`, `gnome 50.1 (Wayland native,
+    Ubuntu 26.04)`). Now every section uses 'OS · window manager version · session', as the desktop matrix's columns read."""
+    rc, md = render(tmp_path, "matrix2-arch.raw", candidates="opt1")
+    name = report.desk("marco")
+    assert name.startswith("Arch · Marco") and name.endswith(" · X11")
+    for sec in ("## Coverage", "## Verdict detail", "## Runs with every", "## Results per cell", "## Machine-readable"):
+        assert name in md.split(sec)[1].split("\n## ")[0], sec
+    assert "| marco |" not in md and "marco 1.29.0 (X11)" not in md and "WM / compositor" not in md
+
+
+def test_criteria_are_named_as_the_matrix_names_their_checks():
+    assert report.crit_name("splash_bare") == "splash no title bar" and report.crit_name("frame") == "game window title bar"
+    assert report.crit_name("t_focus") == "focus after F12" and report.crit_name("game window click") == "game window click"
