@@ -652,6 +652,20 @@ def compare_main(argv):
     return finish(exit_code(report.LAST, md, a.quiet, a.strict), md, a.quiet, unproven(report.LAST))
 
 
+def only_label(raw):
+    """The build label of a raw file that holds one build, else None. `--report-only` takes it as the control when none is given:
+    with the old default, `base`, a set labelled anything else counted no runs and said "Result: 0 passed" (#69)."""
+    labels = set()
+    try:
+        with open(raw) as f:
+            for ln in f:
+                if ln.startswith(("RESULT ", "TEST ")):
+                    m = re.search(r"\bbuild=(\S+)", ln)
+                    if m: labels.add(m.group(1))
+    except OSError: return None
+    return labels.pop() if len(labels) == 1 else None
+
+
 def run_one(a, build, name=None, note="", role=None):
     """The coordinator for one build -> (Runner, rc). rc is None when the run itself is fine (the caller decides from the report).
     role: (side, comparison name, control label) when the build is one side of a comparison, for its report's first line (#112)."""
@@ -713,7 +727,7 @@ def main(argv=None):
     if a.selftest: return report.main(["--selftest"])
     if a.report_only:
         return report.main([a.report_only, a.report or a.report_only[:-4] + ".md" if a.report_only.endswith(".raw") else a.report or "report.md",
-                            "--control", a.control or "base", "--candidates", a.candidates, "--minruns", str(a.minruns),
+                            "--control", a.control or only_label(a.report_only) or "base", "--candidates", a.candidates, "--minruns", str(a.minruns),
                             "--host-minruns", str(a.host_runs), "--tol", str(a.tol), "--registry", a.registry or registry.DEFAULT_PATH]
                            + (["--all-columns"] if a.all_columns else []))
     if a.list:
