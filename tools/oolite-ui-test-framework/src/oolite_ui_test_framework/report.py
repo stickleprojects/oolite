@@ -306,22 +306,25 @@ RESULT_COLUMNS = {Column.TITLE_BAR: ("frame",), Column.FOCUS: ("focus",), Column
                   Column.F12: TOGGLE_CRITS}
 
 
-def column_items(ctl, bld, fa, fb, minruns):
-    """[(column name, outcome, detail)] for each matrix column with TEST lines that no RESULT criterion judged on both sides: keys,
-    click, saved size, F12 big, launch, preconditions, ... A run passes a column only if every test of it that ran passed."""
+def column_items(ctl, bld, minruns):
+    """[(Column, outcome, detail)] for each matrix column with TEST lines on both sides, judged from those TEST lines: keys, click,
+    saved size, F12 big, launch, preconditions, ... and the columns RESULT criteria judge too (title bar, F12, ...), whose TEST lines
+    can fail where the criteria pass: the F12 test fails when the window stays full screen, which t_frame / t_focus / t_centred do
+    not see (#151). A run passes a column only if every test of it that ran passed."""
     side = lambda rs: [t for r in rs for t in r.get("_tests", ())]
     tc, tb = side(ctl), side(bld)
     out = []
     for col, names in matrix.column_tests([t for t, _, _ in tc + tb], TAGS).items():
-        if any(fa.get(c, (0, 0))[1] and fb.get(c, (0, 0))[1] for c in RESULT_COLUMNS.get(col, ())): continue
         a, b = matrix.cell_for(tc, names), matrix.cell_for(tb, names)
         if not (a.runs and b.runs): continue
-        out.append((col.full_name,) + crit_outcome(a.runs - a.passed, a.runs, b.runs - b.passed, b.runs, minruns))
+        out.append((col,) + crit_outcome(a.runs - a.passed, a.runs, b.runs - b.passed, b.runs, minruns))
     return out
 
 
 def cell_outcomes(ctl, bld, minruns, has_probe=True):
-    """-> {'frame':(outcome, detail), 'focus':.., 'centred':.., 'toggle':.., '<column>': .. for the TEST-only columns, 'cell': (outcome, detail)}"""
+    """-> {'frame':(outcome, detail), 'focus':.., 'centred':.., 'toggle':.., '<column>': .. for the TEST-only columns, 'cell': (outcome, detail)}
+    A criterion's entry takes its column's TEST-line outcome when that is worse or a change (FIXED over WORKS), so a check the
+    criteria cannot see is still judged (#151)."""
     fa, fb = fails(ctl), fails(bld); res = {}; allitems = []
     def go(crits):
         out = []
@@ -336,8 +339,11 @@ def cell_outcomes(ctl, bld, minruns, has_probe=True):
         t = go(tog); res["toggle"] = combine(t); allitems += t
     else:
         res["toggle"] = ("NOT TESTED", "toggle not run in this data (no --toggle)" if has_probe else "no probe sees the window's full-screen state in this environment")
-    for item in column_items(ctl, bld, fa, fb, minruns):
-        res[item[0]] = item[1:]; allitems.append(item)
+    for col, o, d in column_items(ctl, bld, minruns):
+        if col in (Column.GAME_CENTRED, Column.SPLASH_CENTRED): continue   # the criteria re-judge centring with --tol; the TEST line used the run's
+        key = "toggle" if col == Column.F12 else RESULT_COLUMNS[col][0] if col in RESULT_COLUMNS else col.full_name
+        if key in res and res[key][0] in OUT_ORDER and OUT_ORDER.index(res[key][0]) <= OUT_ORDER.index(o): continue   # the criteria say as much or worse
+        res[key] = (o, "%s %s" % (col.full_name, d) if key != col.full_name else d); allitems.append((col.full_name, o, d))
     res["cell"] = combine(allitems)
     return res
 
