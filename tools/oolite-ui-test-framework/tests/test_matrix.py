@@ -180,7 +180,7 @@ def test_test_lines_with_and_without_a_screen_size_give_the_same_matrix(tmp_path
         raw = tmp_path / (name + ".raw")
         raw.write_text("".join(raw_text % (n, n) for n in (1, 2)) + "WMVER wm=openbox version=3.6.1\n")
         report.main([str(raw), str(tmp_path / (name + ".md")), "--control", "b", "--minruns", "2"])
-        md = (tmp_path / (name + ".md")).read_text(); mds.append(md[md.index("## Desktop matrix"):md.index("## Runs with every")])
+        md = (tmp_path / (name + ".md")).read_text(); mds.append(md[md.index("## Desktop matrix"):md.index("## Evidence")])
     assert "| Arch | Openbox 3.6.1 | X11 | 2/2 ✅ | 0/2 ❌ |" in mds[1] and mds[0] == mds[1]
 
 

@@ -92,7 +92,7 @@ def load(raw, tol=geometry.DEFAULT_TOL):
     cells, order = {}, []
     global SKIPS
     SKIPS = []; VERS.clear(); HOSTENV.clear(); TESTS.clear(); TAGS.clear()
-    META["purpose"] = None; META["builds"] = []; WARNINGS.clear()
+    META["purpose"] = None; META["builds"] = []; META["sets"] = []; WARNINGS.clear()
     runs_t = {}   # (wm, screen, build, run) -> [(test, outcome, reason)] from the TEST lines
     for line in open(raw):
         if line.startswith("WARN "):
@@ -101,6 +101,11 @@ def load(raw, tol=geometry.DEFAULT_TOL):
         if line.startswith("HARD "):
             d = dict(kv.split("=", 1) for kv in line.split(" reason=")[0].split()[1:] if "=" in kv)
             SKIPS.append((d.get("wm", "-"), d.get("screen", "-"), d.get("build", "-"), "hard failure: " + line.split(" reason=", 1)[-1].strip()))
+            continue
+        if line.startswith("SET "):   # one per build's result set: when, how many runs, where, with which framework (#112 evidence)
+            try: v = json.loads(line[4:])
+            except ValueError: continue
+            if v.get("label") not in {x.get("label") for x in META["sets"]}: META["sets"].append(v)
             continue
         if line.startswith("PURPOSE ") or line.startswith("BUILD "):
             try:
@@ -257,7 +262,7 @@ def cells_by_host(cells, ses):
         if host and s == ses: out.append(rs)
     return out
 
-META = {"purpose": None, "builds": []}
+META = {"purpose": None, "builds": [], "sets": []}
 WARNINGS = []
 LAST = {}   # counts from the last report() call, for exit codes
 OUT_ORDER = ["REGRESSED", "SUSPECT", "STILL BROKEN", "FIXED", "NEEDS MORE RUNS", "WORKS", "NOT MEASURABLE"]
@@ -455,20 +460,22 @@ def build_title(b, control, builds):
 def desktop_matrix(tests, builds, envs, never_ran, known=None, all_columns=None, control=None, ran_by=None):
     """'Desktop matrix': per build, one row per desktop and one column per matrix column with results (every column with --all-columns),
     with the known issues as notes. ran_by: build -> the environments it ran or tried (with several builds, each matrix shows only
-    those, so a candidate that ran one desktop is not a table of 'not run', #124). Returns (markdown lines, plain-text grid for the terminal)."""
+    those, so a candidate that ran one desktop is not a table of 'not run', #124). Returns (markdown lines, plain-text grid for the terminal,
+    {build: rows}, which the Summary reads)."""
     known = matrix.load_known() if known is None else known
     all_columns = OPTIONS["all_columns"] if all_columns is None else all_columns
-    L = ["## Desktop matrix", ""]; T = []
+    L = ["## Desktop matrix", ""]; T = []; by_build = {}
     for b in builds:
         mine = [e for e in envs if e in ran_by[b]] if ran_by and len(builds) > 1 else envs
         rows = matrix.build_rows(tests, b, mine, describe, never_ran, TAGS, all_columns)
         if not rows: continue
+        by_build[b] = rows
         notes = matrix.number_notes(rows, known)
         title = build_title(b, control, builds)
         if title: L += ["**%s**" % title, ""]
         L += matrix.markdown(rows, notes)
         T.append(("%s\n" % title if title else "") + matrix.text(rows, notes))
-    return L, "\n\n".join(T)
+    return L, "\n\n".join(T), by_build
 
 
 def decoration_table(cells, builds):
@@ -533,6 +540,176 @@ def role_note(label, role, comparison, control):
             " is in %s." % (label, control or "?", link), ""]
 
 
+def desktop_name(os_, wm, session):
+    """One name for a desktop in the Summary: 'Ubuntu 26.04 · GNOME 50.1 · Wayland' (#112)."""
+    return " · ".join(x for x in (os_, wm, session) if x and x != "?")
+
+
+def summary_name(wm, sc, multi):
+    return desktop_name(*describe(wm)) + (" at " + sc if multi and sc not in ("-", "host") and not wm.startswith("host") else "")
+
+
+def issue_ref(link):
+    """An issue link as a markdown link that names its repository, 'stickleprojects/oolite#106': the report is read upstream (#112)."""
+    parts = link.rstrip("/").split("/")
+    if len(parts) >= 7 and parts[2] == "github.com" and parts[5] in ("issues", "pull"):
+        return "[%s/%s#%s](%s)" % (parts[3], parts[4], parts[6], link)
+    return link
+
+
+def runs_text(counts):
+    """[(passed, runs)] -> '0/3' for one desktop, '0/3 each' when all have the same count, else '0/3, 1/3' in desktop order."""
+    got = uniq("%d/%d" % pr for pr in counts)
+    if len(got) == 1: return got[0] + (" each" if len(counts) > 1 else "")
+    return ", ".join("%d/%d" % pr for pr in counts)
+
+
+FAILURE_KINDS = {"failed": "❌ failed", "known bug": "❌ known bug", "flaky": "⚠️ flaky"}   # in this order in the table
+
+
+def failure_rows(rows, known):
+    """The failed checks in one build's desktop-matrix rows, one entry per (kind, column, issue), in kind then column order:
+    [(kind, column, [desktop names], [(passed, runs)], link)]. kind: 'flaky' if some runs passed; else 'known bug' if known_issues.toml
+    has the cell, else 'failed'. Built from the matrix, so every failed check is in it, TEST-only ones included (#112)."""
+    groups = {}
+    for row in rows:
+        for col, c in row.cells.items():
+            if c.state != matrix.FAIL: continue
+            k = next((k for k in known if col in k["columns"] and row.env in k["envs"]), None)
+            kind = "flaky" if c.passed else "known bug" if k else "failed"
+            g = groups.setdefault((kind, col, (k or {}).get("link", "")), ([], []))
+            g[0].append(desktop_name(row.os, row.wm, row.session)); g[1].append((c.passed, c.runs))
+    kinds, cols = list(FAILURE_KINDS), list(matrix.COLUMNS)
+    return [(kind, col, d, r, link) for (kind, col, link), (d, r) in sorted(groups.items(), key=lambda x: (kinds.index(x[0][0]), cols.index(x[0][1])))]
+
+
+def pass_line(title, rows):
+    """'**`rel264`:** 1 of 3 desktops pass every check.' A desktop that measured nothing is counted apart, never as a pass."""
+    meas = [r for r in rows if any(c.state in (matrix.PASS, matrix.FAIL) for c in r.cells.values())]
+    ok = [r for r in meas if all(c.state != matrix.FAIL for c in r.cells.values())]
+    off = len(rows) - len(meas)
+    return "**%s:** %d of %d desktop%s pass%s every check%s." % (title, len(ok), len(meas), "" if len(meas) == 1 else "s", "es" if len(meas) == 1 else "",
+                                                                  "; %d more measured nothing" % off if off else "")
+
+
+VERDICT_MARK = {"REGRESSED": "🔴", "FIXED": "🟢", "STILL BROKEN": "⚪", "SUSPECT": "🟡", "NEEDS MORE RUNS": "🟡", "WORKS": "✅",
+                "NOT MEASURABLE": "➖", "NOT TESTED": "➖"}
+CRIT_COLUMN = {c: col for col, cs in RESULT_COLUMNS.items() for c in cs}
+CRIT_COLUMN["toggle"] = Column.F12
+
+
+def verdict_table(b, control, outs, multi):
+    """Mock-up C of #112: one candidate's cells counted by verdict, REGRESSED always shown (0 is the answer a reader looks for), with
+    where, and for a change which checks changed."""
+    by = {}
+    for k in sorted((k for k in outs if k[2] == b), key=lambda k: summary_name(k[0], k[1], multi)):
+        by.setdefault(outs[k]["cell"][0], []).append(k)
+    checks = lambda k, o: uniq((CRIT_COLUMN[c].full_name if c in CRIT_COLUMN else c) for c, v in outs[k].items() if c != "cell" and v[0] == o)
+    def where_(o, k):
+        name = summary_name(k[0], k[1], multi)
+        if o in ("WORKS", "NOT TESTED", "NOT MEASURABLE"): return name
+        if o == "NEEDS MORE RUNS":   # name only the checks that may have changed (the control failed), not those that passed too few times
+            what = ", ".join(uniq((CRIT_COLUMN[c].full_name if c in CRIT_COLUMN else c) for c, v in outs[k].items()
+                                  if c != "cell" and v[0] == o and "control failed" in v[1]))
+            return "%s (may be fixed: %s)" % (name, what) if what else name
+        what = ", ".join(checks(k, o))
+        fixed = checks(k, "FIXED") if o != "FIXED" else []   # the worst verdict names the desktop; a fix there is still said (#112)
+        return "%s (%s%s)" % (name, what, "; fixed: " + ", ".join(fixed) if fixed else "") if what else name
+    L = ["| `%s` against `%s` | Desktops | Where |" % (b, control), "|---|---|---|"]
+    for o in ["REGRESSED"] + [o for o in OUT_ORDER + ["NOT TESTED"] if o != "REGRESSED" and o in by]:
+        ks = by.get(o, [])
+        L.append("| %s %s | %d | %s |" % (VERDICT_MARK[o], o, len(ks), "; ".join(where_(o, k) for k in ks)))
+    return L + [""]
+
+
+def summary_section(mx_rows, builds, control, cand, outs, multi, scope_line, not_tested, has_control=True, known=None):
+    """'Summary' (#112, mock-ups A and C): what is broken, whether anything regressed, and what was tested, on the first screen.
+    has_control: the control label has runs in the file (an old raw file has RESULT lines but no matrix, so mx_rows cannot tell)."""
+    known = matrix.load_known() if known is None else known
+    single = len(builds) == 1
+    L = ["## Summary", ""]
+    for b in builds:
+        rows = mx_rows.get(b)
+        if rows is None: continue
+        title = "`%s`" % b + ("" if single else " (control)" if b == control else "")
+        L += [pass_line(title, rows), ""]
+        fr = failure_rows(rows, known)
+        if fr:
+            L += ["| | Check that failed | Where | Runs passed | Issue |", "|---|---|---|---|---|"]
+            L += ["| %s | %s (%s) | %s | %s | %s |" % (FAILURE_KINDS[kind], col.full_name, col.description, "; ".join(d), runs_text(r), issue_ref(link) if link else "")
+                  for kind, col, d, r, link in fr] + [""]
+    if single:
+        L += ["**Regressions:** none can be stated. This run tested one build, so there is no baseline to compare with. To compare, run "
+              "again with two `label:AppImage` arguments: the first is the control, the build the others are measured against.", ""]
+    elif not has_control:
+        L += ["**Regressions:** none can be stated. The control `%s` has no runs in this file, so nothing was compared. Render again with "
+              "`--control LABEL`, one of: %s." % (control, ", ".join(builds)), ""]
+    else:
+        L += ["**Regressions and fixes**, each candidate against the control (verdicts per desktop; how they are decided is under "
+              "*Outcomes* below):", ""]
+        for b in builds:
+            if b != control and b in cand: L += verdict_table(b, control, outs, multi)
+    if not_tested: L += ["**Not tested** (never ran, so neither passed nor failed): " + "; ".join(not_tested), ""]
+    return L + ["**Scope:** " + scope_line[len("Scope: "):].replace("(see 'What a pass covers' in the report)", "(see *What a pass covers* below)"), ""]
+
+
+def run_line(sets):
+    """The line under the title: when, how many runs, at which screen size, with which framework, from the result sets' SET lines.
+    An old raw file has none: no line."""
+    if not sets: return []
+    made = sorted(uniq(x["made"][:16].replace("T", " ") for x in sets if x.get("made")))
+    runs = uniq(str(x["runs"]) for x in sets if x.get("runs") is not None)
+    screens = uniq(sc for x in sets for sc in x.get("screens") or [])
+    ver = uniq(x["uitest_version"] for x in sets if x.get("uitest_version"))
+    parts = (["Run started " + " and ".join(made)] if made else []) + (["%s runs per desktop" % " or ".join(runs)] if runs else []) + \
+            (["at " + ", ".join(screens)] if screens else []) + (["framework uitest " + ", ".join(ver)] if ver else [])
+    return [", ".join(parts) + ".", ""] if parts else []
+
+
+def reproduce(sets, control):
+    """The command line(s) that make the same run again, from the SET lines: one command for builds run with the same options."""
+    sets = sorted(sets, key=lambda x: x.get("label") != control)   # the first label is the control
+    key = lambda x: (tuple(x.get("envs") or ()), tuple(x.get("screens") or ()), x.get("runs"), bool(x.get("toggle")), x.get("tests") or "")
+    out = []
+    for g in uniq(key(x) for x in sets):
+        envs, screens, runs, toggle, tests = g
+        out.append("./uitest.py " + " ".join("%s:%s" % (x["label"], x.get("file") or "APPIMAGE") for x in sets if key(x) == g)
+                   + (" --env " + ",".join(envs) if envs else "") + (" --screens " + ",".join(screens) if screens else "")
+                   + (" --runs %s" % runs if runs is not None else "") + (" --toggle" if toggle else "") + (" --tests " + tests if tests else "")
+                   + ' --desc "what the run is for"')
+    return out
+
+
+def evidence_section(raw, outp, name, single, control, role):
+    """'Evidence' (#112): the builds, when they ran, the command that repeats the run, and the files next to the report."""
+    L = ["## Evidence", ""]
+    if META["builds"]:
+        L += ["**Builds:**", "", "| label | AppImage | sha256 (short) | note |", "|---|---|---|---|"]
+        # a single-build report names the build's role only when it is one side of a comparison: alone, it is no one's control (#112)
+        tag = lambda lb: (" (%s)" % role if role in ("control", "candidate") else "") if single else " (control)" if lb == control else ""
+        L += ["| %s%s | %s | %s | %s |" % (b["label"], tag(b["label"]), b["file"], b["sha256"], b.get("note") or "") for b in META["builds"]] + [""]
+    for x in META["sets"]:
+        bits = (["started %s" % x["made"][:16].replace("T", " ")] if x.get("made") else []) + (["AppImage built %s" % x["built"][:16].replace("T", " ")] if x.get("built") else []) \
+               + (["framework uitest %s" % x["uitest_version"]] if x.get("uitest_version") else [])
+        if bits: L.append("- `%s`: %s" % (x.get("label", "?"), ", ".join(bits)))
+    cmds = reproduce(META["sets"], control)
+    if cmds: L += ["", "To run it again, in tools/oolite-ui-test-framework with the AppImage(s) at hand:", "", "```"] + cmds + ["```"]
+    d = os.path.dirname(os.path.abspath(outp))
+    rel = os.path.relpath(os.path.abspath(raw), d)
+    L += ["", "To render this report again from its raw file, with no reruns: `./uitest.py --report-only %s%s`" % (rel, "" if single else " --control " + control), ""]
+    files = []
+    for stem in uniq([name] + [x["name"] for x in META["sets"] if x.get("name")]):
+        for suf, what in ((".raw", "raw results"), ("-env.txt", "host and tool versions"), (".logs", "logs"), (".shots", "screenshots")):
+            if os.path.exists(os.path.join(d, stem + suf)): files.append("[`%s%s`](%s%s) %s" % (stem, suf, stem, suf, what))
+    if files: L += ["**Files next to this report:**", ""] + ["- " + f for f in files] + [""]
+    return L
+
+
+def details(summary, lines):
+    """A section folded away under a one-line summary; its ## heading stays inside, so it can still be found by name."""
+    return ["<details><summary>%s</summary>" % summary, ""] + lines + ["</details>", ""] if lines else []
+
+
 def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="", host_minruns=None, brief=False, role=None, comparison="", against=""):
     cells, order = load(raw, int(float(tol)) if str(tol).replace(".", "").isdigit() else geometry.DEFAULT_TOL)
     ran = uniq(k[0] for k in order); scs = uniq(k[1] for k in order); builds = uniq(k[2] for k in order)
@@ -576,15 +753,9 @@ def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="",
     if single:
         rs_all = [r for k, v in cells.items() if k[2] == control for r in v]
         LAST.update(measured=sum(1 for r in rs_all if run_passes(r) is not None), regressed=sum(1 for r in rs_all if run_passes(r) is False))
-    L = ["# Window-manager matrix: %s" % name, ""] + (role_note(control, role, comparison, against) if single else [])
+    L = []   # the title and run line go on top once the desktop count is known
     if META["purpose"] is not None or META["builds"]:
         L += ["## Purpose", "", META["purpose"] or "Purpose: not given", ""]
-        if META["builds"]:
-            L += ["### Builds", "", "| label | AppImage | sha256 (short) | note |", "|---|---|---|---|"]
-            # a single-build report names the build's role only when it is one side of a comparison: alone, it is no one's control (#112)
-            tag = lambda lb: (" (%s)" % role if role in ("control", "candidate") else "") if single else " (control)" if lb == control else ""
-            L += ["| %s%s | %s | %s | %s |" % (b["label"], tag(b["label"]), b["file"], b["sha256"], b.get("note") or "") for b in META["builds"]]
-            L.append("")
     # ---- headline
     HL = []
     for b in builds:
@@ -617,17 +788,18 @@ def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="",
     if not single: HL.append("- Control failures are baseline results, not candidate failures; pytest's failed count includes tests from both builds.")
     tot = {b: [sum(clean_runs(v)[i] for kk, v in cells.items() if kk[2] == b) for i in (0, 1)] for b in builds}
     HL.append("- Runs with every measured criterion passing: " + ", ".join("%s %s" % (b, count(*tot[b])) for b in builds))
-    L += ["## Headline", ""] + HL + [""]
     SL, scope_line = scope_section(TESTS, builds)
-    L += SL
     never = {w_: why[len("hard failure: "):] for w_, sc_, b_, why in SKIPS if why.startswith("hard failure: ")}
     mx_envs = [w for w in uniq([t[0] for t in TESTS] + list(never)) if where(w) == "docker" or any(t[0] == w for t in TESTS)]
     ran_by = {b: {t[0] for t in TESTS if t[1] == b} | {w_ for w_, sc_, b_, why in SKIPS if b_ == b and why.startswith("hard failure: ")} for b in builds}
-    ML, grid = desktop_matrix(TESTS, builds, mx_envs, never, control=control, ran_by=ran_by)
+    ML, grid, mx_rows = desktop_matrix(TESTS, builds, mx_envs, never, control=control, ran_by=ran_by)
+    n_desk = len(uniq(r.env for rows in mx_rows.values() for r in rows)) or len(ran)   # an old raw file (RESULT lines only) has no matrix
+    has_control = any(k[2] == control for k in cells) or any(t[1] == control for t in TESTS)
+    cands = [b for b in builds if b != control and b in cand]
+    what = "`%s` against `%s`" % ("`, `".join(cands), control) if not single and cands and has_control else "`%s`" % "`, `".join(builds)
+    head = ["# UI test report: %s on %d desktop%s" % (what, n_desk, "" if n_desk == 1 else "s"), ""] + (role_note(control, role, comparison, against) if single else []) + run_line(META["sets"])
+    L = head + L + summary_section(mx_rows, builds, control, cand, outs, multi, scope_line, LAST["not_tested"], has_control)
     if grid: L += ML
-    L += decoration_table(cells, builds)
-    if WARNINGS:
-        L += ["## Warnings", ""] + ["- %s %s run %s: %s (the game was relaunched before the next test)" % (w[0], w[1], w[2], w[3]) for w in WARNINGS] + [""]
     # ---- coverage table(s)
     for b in builds:
         if b == control or b not in cand: continue
@@ -643,13 +815,19 @@ def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="",
                     note = "; ".join(x for x in (note, nt) if x)
                 L.append("| %s | %s | %s | %s | %s | %s | %s |" % (disp, where(wm), sess, k[1], runs, " | ".join(o[c][0] for c in MAIN_CRITS + ("toggle",)), note[:140]))
         L.append("")
+    L += evidence_section(raw, outp, name, single, control, role)
+    L += details("What a pass covers, and what these tests never cover", SL)
+    L += ["## Verdict detail", ""] + HL + [""]
+    L += decoration_table(cells, builds)
+    if WARNINGS:
+        L += ["## Warnings", ""] + ["- %s %s run %s: %s (the game was relaunched before the next test)" % (w[0], w[1], w[2], w[3]) for w in WARNINGS] + [""]
     if header: L += ["## Environment", "", "```", header.rstrip(), "```", ""]
     L += ["## Runs with every measured criterion passing", "", "A run counts only if all its measured criteria passed; unmeasured or skipped tests do not count as failures. Each cell is runs passed / runs measured, then PASS or FAIL.", "",
           "| WM / compositor | screen | " + " | ".join(builds) + " |", "|---|---|" + "---|" * len(builds)]
     for k in sorted({(k[0], k[1]) for k in cells}):
         L.append("| %s | %s | %s |" % (k[0], k[1], " | ".join(count(*clean_runs(cells[(k[0], k[1], b)])) if (k[0], k[1], b) in cells else "-" for b in builds)))
     L.append("")
-    L += test_grid(TESTS, builds)
+    L += details("Per-test detail: what ran where", test_grid(TESTS, builds))
     L += limits_table([t for t in TESTS if t[1] in builds])
     if not single: L += ["## Outcomes (control `%s` v candidate, per cell)" % control,
           "- **WORKS** tested, both pass every criterion. **FIXED** control fails, candidate passes (significant). **STILL BROKEN** both fail the same criterion. **REGRESSED** control passes, candidate fails (significant).",

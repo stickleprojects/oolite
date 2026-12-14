@@ -132,7 +132,7 @@ def test_purpose_and_build_notes_in_report_raw_and_env(tmp_path, monkeypatch):
     rc = hostrun.main(["base:%s" % a, "new:%s" % a, "--env", "marco", "--out", str(tmp_path / "res"), "--name", "cmp", "-q", "--desc", "opt1: bordered window from creation",
                        "--note", "base=unmodified 1.93.1-229", "--note", "new=opt1 + bordered"])
     res = tmp_path / "res"; md = (res / "cmp.md").read_text(); raw = (res / "cmp.raw").read_text(); env = (res / "cmp-env.txt").read_text()
-    assert md.index("## Purpose") < md.index("## Headline") and "opt1: bordered window from creation" in md
+    assert md.index("## Purpose") < md.index("## Summary") and "opt1: bordered window from creation" in md
     assert "| base (control) | Oolite.AppImage |" in md and "unmodified 1.93.1-229" in md and "opt1 + bordered" in md
     assert "PURPOSE " in raw and raw.count("BUILD ") == 2 and "purpose: opt1: bordered window from creation" in env
     assert re.search(r"\| [0-9a-f]{12} \|", md)
@@ -341,7 +341,7 @@ def test_each_builds_own_report_says_its_side_of_the_comparison(tmp_path, monkey
     first = lambda md: md.split("\n")[2]
     assert "`base` is the **control**" in first(ctl) and "not new problems" in first(ctl) and "[`cmp.md`](cmp.md)" in first(ctl)
     assert "`new` is a **candidate**, measured against the control `base`" in first(cand) and "[`cmp.md`](cmp.md)" in first(cand)
-    assert "| base (control) |" in ctl and "| new (candidate) |" in cand and "(control)" not in cand.split("## Headline")[0]
+    assert "| base (control) |" in ctl and "| new (candidate) |" in cand and "(control)" not in cand.split("## Verdict detail")[0]
     assert "One build of a comparison" not in both and "| base (control) |" in both
 
 

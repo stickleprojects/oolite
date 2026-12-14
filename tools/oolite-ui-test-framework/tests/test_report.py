@@ -50,8 +50,9 @@ def test_regression_gives_exit_code_1(tmp_path):
     raw.write_text("\n".join(rows) + "\n")
     out = str(tmp_path / "o.md")
     assert report.main([str(raw), out, "--control", "base", "--candidates", "cand", "--minruns", "10"]) == 1
-    head = open(out).read().split("## Coverage")[0]
-    assert "**FAIL**" in head and "REGRESSED" in head
+    md = open(out).read()
+    assert "| 🔴 REGRESSED | 1 | " in md.split("## Coverage")[0]                       # in the Summary, on the first screen (#112)
+    assert "**FAIL**" in md.split("## Verdict detail")[1].split("\n## ")[0]
 
 
 def test_tolerance_rejudges_recorded_geometry(tmp_path):
@@ -144,8 +145,9 @@ def test_limits_table_lists_what_an_environment_cannot_measure_and_drops_fixed_o
 def test_every_report_states_what_a_pass_covers(tmp_path, capsys):
     """#68: a pass is only a statement about the tests and environments listed, so every report says which, and what is never covered."""
     rc, md = render(tmp_path, "matrix2-arch.raw", candidates="opt1")
-    head = md.split("## Coverage")[0]
-    assert "## What a pass covers" in head and "It is not a statement that the build works." in head   # straight after the Headline
+    head = md.split("## Verdict detail")[0]
+    assert "<details><summary>What a pass covers" in head and "It is not a statement that the build works." in head   # folded, after Evidence (#112)
+    assert md.index("## Evidence") < md.index("## What a pass covers")
     sec = md.split("## What a pass covers")[1].split("\n## ")[0]
     assert "- **Tests measured:** " in sec and "- **Where:** " in sec
     for never in ("gameplay beyond the title menu", "HTTPS", "sound", "GPU rendering", "real desktops"):
@@ -393,3 +395,73 @@ def test_bare_fork_issue_numbers_become_links_naming_the_repo():
     assert "([stickleprojects/oolite#98](https://github.com/stickleprojects/oolite/issues/98))" in out[4]
     assert "[OoliteProject/oolite#793](https://x)" in out[4] and out[4].count("issues/") == 1
     assert out[6] == "== env #5" and out[8] == "see `#7` and docs/x.md#3"   # code and anchors untouched
+
+
+# ---- #112: the summary first, then the matrix, then the evidence
+
+def test_one_build_report_leads_with_what_failed_and_says_no_regression_can_be_stated(tmp_path):
+    rc, md = render(tmp_path, "rel264-3-desktops.raw", control="rel264")
+    assert md.startswith("# UI test report: `rel264` on 3 desktops\n")
+    assert "Run started 2026-12-09 21:00, 1 runs per desktop, at 1920x1080, framework uitest 1.77.1a-3286-g68458058b-dirty." in md
+    order = [md.index(h) for h in ("## Purpose", "## Summary", "## Desktop matrix", "## Evidence", "## Verdict detail")]
+    assert order == sorted(order)
+    summary = md.split("## Summary")[1].split("\n## ")[0]
+    assert re.search(r"\*\*`rel264`:\*\* \d+ of 3 desktops pass every check\.", summary)
+    assert "**Regressions:** none can be stated. This run tested one build" in summary and "**Scope:** " in summary
+    assert "## Outcomes" not in md and "Regressions and fixes" not in md
+
+
+def test_comparison_summary_counts_each_candidate_by_verdict_regressed_always_shown(tmp_path):
+    rc, md = render(tmp_path, "matrix2-arch.raw", candidates="opt1")
+    assert md.startswith("# UI test report: `opt1` against `base` on 2 desktops\n")   # RESULT lines only: no matrix, desktops from the cells
+    summary = md.split("## Summary")[1].split("\n## ")[0]
+    assert "| `opt1` against `base` | Desktops | Where |" in summary and "| 🔴 REGRESSED | 0 |  |" in summary
+    fixed = [l for l in summary.splitlines() if l.startswith("| 🟢 FIXED |")][0]
+    assert "| 1 |" in fixed and "Marco" in fixed and "title bar" in fixed            # which desktop, and which check changed
+    assert "## Outcomes" in md
+
+
+def test_a_control_with_no_runs_says_so_and_names_the_labels(tmp_path):
+    rc, md = render(tmp_path, "rel264-3-desktops.raw", control="base")
+    assert md.startswith("# UI test report: `rel264` on 3 desktops\n")
+    rc, md = render(tmp_path, "matrix2-arch.raw", control="nosuch", candidates="opt1")
+    assert "The control `nosuch` has no runs in this file" in md and "`--control LABEL`, one of: stock, base, opt1" in md
+    assert "against `nosuch`" not in md.split("\n")[0]
+
+
+def test_failure_rows_sort_failed_known_and_flaky_and_group_desktops(monkeypatch):
+    from oolite_ui_test_framework import matrix
+    from oolite_ui_test_framework.markers import Column
+    row = lambda env, wm, cells: matrix.Row("Arch", wm, "Wayland", env, cells)
+    rows = [row("a", "Mutter 51", {Column.SPLASH_NO_TITLE_BAR: matrix.Cell(matrix.FAIL, 0, 3), Column.CLICK: matrix.Cell(matrix.FAIL, 2, 3)}),
+            row("b", "Weston 15", {Column.SPLASH_NO_TITLE_BAR: matrix.Cell(matrix.FAIL, 0, 3), Column.KEYS: matrix.Cell(matrix.FAIL, 0, 3),
+                                   Column.CLICK: matrix.Cell(matrix.PASS, 3, 3)})]
+    known = [{"envs": ["a", "b"], "columns": (Column.SPLASH_NO_TITLE_BAR,), "link": "https://github.com/OoliteProject/oolite/issues/793", "note": "n"}]
+    got = report.failure_rows(rows, known)
+    assert [(k, c) for k, c, _, _, _ in got] == [("failed", Column.KEYS), ("known bug", Column.SPLASH_NO_TITLE_BAR), ("flaky", Column.CLICK)]
+    assert got[1][2] == ["Arch · Mutter 51 · Wayland", "Arch · Weston 15 · Wayland"] and report.runs_text(got[1][3]) == "0/3 each"
+    assert got[1][4].endswith("/793") and got[0][4] == ""
+    assert report.issue_ref(got[1][4]) == "[OoliteProject/oolite#793](https://github.com/OoliteProject/oolite/issues/793)"
+    assert report.runs_text([(2, 3), (1, 3)]) == "2/3, 1/3" and report.runs_text([(2, 3)]) == "2/3"
+
+
+def test_evidence_gives_the_command_the_files_and_how_to_render_again(tmp_path):
+    raw = tmp_path / "ev.raw"
+    raw.write_text(open(os.path.join(DATA, "rel264-3-desktops.raw")).read())
+    (tmp_path / "ev.logs").mkdir(); (tmp_path / "ev-env.txt").write_text("x")
+    out = str(tmp_path / "ev.md")
+    report.main([str(raw), out, "--control", "rel264", "--registry", registry.DEFAULT_PATH])
+    ev = open(out).read().split("## Evidence")[1].split("\n## ")[0]
+    assert "| rel264 | Oolite-1.93.1-264-deployment-x86_64.AppImage | c423f330c2e1 |" in ev                 # alone: no '(control)'
+    assert "./uitest.py rel264:Oolite-1.93.1-264-deployment-x86_64.AppImage --env openbox,kwin-xwayland,mutter-xwayland " \
+           "--screens 1920x1080 --runs 1 --toggle --desc" in ev
+    assert "`./uitest.py --report-only ev.raw`" in ev
+    assert "[`ev.raw`](ev.raw) raw results" in ev and "[`ev.logs`](ev.logs) logs" in ev and "[`ev-env.txt`](ev-env.txt)" in ev
+    assert "ev.shots" not in ev                                                                              # only files that exist
+
+
+def test_reproduce_puts_the_control_first_and_splits_sets_run_differently():
+    s = lambda label, runs: {"label": label, "file": label + ".AppImage", "envs": ["openbox"], "screens": ["1920x1080"], "runs": runs, "toggle": False}
+    assert report.reproduce([s("new", 3), s("old", 3)], "old") == [
+        './uitest.py old:old.AppImage new:new.AppImage --env openbox --screens 1920x1080 --runs 3 --desc "what the run is for"']
+    assert len(report.reproduce([s("new", 3), s("old", 10)], "old")) == 2
