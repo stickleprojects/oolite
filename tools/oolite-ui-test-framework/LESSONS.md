@@ -214,6 +214,13 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
   GNOME Wayland failures with nothing to say they were the expected baseline, and was read as new failures. It also labelled every
   build "(control)", the candidate included, because a single-build report treated its one build as the control. Each build's report
   now opens with its side and a link to the comparison; a build run alone has no role (#112).
+- **A cold reader needs three answers on the first screen: what is broken, did anything regress, was it really tested.** The report
+  opened with an internal run name, a headline built from the RESULT criteria only (so F12 and click failures were missing) and a long
+  scope disclaimer before the matrix. It now opens with a title naming the builds and desktops, a Summary built from the desktop matrix
+  (every failed check, TEST-only ones included, as known bug / failed / flaky with its issue), and a regression line that says plainly
+  when none can be stated (one build). A verdict table's worst outcome no longer hides a fix on the same desktop (Weston, 10 Dec:
+  STILL BROKEN on renders, fixed splash and F12 big). Evidence (command line, files, re-render line) follows the matrix; the long
+  sections are folded (#112).
 - Every report has a **"What cannot be tested where"** table, built from the run's own skip reasons: a limit that is fixed drops off
   by itself.
 

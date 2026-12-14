@@ -74,7 +74,7 @@ def test_warning_reaches_the_report(tmp_path):
                                for b in ("base", "opt1c") for i in range(1, 4)) + "\n")
     out = tmp_path / "o.md"; report.main([str(raw), str(out), "--control", "base", "--minruns", "3"])
     md = out.read_text()
-    assert "## Warnings" in md and "state not restored by test_goes_fullscreen" in md and md.index("## Warnings") < md.index("## Coverage")
+    assert "## Warnings" in md and "state not restored by test_goes_fullscreen" in md and md.index("## Verdict detail") < md.index("## Warnings") < md.index("## Runs with every")
 
 
 def test_suspend_stops_the_game_and_the_next_shared_test_relaunches_it():
