@@ -221,6 +221,11 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
   when none can be stated (one build). A verdict table's worst outcome no longer hides a fix on the same desktop (Weston, 10 Dec:
   STILL BROKEN on renders, fixed splash and F12 big). Evidence (command line, files, re-render line) follows the matrix; the long
   sections are folded (#112).
+- **A verdict must read every result of a check, not just the criteria that happen to cover its column.** The F12 column was
+  judged only from t_frame / t_focus / t_centred, which measure the window after the toggle and pass even when it stays full screen,
+  so the F12 test's own failures were skipped: the 10 Dec report said F12 WORKS on GNOME, Mutter and Weston native Wayland while the
+  matrix showed rel264 0/10 and up266 10/10. A column's TEST lines are now judged too, and the worse outcome or the change (FIXED
+  over WORKS) wins. Centring is the exception: the report re-judges it from the recorded geometry with --tol (#151).
 - Every report has a **"What cannot be tested where"** table, built from the run's own skip reasons: a limit that is fixed drops off
   by itself.
 

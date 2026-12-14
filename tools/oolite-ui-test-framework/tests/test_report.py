@@ -465,3 +465,44 @@ def test_reproduce_puts_the_control_first_and_splits_sets_run_differently():
     assert report.reproduce([s("new", 3), s("old", 3)], "old") == [
         './uitest.py old:old.AppImage new:new.AppImage --env openbox --screens 1920x1080 --runs 3 --desc "what the run is for"']
     assert len(report.reproduce([s("new", 3), s("old", 10)], "old")) == 2
+
+
+# ---- #151: a column's TEST lines are judged even where RESULT criteria judge the column too
+
+def _f12_raw(tmp_path, f12_fails, centred_fails=()):
+    """10 runs of base and cand on marco: every RESULT criterion passes (t_* included); test_f12_toggle fails in the builds named in
+    f12_fails, and test_game_window_centred in those named in centred_fails."""
+    L = []
+    for b in ("base", "cand"):
+        for i in range(1, 11):
+            L.append("RESULT wm=marco build=%s screen=1920x1080 run=%d frame=1 focus=1 dx=0 dy=0 centred=1 exited=0 tol=40 "
+                     "t_frame=1 t_focus=1 t_centred=1 t_dx=0 t_ok=1" % (b, i))
+            L.append("TEST wm=marco build=%s screen=1920x1080 run=%d test=test_f12_toggle column=f12 window=main outcome=%s start=NA secs=1 reason=%s"
+                     % ((b, i) + (("failed", "window stayed full screen") if b in f12_fails else ("passed", ""))))
+            L.append("TEST wm=marco build=%s screen=1920x1080 run=%d test=test_game_window_centred column=game_centred window=main outcome=%s start=NA secs=1 reason="
+                     % (b, i, "failed" if b in centred_fails else "passed"))
+    raw = tmp_path / "f12.raw"; raw.write_text("\n".join(L) + "\n")
+    return str(raw)
+
+
+def test_f12_test_fixed_behind_passing_toggle_criteria_is_fixed(tmp_path):
+    out = str(tmp_path / "o.md")
+    assert report.main([_f12_raw(tmp_path, ("base",)), out, "--control", "base", "--candidates", "cand", "--minruns", "10"]) == 0
+    md = open(out).read()
+    cov = [l for l in md.split("## Coverage")[1].splitlines() if l.startswith("| marco")][0]
+    assert cov.split(" | ")[-2] == "FIXED"                                                      # the f12_toggle column, not WORKS
+    fixed = [l for l in md.split("## Summary")[1].splitlines() if l.startswith("| 🟢 FIXED |")][0]
+    assert "game window F12" in fixed and "| 1 |" in fixed
+
+
+def test_f12_test_failing_only_in_the_candidate_is_regressed(tmp_path):
+    out = str(tmp_path / "o.md")
+    assert report.main([_f12_raw(tmp_path, ("cand",)), out, "--control", "base", "--candidates", "cand", "--minruns", "10"]) == 1
+    assert "| 🔴 REGRESSED | 1 | " in open(out).read()
+
+
+def test_centring_keeps_the_verdict_of_its_re_judged_criteria(tmp_path):
+    """The report re-judges centring from the recorded geometry with --tol; a TEST line judged with the run's tolerance does not override it."""
+    out = str(tmp_path / "o.md")
+    assert report.main([_f12_raw(tmp_path, (), ("cand",)), out, "--control", "base", "--candidates", "cand", "--minruns", "10"]) == 0
+    assert "REGRESSED | 0 |" in open(out).read()
