@@ -334,3 +334,12 @@ def test_final_counts_each_cell_once_as_the_headline_does(tmp_path, capsys):
     head = re.search(r"\*\*cand\*\*: \*\*[A-Z ]+\*\* \(([^)]*)\)", out).group(1)
     counts = {o: int(n) for n, o in re.findall(r"(\d+) ([A-Z][A-Z ]+[A-Z])", head)}
     assert "FINAL: no regressions, %d SUSPECT, %d NEEDS MORE RUNS" % (counts.get("SUSPECT", 0), counts.get("NEEDS MORE RUNS", 0)) in out
+
+
+def test_role_note_names_the_side_and_links_the_comparison():
+    """#112: the line under a single-build report's title."""
+    ctl = report.role_note("rel264", "control", "rel264-vs-up266", "")
+    assert ctl[0].startswith("> **One build of a comparison.** `rel264` is the **control**") and "[`rel264-vs-up266.md`](rel264-vs-up266.md)" in ctl[0]
+    cand = report.role_note("up266", "candidate", "rel264-vs-up266", "rel264")
+    assert "`up266` is a **candidate**, measured against the control `rel264`" in cand[0] and cand[1] == ""
+    assert report.role_note("x", None, "c", "") == [] and "the comparison report" in report.role_note("x", "control", "", "")[0]

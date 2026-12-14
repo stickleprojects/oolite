@@ -497,7 +497,19 @@ def regressions_line(n, what):
     return "%d %s REGRESSED" % (n, what) if n else "no regressions"
 
 
-def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="", host_minruns=None, brief=False):
+def role_note(label, role, comparison, control):
+    """The line under a single-build report's title when the build is one side of a comparison (#112), or [] when it is not.
+    A reader who opens the control's own report sees its failures; this says they are the starting point, and where the comparison is."""
+    if role not in ("control", "candidate"): return []
+    link = "[`%s.md`](%s.md)" % (comparison, comparison) if comparison else "the comparison report"
+    if role == "control":
+        return ["> **One build of a comparison.** `%s` is the **control**, the build the others are measured against: its failures are"
+                " the starting point, not new problems. What changed between the builds is in %s." % (label, link), ""]
+    return ["> **One build of a comparison.** `%s` is a **candidate**, measured against the control `%s`. What changed between the builds"
+            " is in %s." % (label, control or "?", link), ""]
+
+
+def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="", host_minruns=None, brief=False, role=None, comparison="", against=""):
     cells, order = load(raw, int(float(tol)) if str(tol).replace(".", "").isdigit() else geometry.DEFAULT_TOL)
     ran = uniq(k[0] for k in order); scs = uniq(k[1] for k in order); builds = uniq(k[2] for k in order)
     builds = uniq(builds + [s_[2] for s_ in SKIPS if s_[2] not in builds] + [t[1] for t in TESTS])
@@ -540,12 +552,14 @@ def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="",
     if single:
         rs_all = [r for k, v in cells.items() if k[2] == control for r in v]
         LAST.update(measured=sum(1 for r in rs_all if run_passes(r) is not None), regressed=sum(1 for r in rs_all if run_passes(r) is False))
-    L = ["# Window-manager matrix: %s" % name, ""]
+    L = ["# Window-manager matrix: %s" % name, ""] + (role_note(control, role, comparison, against) if single else [])
     if META["purpose"] is not None or META["builds"]:
         L += ["## Purpose", "", META["purpose"] or "Purpose: not given", ""]
         if META["builds"]:
             L += ["### Builds", "", "| label | AppImage | sha256 (short) | note |", "|---|---|---|---|"]
-            L += ["| %s%s | %s | %s | %s |" % (b["label"], " (control)" if b["label"] == control else "", b["file"], b["sha256"], b.get("note") or "") for b in META["builds"]]
+            # a single-build report names the build's role only when it is one side of a comparison: alone, it is no one's control (#112)
+            tag = lambda lb: (" (%s)" % role if role in ("control", "candidate") else "") if single else " (control)" if lb == control else ""
+            L += ["| %s%s | %s | %s | %s |" % (b["label"], tag(b["label"]), b["file"], b["sha256"], b.get("note") or "") for b in META["builds"]]
             L.append("")
     # ---- headline
     HL = []
@@ -726,6 +740,9 @@ def main(argv=None):
     ap.add_argument("--host-minruns", type=int, default=0); ap.add_argument("--brief", action="store_true"); ap.add_argument("--versions", default="")
     ap.add_argument("--registry", default="")
     ap.add_argument("--all-columns", action="store_true", help="desktop matrix: every column, 'not run' where nothing ran (to see the gaps)")
+    ap.add_argument("--role", choices=("control", "candidate"), help="single-build report: this build's side of a comparison (#112)")
+    ap.add_argument("--comparison", default="", help="with --role: the comparison report's name, results/<name>.md")
+    ap.add_argument("--against", default="", help="with --role candidate: the control's label")
     a = ap.parse_args(argv)
     OPTIONS["all_columns"] = a.all_columns
     if a.registry:
@@ -735,7 +752,8 @@ def main(argv=None):
     if a.versions:
         for ln in open(a.versions):
             if "=" in ln and not ln.startswith("#"): k, v = ln.strip().split("=", 1); FALLBACK[k] = v
-    return report(a.raw, a.out, a.control, a.candidates, a.minruns, a.tol, a.equiv, a.out.rsplit("/", 1)[-1][:-3], hdr, a.host_minruns or None, a.brief)
+    return report(a.raw, a.out, a.control, a.candidates, a.minruns, a.tol, a.equiv, a.out.rsplit("/", 1)[-1][:-3], hdr, a.host_minruns or None, a.brief,
+                  a.role, a.comparison, a.against)
 
 
 if __name__ == "__main__":

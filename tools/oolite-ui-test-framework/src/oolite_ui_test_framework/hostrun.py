@@ -163,8 +163,9 @@ def purpose_of(a):
 
 class Runner:
     """The coordinator for ONE AppImage: every requested environment x screen, one result set. It never compares."""
-    def __init__(self, a, build, name=None, note=""):
-        self.a = a; self.envs, self.images = registry.load(a.registry or None)
+    def __init__(self, a, build, name=None, note="", role=None):
+        self.a = a; self.role = role   # None, or (side, comparison name, control label) when this build is one side of a comparison (#112)
+        self.envs, self.images = registry.load(a.registry or None)
         report.set_registry(self.envs)
         self.label, self.path = build
         self.out, self.name = output_stem(a, "uitest-%s-%s" % (stamp(), self.label))
@@ -420,6 +421,7 @@ class Runner:
                                                           "build %s: %s\n" % (self.label, os.path.basename(self.path))); md = self.md
         argv = [self.raw, md, "--control", self.label, "--minruns", str(self.a.minruns), "--host-minruns", str(self.a.host_runs), "--tol", str(self.a.tol), "--header", hdr]
         if getattr(self.a, "all_columns", False): argv.append("--all-columns")
+        if self.role: argv += ["--role", self.role[0], "--comparison", self.role[1], "--against", self.role[2]]
         rc = report.main(argv)
         say("Report: %s\n(raw: %s, environment: %s; send these files)" % (md, self.raw, hdr)); return rc
 
@@ -650,9 +652,10 @@ def compare_main(argv):
     return finish(exit_code(report.LAST, md, a.quiet, a.strict), md, a.quiet, unproven(report.LAST))
 
 
-def run_one(a, build, name=None, note=""):
-    """The coordinator for one build -> (Runner, rc). rc is None when the run itself is fine (the caller decides from the report)."""
-    r = Runner(a, build, name, note)
+def run_one(a, build, name=None, note="", role=None):
+    """The coordinator for one build -> (Runner, rc). rc is None when the run itself is fine (the caller decides from the report).
+    role: (side, comparison name, control label) when the build is one side of a comparison, for its report's first line (#112)."""
+    r = Runner(a, build, name, note, role)
     names = [x for x in a.env.split(",") if x] + ([x for x in WAYLAND_ENVS.split(",")] if a.wayland else [])
     r.docker_cells(names, a.screens.split(","))
     if a.host: r.host()
@@ -741,7 +744,8 @@ def main(argv=None):
                 out, name = output_stem(a, "uitest-%s-%s" % (stamp(), "+".join(l for l, _ in builds if l != control)))
                 sets = {}; rc = None
                 for b in builds:
-                    r, brc = run_one(a, b, "%s-%s" % (name, b[0]), notes.get(b[0], ""))
+                    side = "control" if b[0] == control else "candidate"
+                    r, brc = run_one(a, b, "%s-%s" % (name, b[0]), notes.get(b[0], ""), (side, name, control))
                     sets[b[0]] = r.stem; rc = brc if brc is not None else rc
                 cands = [c for c in (a.candidates.split(",") if a.candidates else [l for l, _ in builds if l != control]) if c]
                 md = os.path.join(out, name + ".md")
