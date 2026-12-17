@@ -524,3 +524,34 @@ def test_one_desktop_has_one_name_in_every_section(tmp_path):
 def test_criteria_are_named_as_the_matrix_names_their_checks():
     assert report.crit_name("splash_bare") == "splash no title bar" and report.crit_name("frame") == "game window title bar"
     assert report.crit_name("t_focus") == "focus after F12" and report.crit_name("game window click") == "game window click"
+
+
+def test_what_failed_keeps_only_the_failing_desktops_and_checks(tmp_path):
+    """#112 mock-up B: the matrix cut down to the desktops and checks with a failure, then one line naming the desktops that passed."""
+    t = "TEST wm=%s build=b screen=1920x1080 run=%d test=%s outcome=%s start=NA secs=1 reason=\n"
+    raw = tmp_path / "f.raw"
+    raw.write_text("".join(t % (wm, n, test, "failed" if (wm, test, n) == ("marco", "test_title_menu_item_can_be_clicked", 1) else "passed")
+                           for wm in ("marco", "openbox") for n in (1, 2) for test in ("test_has_frame", "test_title_menu_item_can_be_clicked")))
+    out = str(tmp_path / "f.md"); report.main([str(raw), out, "--control", "b", "--minruns", "2", "--registry", registry.DEFAULT_PATH])
+    md = open(out).read()
+    assert md.index("## Summary") < md.index("## What failed") < md.index("## Desktop matrix")
+    sec = md.split("## What failed")[1].split("\n## ")[0]
+    assert "| Desktop | game window click |" in sec and "title bar" not in sec          # only the failing check
+    assert "| %s | 1/2 ❌ |" % report.desk("marco") in sec
+    assert "**Passed every check (1):** %s." % report.desk("openbox") in sec
+
+
+def test_what_failed_says_so_when_nothing_failed(tmp_path):
+    rc, md = render(tmp_path, "rel264-3-desktops.raw", control="rel264")
+    sec = md.split("## What failed")[1].split("\n## ")[0]
+    assert "No check failed." in sec and "**Passed every check (3):** " in sec and "| Desktop |" not in sec
+
+
+def test_source_text_links_a_recorded_source_and_says_when_none_was_recorded():
+    report.META["sets"] = [{"label": "a", "app": "/x/a.AppImage"}]
+    assert report.source_text({"label": "a", "source": {"text": "run 5 of o/r", "url": "https://github.com/o/r/actions/runs/5"}}) == \
+        "[run 5 of o/r](https://github.com/o/r/actions/runs/5)"
+    assert report.source_text({"label": "a", "source": {"text": "https://x/a.AppImage", "url": "https://x/a.AppImage"}}) == "https://x/a.AppImage"
+    assert report.source_text({"label": "a"}) == "not recorded"                    # the SET line's local path is not shown
+    assert report.source_text({"label": "b"}) == "not recorded"
+    report.META["sets"] = []

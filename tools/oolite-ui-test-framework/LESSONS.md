@@ -230,6 +230,10 @@ symptom, cause, fix, and where (PR / issue). Open questions go under [Still open
   (Wayland native, Ubuntu 26.04)`) and a check two ways (`splash_bare`, `splash no title bar`), so a reader could not tell they were
   the same. Every section now says `Ubuntu 26.04 · GNOME 50.1 · Wayland` and the matrix's check names, in the matrix's row order;
   the environment ids stay only in the command line that repeats the run (#112).
+- **Record where a build came from when the run starts; it cannot be recovered later.** The raw files kept the AppImage's file name,
+  sha256 and local path, which tell a reader upstream nothing about which release or CI run it was. `uitest fetch` knows, so it writes
+  `<AppImage>.source.json`; the run records it (or `--source`, or "a local file", never its path, which shows the tester's folders) in its SET and BUILD lines, and Evidence links it.
+  Raw files from before say "not recorded" rather than guess from the path (#112).
 - Every report has a **"What cannot be tested where"** table, built from the run's own skip reasons: a limit that is fixed drops off
   by itself.
 

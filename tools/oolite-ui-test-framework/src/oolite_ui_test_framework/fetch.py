@@ -16,6 +16,7 @@ LABEL names the build in the report: what it is or its one significant change (r
 Downloads go through the GitHub API (gh, logged in or $GH_TOKEN), not `gh run download`, which refuses some artifacts with a false
 "path traversal" error (#123)."""
 import argparse
+import json
 import os
 import re
 import shutil
@@ -68,10 +69,11 @@ def gh_json(path, run=subprocess.run):
 
 
 def locate(label, kind, repo, ref, api=gh_json, env=None):
-    """Where the AppImage is and which build that is, for a reader: ("artifact", "repos/OWNER/REPO/actions/artifacts/ID/zip", what)
-    or ("url", address, what). `what` names the run, commit or release a "latest" picked. Fails naming what exists."""
+    """Where the AppImage is and which build that is, for a reader: ("artifact", "repos/OWNER/REPO/actions/artifacts/ID/zip", what, page)
+    or ("url", address, what, page). `what` names the run, commit or release a "latest" picked; `page` is its web page (the run, the
+    release), which the report's Evidence links (#112). Fails naming what exists."""
     env = os.environ if env is None else env
-    if kind == "url": return "url", ref, ref
+    if kind == "url": return "url", ref, ref, ref
     if kind == "run" and ref == "latest":
         branch = env.get("GITHUB_REF_NAME") or "stickleprojects"
         arts = api("repos/%s/actions/artifacts?name=%s&per_page=100" % (repo, ARTIFACT))["artifacts"]
@@ -80,14 +82,15 @@ def locate(label, kind, repo, ref, api=gh_json, env=None):
         a = ok[0]; wr = a.get("workflow_run", {})   # the API lists the newest first
         what = "the newest AppImage built on %s: run %s of %s, commit %s, built %s" % (
             branch, wr.get("id", "?"), repo, (wr.get("head_sha") or "?")[:9], (a.get("created_at") or "?")[:16].replace("T", " "))
-        return "artifact", "repos/%s/actions/artifacts/%s/zip" % (repo, a["id"]), what
+        return "artifact", "repos/%s/actions/artifacts/%s/zip" % (repo, a["id"]), what, "https://github.com/%s/actions/runs/%s" % (repo, wr.get("id", "?"))
     if kind == "run":
         arts = api("repos/%s/actions/runs/%s/artifacts?per_page=100" % (repo, ref))["artifacts"]
         ok = [a for a in arts if a["name"] == ARTIFACT and not a["expired"]]
         if not ok:
             have = ", ".join(a["name"] + (" (expired)" if a["expired"] else "") for a in arts) or "none"
             raise FetchError("%s: run %s of %s has no unexpired %s artifact. It has: %s" % (label, ref, repo, ARTIFACT, have))
-        return "artifact", "repos/%s/actions/artifacts/%s/zip" % (repo, ok[0]["id"]), "run %s of %s" % (ref, repo)
+        return "artifact", "repos/%s/actions/artifacts/%s/zip" % (repo, ok[0]["id"]), "run %s of %s" % (ref, repo), \
+            "https://github.com/%s/actions/runs/%s" % (repo, ref)
     newest = ref == "latest"
     if ref == "latest":
         rels = [r for r in api("repos/%s/releases?per_page=20" % repo) if not r.get("draft")]
@@ -99,7 +102,8 @@ def locate(label, kind, repo, ref, api=gh_json, env=None):
     if len(assets) != 1:
         raise FetchError("%s: release %s of %s has %d plain deployment AppImages (assets: %s); give the one you want as url:" % (
             label, ref, repo, len(assets), ", ".join(a["name"] for a in rel["assets"]) or "none"))
-    return "url", assets[0]["browser_download_url"], "release %s of %s%s" % (ref, repo, " (the newest)" if newest else "")
+    return "url", assets[0]["browser_download_url"], "release %s of %s%s" % (ref, repo, " (the newest)" if newest else ""), \
+        rel.get("html_url") or "https://github.com/%s/releases/tag/%s" % (repo, ref)
 
 
 def _from_zip(zpath, dest):
@@ -112,8 +116,20 @@ def _from_zip(zpath, dest):
         return os.path.join(dest, names[0])
 
 
+SOURCE_SUFFIX = ".source.json"   # next to a fetched AppImage: where it came from, which the run records for the report (#112)
+
+
+def read_source(app):
+    """{"text": ..., "url": ...} that `uitest fetch` wrote next to this AppImage, or None (a local file, or an unreadable record)."""
+    try:
+        with open(app + SOURCE_SUFFIX) as f: v = json.load(f)
+    except (OSError, ValueError): return None
+    return v if isinstance(v, dict) and v.get("text") else None
+
+
 def download(label, where, out, run=subprocess.run, urlopen=urllib.request.urlopen):
-    """Download into OUT/LABEL/ -> the AppImage's path. It must be an AppImage (ELF); it is made executable, never run here."""
+    """Download into OUT/LABEL/ -> the AppImage's path. It must be an AppImage (ELF); it is made executable, never run here.
+    With what and page (where[2:4], from locate), writes APP.source.json saying where it came from."""
     how, ref = where[:2]; dest = os.path.join(out, label)
     if os.path.exists(dest): raise FetchError("%s: %s already exists: remove it or choose another --out" % (label, dest))
     os.makedirs(dest)
@@ -133,6 +149,8 @@ def download(label, where, out, run=subprocess.run, urlopen=urllib.request.urlop
     why = stages.appimage_problem(app)
     if why: raise FetchError("%s: %s %s" % (label, app, why))
     os.chmod(app, 0o755)
+    if len(where) >= 4:
+        with open(app + SOURCE_SUFFIX, "w") as f: json.dump({"text": where[2], "url": where[3]}, f)
     return app
 
 
@@ -156,7 +174,7 @@ def main(argv, api=gh_json, run=subprocess.run, urlopen=urllib.request.urlopen):
         if dup: raise FetchError("two builds have the label %s: each build needs its own" % ", ".join(dup))
         wheres = [_located(s, api) for s in specs]   # every source is checked before anything downloads
         if a.check:
-            for (label, *_), (how, ref, what) in zip(specs, wheres): print("%s: %s" % (label, what))
+            for (label, *_), (how, ref, what, page) in zip(specs, wheres): print("%s: %s" % (label, what))
             return 0
         os.makedirs(a.out, exist_ok=True)
         for (label, *_), where in zip(specs, wheres):

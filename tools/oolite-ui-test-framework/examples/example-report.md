@@ -24,6 +24,17 @@ Overnight 2026-12-09: the 1.93.1-264 release (libdecor-rs 0.1.2) against upstrea
 
 **Scope:** 22 test(s) on the splash and the game window in 19 environment(s) (containers, software rendering); not covered: gameplay, HTTPS, sound, GPU, real desktops (see *What a pass covers* below)
 
+## What failed
+
+| Desktop | splash no title bar | game window F12 | game window F12 big |
+|---|:-:|:-:|:-:|
+| Arch · Mutter 51.2 · Wayland | 0/3 ❌ | 0/3 ❌ | 0/3 ❌ |
+| Arch · Weston 15.0.1 · Wayland | 0/3 ❌ | 0/3 ❌ | 0/3 ❌ |
+| Ubuntu 26.04 · GNOME 50.1 · Wayland | 0/3 ❌ | 0/3 ❌ | 0/3 ❌ |
+| Ubuntu 26.04, no libdecor plugins · GNOME 50.1 · Wayland | 0/3 ❌ | 0/3 ❌ | 0/3 ❌ |
+
+**Passed every check (15):** Arch · KWin 6.8.4 · XWayland; Arch · KWin 6.8.4 · Wayland; Arch · Marco 1.29.0 · X11; Arch · Muffin 6.8.6 · X11; Arch · Mutter 51.2 · XWayland; Arch · Openbox 3.6.1 · X11; Arch · Sway 1.12 · XWayland; Arch · Sway 1.12 · Wayland; Arch · Weston 15.0.1 · XWayland; Arch · Xfwm4 4.20.0 · X11; Debian 12 · KWin 5.27.5 · X11; Debian 12 · Mutter 43.8 · X11; Fedora 44 · Openbox 3.6.1 · X11; Ubuntu 26.04 · GNOME 50.1 · XWayland; Ubuntu 26.04 · Openbox 3.6.1 · X11.
+
 ## Desktop matrix
 
 | Key | |
@@ -84,9 +95,9 @@ Overnight 2026-12-09: the 1.93.1-264 release (libdecor-rs 0.1.2) against upstrea
 
 **Builds:**
 
-| label | AppImage | sha256 (short) | note |
-|---|---|---|---|
-| rel264 | Oolite-1.93.1-264-deployment-x86_64.AppImage | c423f330c2e1 |  |
+| label | AppImage | sha256 (short) | source | note |
+|---|---|---|---|---|
+| rel264 | Oolite-1.93.1-264-deployment-x86_64.AppImage | c423f330c2e1 | not recorded |  |
 
 - `rel264`: started 2026-12-09 23:00, AppImage built 2026-12-07 14:38, framework uitest 1.77.1a-3290-gc5c4f622b-dirty
 

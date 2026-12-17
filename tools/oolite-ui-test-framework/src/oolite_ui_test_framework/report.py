@@ -646,6 +646,30 @@ def verdict_table(b, control, outs, multi):
     return L + [""]
 
 
+def failures_grid(mx_rows, builds, control):
+    """'What failed' (#112, mock-up B): per build, the desktop matrix cut down to the desktops and the checks with a failure, then one
+    line naming every desktop that passed every check. For a reader who wants only the problems; the full matrix follows."""
+    single = len(builds) == 1
+    L = ["## What failed", ""]
+    for b in builds:
+        rows = mx_rows.get(b)
+        if rows is None: continue
+        title = "`%s`" % b + ("" if single else " (control)" if b == control else "")
+        bad = [r for r in rows if any(c.state == matrix.FAIL for c in r.cells.values())]
+        cols = [c for c in matrix.columns_of(rows) if any(r.cells[c].state == matrix.FAIL for r in bad)]
+        clean = [desktop_name(r.os, r.wm, r.session) for r in rows if r not in bad and any(c.state == matrix.PASS for c in r.cells.values())]
+        if not single: L += ["**%s**" % title, ""]
+        if bad:
+            cell = lambda c: "%d/%d %s" % (c.passed, c.runs, matrix.SYMBOL[c.state]) if c.state in (matrix.PASS, matrix.FAIL) else matrix.SYMBOL.get(c.state, "not run")
+            L += ["| Desktop | " + " | ".join(c.full_name for c in cols) + " |", "|---|" + ":-:|" * len(cols)]
+            L += ["| %s | %s |" % (desktop_name(r.os, r.wm, r.session), " | ".join(cell(r.cells[c]) for c in cols)) for r in bad] + [""]
+        else:
+            L += ["No check failed.", ""]
+        if clean:
+            L += ["**Passed every check (%d):** %s." % (len(clean), "; ".join(clean)), ""]
+    return L if len(L) > 2 else []
+
+
 def summary_section(mx_rows, builds, control, cand, outs, multi, scope_line, not_tested, has_control=True, known=None):
     """'Summary' (#112, mock-ups A and C): what is broken, whether anything regressed, and what was tested, on the first screen.
     has_control: the control label has runs in the file (an old raw file has RESULT lines but no matrix, so mx_rows cannot tell)."""
@@ -704,14 +728,23 @@ def reproduce(sets, control):
     return out
 
 
+def source_text(build):
+    """Where a build's AppImage came from (#112): what the run recorded (`uitest fetch`'s release or CI run, or --source), as a link
+    when it has a web page; a raw file from before that says it was not recorded."""
+    src = build.get("source") or next((x.get("source") for x in META["sets"] if x.get("label") == build.get("label") and x.get("source")), None)
+    if isinstance(src, dict) and src.get("text"):
+        return "[%s](%s)" % (src["text"], src["url"]) if src.get("url") and src["url"] != src["text"] else src["text"]
+    return "not recorded"   # an older raw file; its SET line's local path is not shown, as it means nothing to a reader elsewhere
+
+
 def evidence_section(raw, outp, name, single, control, role):
     """'Evidence' (#112): the builds, when they ran, the command that repeats the run, and the files next to the report."""
     L = ["## Evidence", ""]
     if META["builds"]:
-        L += ["**Builds:**", "", "| label | AppImage | sha256 (short) | note |", "|---|---|---|---|"]
+        L += ["**Builds:**", "", "| label | AppImage | sha256 (short) | source | note |", "|---|---|---|---|---|"]
         # a single-build report names the build's role only when it is one side of a comparison: alone, it is no one's control (#112)
         tag = lambda lb: (" (%s)" % role if role in ("control", "candidate") else "") if single else " (control)" if lb == control else ""
-        L += ["| %s%s | %s | %s | %s |" % (b["label"], tag(b["label"]), b["file"], b["sha256"], b.get("note") or "") for b in META["builds"]] + [""]
+        L += ["| %s%s | %s | %s | %s | %s |" % (b["label"], tag(b["label"]), b["file"], b["sha256"], source_text(b), b.get("note") or "") for b in META["builds"]] + [""]
     for x in META["sets"]:
         bits = (["started %s" % x["made"][:16].replace("T", " ")] if x.get("made") else []) + (["AppImage built %s" % x["built"][:16].replace("T", " ")] if x.get("built") else []) \
                + (["framework uitest %s" % x["uitest_version"]] if x.get("uitest_version") else [])
@@ -823,7 +856,7 @@ def report(raw, outp, control, cand, minruns, tol, equiv_label, name, header="",
     what = "`%s` against `%s`" % ("`, `".join(cands), control) if not single and cands and has_control else "`%s`" % "`, `".join(builds)
     head = ["# UI test report: %s on %d desktop%s" % (what, n_desk, "" if n_desk == 1 else "s"), ""] + (role_note(control, role, comparison, against) if single else []) + run_line(META["sets"])
     L = head + L + summary_section(mx_rows, builds, control, cand, outs, multi, scope_line, LAST["not_tested"], has_control)
-    if grid: L += ML
+    if grid: L += failures_grid(mx_rows, builds, control) + ML
     # ---- coverage table(s)
     for b in builds:
         if b == control or b not in cand: continue
