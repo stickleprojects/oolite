@@ -125,14 +125,25 @@ def private_entries(folder):
     return bad
 
 
-def parse_notes(a, labels):
+def parse_notes(a, labels, flag="--note"):
+    """--note (or --source) LABEL=TEXT, repeatable -> {label: text}. An unknown label or a missing TEXT stops the run."""
     notes = {}
-    for n in a.note:
+    for n in getattr(a, flag[2:]):
         k, _, v = n.partition("=")
-        if not v: _die("--note needs LABEL=TEXT, got '%s'" % n)
-        if k not in labels: _die("--note for unknown label '%s'" % k)
+        if not v: _die("%s needs LABEL=TEXT, got '%s'" % (flag, n))
+        if k not in labels: _die("%s for unknown label '%s'" % (flag, k))
         notes[k] = v
     return notes
+
+
+def build_source(a, label, path):
+    """Where this build's AppImage came from, for the report's Evidence (#112): --source LABEL=TEXT if given, else what `uitest
+    fetch` wrote next to it, else that it is a local file, without its path, which means nothing to a reader elsewhere and shows the
+    tester's folders. -> {"text": ..., "url": ...}."""
+    from . import fetch
+    given = next((v for k, _, v in (n.partition("=") for n in getattr(a, "source", None) or ()) if k == label and v), None)   # main() checked them
+    if given: return {"text": given, "url": given if given.startswith(("https://", "http://")) else ""}
+    return fetch.read_source(path) or {"text": "a local file; its source was not given (--source)", "url": ""}   # no path: reports go upstream
 
 
 def safe_name(name):
@@ -179,12 +190,14 @@ class Runner:
             for chunk in iter(lambda: f.read(1 << 20), b""): h.update(chunk)
         sha = h.hexdigest()[:12]
         envs = [x for x in a.env.split(",") if x] + (WAYLAND_ENVS.split(",") if a.wayland else []) + (["host"] if a.host else [])
+        source = build_source(a, self.label, self.path)
         self.add("SET " + json.dumps({"name": self.name, "label": self.label, "app": self.path, "file": os.path.basename(self.path), "sha256": sha,
+                                      "source": source,
                                       "built": datetime.datetime.fromtimestamp(os.path.getmtime(self.path)).isoformat(timespec="seconds"),
                                       "envs": envs, "screens": a.screens.split(","), "runs": a.runs, "toggle": bool(a.toggle),
                                       "tests": a.tests, "uitest_version": self.version(), "made": datetime.datetime.now().isoformat(timespec="seconds")}))
         self.add("PURPOSE " + json.dumps(self.purpose))
-        self.add("BUILD " + json.dumps({"label": self.label, "file": os.path.basename(self.path), "sha256": sha, "note": note}))
+        self.add("BUILD " + json.dumps({"label": self.label, "file": os.path.basename(self.path), "sha256": sha, "note": note, "source": source}))
         self.docker_ok, self.docker_why = docker_state()
         self.img_ok = {}
         if not self.docker_ok: say("NOTE: Docker parts will be skipped: " + self.docker_why)
@@ -453,6 +466,9 @@ def build_parser():
     p.add_argument("--desc", default="", help="REQUIRED (or --desc-file): what this run is for (shown as Purpose at the top of the report)")
     p.add_argument("--desc-file", metavar="PATH", help="same, from a (markdown) file")
     p.add_argument("--note", action="append", default=[], metavar="LABEL=TEXT", help="note for a build, shown in the Builds table (repeatable)")
+    p.add_argument("--source", action="append", default=[], metavar="LABEL=TEXT",
+                   help="where a build's AppImage came from (a release, a CI run, a URL), shown in the report's Evidence (repeatable); "
+                        "default: what `uitest fetch` recorded next to it, else the local file")
     p.add_argument("-q", "--quiet", action="store_true", help="print only PASS or FAIL (errors on stderr); the report files are still written")
     p.add_argument("--strict", action="store_true", help="SUSPECT and STILL BROKEN also count as FAIL")
     p.add_argument("--selftest", action="store_true", help="run the verdict self-test and exit")
@@ -747,7 +763,7 @@ def main(argv=None):
         with contextlib.redirect_stdout(sink) if a.quiet else contextlib.nullcontext():
             builds = [parse_build(b) for b in a.builds]
             if len({l for l, _ in builds}) != len(builds): _die("two builds have the same label")
-            notes = parse_notes(a, [l for l, _ in builds])
+            notes = parse_notes(a, [l for l, _ in builds]); parse_notes(a, [l for l, _ in builds], "--source")   # stop on a bad --source before any run
             if len(builds) == 1:
                 r, rc = run_one(a, builds[0], note=notes.get(builds[0][0], ""))
                 if rc is None: rc = exit_code(report.LAST, r.md, a.quiet, a.strict, failed_tests(r.raw))

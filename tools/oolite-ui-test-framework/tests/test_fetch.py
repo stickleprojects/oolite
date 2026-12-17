@@ -43,10 +43,11 @@ def api_for(artifacts=None, assets=None):
 
 def test_a_run_s_artifact_and_a_release_s_plain_deployment_asset_are_found():
     api = api_for(artifacts=[{"name": "other", "expired": False, "id": 1}, {"name": fetch.ARTIFACT, "expired": False, "id": 7}])
-    assert fetch.locate("ci", "run", "o/r", "5", api) == ("artifact", "repos/o/r/actions/artifacts/7/zip", "run 5 of o/r")
+    assert fetch.locate("ci", "run", "o/r", "5", api) == ("artifact", "repos/o/r/actions/artifacts/7/zip", "run 5 of o/r",
+                                                                    "https://github.com/o/r/actions/runs/5")
     assets = [{"name": n, "browser_download_url": "https://x/" + n} for n in
               ("Oolite-1-quickjs-deployment-x86_64.AppImage", "Oolite-1-deployment-x86_64.AppImage", "src.tar.gz")]
-    assert fetch.locate("r", "release", "o/r", "1", api_for(assets=assets)) == ("url", "https://x/Oolite-1-deployment-x86_64.AppImage", "release 1 of o/r")
+    assert fetch.locate("r", "release", "o/r", "1", api_for(assets=assets)) [:3] == ("url", "https://x/Oolite-1-deployment-x86_64.AppImage", "release 1 of o/r")
 
 
 def test_a_missing_artifact_or_asset_names_what_is_there():
@@ -107,7 +108,8 @@ def test_run_latest_is_the_newest_appimage_built_on_the_branch():
     api = lambda path: {"artifacts": arts}
     assert fetch.parse("ci=run:latest", {})[3] == "latest"
     assert fetch.locate("ci", "run", "o/r", "latest", api, {"GITHUB_REF_NAME": "main"}) == (
-        "artifact", "repos/o/r/actions/artifacts/7/zip", "the newest AppImage built on main: run 41 of o/r, commit 641ca669e, built 2026-12-09 21:46")
+        "artifact", "repos/o/r/actions/artifacts/7/zip", "the newest AppImage built on main: run 41 of o/r, commit 641ca669e, built 2026-12-09 21:46",
+        "https://github.com/o/r/actions/runs/41")
     with pytest.raises(fetch.FetchError, match="no unexpired oolite-linux-appimage-deployment artifact was built on gone in o/r"):
         fetch.locate("ci", "run", "o/r", "latest", api, {"GITHUB_REF_NAME": "gone"})
 
@@ -123,5 +125,16 @@ def test_release_latest_is_the_newest_release_pre_releases_included_drafts_not()
     a = lambda tag: {"tag_name": tag, "draft": tag == "draft", "prerelease": True,
                      "assets": [{"name": "Oolite-%s-deployment-x86_64.AppImage" % tag, "browser_download_url": "https://x/" + tag}]}
     api = lambda path: [a("draft"), a("1.93.1-266"), a("1.93.1-265")]
-    assert fetch.locate("rel", "release", "o/r", "latest", api) == ("url", "https://x/1.93.1-266", "release 1.93.1-266 of o/r (the newest)")
+    assert fetch.locate("rel", "release", "o/r", "latest", api) [:3] == ("url", "https://x/1.93.1-266", "release 1.93.1-266 of o/r (the newest)")
     with pytest.raises(fetch.FetchError, match="o/r has no releases"): fetch.locate("rel", "release", "o/r", "latest", lambda p: [])
+
+
+def test_a_download_says_where_it_came_from_and_a_local_file_has_no_record(tmp_path):
+    """#112: the report's Evidence names each AppImage's source; fetch knows it, so it writes it next to the download."""
+    app = fetch.download("rel", ("url", "https://x/Oolite-r.AppImage", "release r of o/r", "https://github.com/o/r/releases/tag/r"),
+                         str(tmp_path), urlopen=lambda u: io.BytesIO(ELF))
+    assert fetch.read_source(app) == {"text": "release r of o/r", "url": "https://github.com/o/r/releases/tag/r"}
+    other = fetch.download("old", ("url", "https://x/b.AppImage"), str(tmp_path), urlopen=lambda u: io.BytesIO(ELF))   # no what/page given
+    assert fetch.read_source(other) is None
+    (tmp_path / "bad.AppImage.source.json").write_text("not json")
+    assert fetch.read_source(str(tmp_path / "bad.AppImage")) is None

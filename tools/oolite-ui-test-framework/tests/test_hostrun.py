@@ -361,3 +361,25 @@ def test_report_only_takes_the_one_build_in_the_raw_as_control(tmp_path, capsys)
     assert "Result: 1 passed, 1 failed" in capsys.readouterr().out
     assert hostrun.only_label(str(raw)) == "rel264" and hostrun.only_label(str(tmp_path / "missing.raw")) is None
     raw.write_text(ok + ok.replace("rel264", "up266")); assert hostrun.only_label(str(raw)) is None
+
+
+def test_each_build_records_where_its_appimage_came_from(tmp_path, monkeypatch, capsys):
+    """#112: the report's Evidence names each AppImage's source: --source if given, else what `uitest fetch` wrote next to it, else
+    the local file."""
+    import json
+    fake_cells(monkeypatch, (0, 0), (0, 0))
+    d1 = tmp_path / "a"; d1.mkdir(); a1 = d1 / "Oolite.AppImage"; a1.write_text("x")
+    (d1 / "Oolite.AppImage.source.json").write_text(json.dumps({"text": "release 1.93.1-264 of OoliteProject/oolite",
+                                                                 "url": "https://github.com/OoliteProject/oolite/releases/tag/1.93.1-264"}))
+    d2 = tmp_path / "b"; d2.mkdir(); a2 = d2 / "Oolite.AppImage"; a2.write_text("x")
+    d3 = tmp_path / "c"; d3.mkdir(); a3 = d3 / "Oolite.AppImage"; a3.write_text("x")
+    hostrun.main(["base:%s" % a1, "new:%s" % a2, "loc:%s" % a3, "--env", "marco", "--out", str(tmp_path / "res"), "--name", "s", "-q", "--desc", "d",
+                  "--source", "new=https://github.com/stickleprojects/oolite/actions/runs/7"])
+    res = tmp_path / "res"; md = (res / "s.md").read_text(); raw = (res / "s-base.raw").read_text()
+    assert '"source": {"text": "release 1.93.1-264 of OoliteProject/oolite"' in raw
+    ev = md.split("## Evidence")[1].split("\n## ")[0]
+    assert "| [release 1.93.1-264 of OoliteProject/oolite](https://github.com/OoliteProject/oolite/releases/tag/1.93.1-264) |" in ev
+    assert "| https://github.com/stickleprojects/oolite/actions/runs/7 |" in ev
+    assert "| a local file; its source was not given (--source) |" in ev and str(tmp_path) not in ev   # no local path in the report
+    assert hostrun.main(["base:%s" % a1, "--env", "marco", "--out", str(res), "-q", "--desc", "d", "--source", "nope=x"]) == 2
+    assert "--source for unknown label 'nope'" in capsys.readouterr().err
